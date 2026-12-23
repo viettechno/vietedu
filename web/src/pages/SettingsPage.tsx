@@ -1,0 +1,46 @@
+import { useMutation } from '@tanstack/react-query'
+import { updateOrganization } from '../api/client'
+import { useStoreMembership } from '../api/session'
+import { onSubmit } from '../lib/forms'
+import { useOrganization } from '../lib/organization'
+import { Button, ErrorNote, Field, Notice, Page, TextLink } from '../ui'
+
+export function SettingsPage() {
+  const organization = useOrganization()
+  const id = organization.organization_id
+  const store = useStoreMembership()
+  const rename = useMutation({ mutationFn: (name: string) => updateOrganization(id, { name }), onSuccess: store })
+  const convert = useMutation({ mutationFn: () => updateOrganization(id, { kind: 'CENTER' }), onSuccess: store })
+
+  return (
+    <Page title="Cài đặt">
+      <form className="space-y-4" onSubmit={onSubmit((value) => rename.mutate(value('name')))}>
+        <Field
+          label="Tên"
+          name="name"
+          required
+          maxLength={100}
+          defaultValue={organization.organization_name}
+          error={rename.error}
+        />
+        <ErrorNote error={rename.error} fields={['name']} />
+        {rename.isSuccess && <Notice>Đã lưu tên mới.</Notice>}
+        <Button type="submit" className="w-full" busy={rename.isPending}>
+          Lưu
+        </Button>
+      </form>
+      {organization.organization_kind === 'INDIVIDUAL' && (
+        <section className="space-y-3 border-t border-slate-200 pt-5">
+          <h2 className="text-lg font-semibold">Chuyển thành trung tâm</h2>
+          <p>Bạn sẽ mời được nhân viên. Dữ liệu giữ nguyên, nhưng không chuyển ngược lại được.</p>
+          <ErrorNote error={convert.error} />
+          <Button look="plain" className="w-full" busy={convert.isPending} onClick={() => convert.mutate()}>
+            Chuyển thành trung tâm
+          </Button>
+        </section>
+      )}
+      {convert.isSuccess && <Notice>Đã chuyển thành trung tâm.</Notice>}
+      <TextLink to={`/noi-day/${id}`}>Quay lại</TextLink>
+    </Page>
+  )
+}

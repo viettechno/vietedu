@@ -4,6 +4,8 @@ info:
   version: 0.1.0
   description: >
     Hợp đồng API, viết trước khi viết code. API nghiệp vụ nằm dưới /v1.
+    Web đăng nhập bằng cookie HttpOnly. Mọi lỗi 4xx và 5xx của /v1 trả về Error, trong đó code để giao diện chọn câu báo lỗi.
+    401 là chưa đăng nhập, 403 là không có quyền, 404 cũng dùng cho tổ chức mà người gọi không thuộc về.
 paths:
   /healthz:
     get:
@@ -30,7 +32,303 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Status" }
+  /v1/auth/register:
+    post:
+      operationId: register
+      summary: Tạo tài khoản và đăng nhập luôn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+      responses:
+        "201":
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "400": { $ref: "#/components/responses/E400" }
+        "409": { $ref: "#/components/responses/E409" }
+        "429": { $ref: "#/components/responses/E429" }
+  /v1/auth/login:
+    post:
+      operationId: login
+      summary: Đăng nhập bằng email và mật khẩu
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: Đã đăng nhập
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "429": { $ref: "#/components/responses/E429" }
+  /v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Đăng xuất thiết bị này
+      responses:
+        "204":
+          description: Đã đăng xuất, kể cả khi trước đó chưa đăng nhập
+  /v1/auth/password/forgot:
+    post:
+      operationId: forgotPassword
+      summary: Gửi link đặt lại mật khẩu
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailRequest" }
+      responses:
+        "202":
+          description: Đã nhận. Không cho biết email có tài khoản hay không
+        "400": { $ref: "#/components/responses/E400" }
+        "429": { $ref: "#/components/responses/E429" }
+        "503": { $ref: "#/components/responses/E503" }
+  /v1/auth/password/reset:
+    post:
+      operationId: resetPassword
+      summary: Đặt mật khẩu mới bằng link, đăng xuất mọi thiết bị
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResetPasswordRequest" }
+      responses:
+        "204":
+          description: Đã đổi
+        "400": { $ref: "#/components/responses/E400" }
+        "404": { $ref: "#/components/responses/E404" }
+        "429": { $ref: "#/components/responses/E429" }
+  /v1/auth/email/verify:
+    post:
+      operationId: verifyEmail
+      summary: Xác minh email bằng link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TokenRequest" }
+      responses:
+        "204":
+          description: Đã xác minh
+        "400": { $ref: "#/components/responses/E400" }
+        "404": { $ref: "#/components/responses/E404" }
+        "429": { $ref: "#/components/responses/E429" }
+  /v1/auth/email/resend:
+    post:
+      operationId: resendVerification
+      summary: Gửi lại link xác minh email
+      responses:
+        "202":
+          description: Đã nhận
+        "401": { $ref: "#/components/responses/E401" }
+        "429": { $ref: "#/components/responses/E429" }
+        "503": { $ref: "#/components/responses/E503" }
+  /v1/me:
+    get:
+      operationId: getMe
+      summary: Người đang đăng nhập và các tổ chức của họ
+      responses:
+        "200":
+          description: Đang đăng nhập
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "401": { $ref: "#/components/responses/E401" }
+  /v1/organizations:
+    post:
+      operationId: createOrganization
+      summary: Tạo trung tâm, hoặc nơi dạy của giáo viên tự do; người tạo là chủ
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateOrganizationRequest" }
+      responses:
+        "201":
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Membership" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "429": { $ref: "#/components/responses/E429" }
+  /v1/organizations/{organizationId}:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateOrganization
+      summary: Đổi tên, hoặc chuyển giáo viên tự do thành trung tâm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateOrganizationRequest" }
+      responses:
+        "200":
+          description: Đã đổi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Membership" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/staff:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listStaff
+      summary: Nhân viên và lời mời đang chờ
+      responses:
+        "200":
+          description: Danh sách
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffList" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+  /v1/organizations/{organizationId}/staff/{membershipId}:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: membershipId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateStaff
+      summary: Đổi vai trò, ngừng hoặc cho làm lại
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateStaffRequest" }
+      responses:
+        "200":
+          description: Đã đổi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffMember" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+  /v1/organizations/{organizationId}/invitations:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: inviteStaff
+      summary: Mời nhân viên; mời lại cùng email thì link cũ hết tác dụng
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InviteStaffRequest" }
+      responses:
+        "201":
+          description: Đã tạo lời mời
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreatedInvitation" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+        "429": { $ref: "#/components/responses/E429" }
+  /v1/organizations/{organizationId}/invitations/{invitationId}:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: invitationId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: revokeInvitation
+      summary: Hủy lời mời đang chờ
+      responses:
+        "204":
+          description: Đã hủy
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+  /v1/invitations/lookup:
+    post:
+      operationId: lookupInvitation
+      summary: Xem lời mời từ link; token nằm trong body để không vào log
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TokenRequest" }
+      responses:
+        "200":
+          description: Lời mời còn dùng được
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvitationPreview" }
+        "400": { $ref: "#/components/responses/E400" }
+        "404": { $ref: "#/components/responses/E404" }
+        "429": { $ref: "#/components/responses/E429" }
+  /v1/invitations/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Nhận lời mời
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AcceptInvitationRequest" }
+      responses:
+        "200":
+          description: Đã vào tổ chức
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+        "429": { $ref: "#/components/responses/E429" }
 components:
+  responses:
+    E400:
+      description: Dữ liệu gửi lên không hợp lệ
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    E401:
+      description: Chưa đăng nhập, hoặc sai email hay mật khẩu
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    E403:
+      description: Không có quyền, hoặc tổ chức đang bị tạm khóa
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    E404:
+      description: Không tìm thấy, hoặc link không còn dùng được
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    E409:
+      description: Trái với trạng thái hiện tại
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    E429:
+      description: Thử quá nhiều lần
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    E503:
+      description: Máy chủ chưa cấu hình gửi email
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
   schemas:
     Status:
       type: object
@@ -39,3 +337,220 @@ components:
         status:
           type: string
           enum: [ok, unavailable]
+    Error:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum:
+            - invalid_request
+            - invalid_email
+            - weak_password
+            - required
+            - too_long
+            - unauthenticated
+            - wrong_credentials
+            - forbidden
+            - organization_suspended
+            - not_found
+            - link_invalid
+            - email_taken
+            - already_member
+            - login_required
+            - wrong_account
+            - conflict
+            - too_many_attempts
+            - email_unavailable
+            - internal
+        field:
+          type: string
+          description: Trường bị lỗi trong yêu cầu, nếu có
+    Email: { type: string, maxLength: 254 }
+    Password:
+      type: string
+      minLength: 8
+      maxLength: 128
+      description: Không nhận mật khẩu quá phổ biến hoặc trùng email
+    DisplayName: { type: string, minLength: 1, maxLength: 100 }
+    Token: { type: string, maxLength: 100 }
+    OrganizationKind:
+      type: string
+      enum: [INDIVIDUAL, CENTER]
+      description: INDIVIDUAL là giáo viên tự do, CENTER là trung tâm
+    Role:
+      type: string
+      enum: [OWNER, ADMIN, ACADEMIC, ACCOUNTANT, RECEPTIONIST, TEACHER]
+    StaffRole:
+      type: string
+      enum: [ADMIN, ACCOUNTANT, RECEPTIONIST, TEACHER]
+      description: Vai trò được mời hoặc đổi sang ở bản dùng thử
+    Permission:
+      type: string
+      enum:
+        - organization.manage
+        - staff.manage
+        - student.view_own
+        - student.view
+        - student.manage
+        - class.view_own
+        - class.view
+        - class.manage
+        - attendance.mark_own
+        - attendance.view
+        - attendance.mark
+        - tuition.manage
+        - payment.record
+        - payment.confirm
+        - payment.refund
+        - expense.manage
+        - finance.report
+    RegisterRequest:
+      type: object
+      required: [email, password, display_name]
+      properties:
+        email: { $ref: "#/components/schemas/Email" }
+        password: { $ref: "#/components/schemas/Password" }
+        display_name: { $ref: "#/components/schemas/DisplayName" }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { $ref: "#/components/schemas/Email" }
+        password: { type: string, maxLength: 128 }
+    EmailRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { $ref: "#/components/schemas/Email" }
+    TokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { $ref: "#/components/schemas/Token" }
+    ResetPasswordRequest:
+      type: object
+      required: [token, password]
+      properties:
+        token: { $ref: "#/components/schemas/Token" }
+        password: { $ref: "#/components/schemas/Password" }
+    Me:
+      type: object
+      required: [user, memberships]
+      properties:
+        user:
+          type: object
+          required: [id, email, display_name, email_verified]
+          properties:
+            id: { type: string, format: uuid }
+            email: { type: string }
+            display_name: { type: string }
+            email_verified: { type: boolean }
+        memberships:
+          type: array
+          items: { $ref: "#/components/schemas/Membership" }
+    Membership:
+      type: object
+      required: [organization_id, organization_name, organization_kind, suspended, role, permissions]
+      properties:
+        organization_id: { type: string, format: uuid }
+        organization_name: { type: string }
+        organization_kind: { $ref: "#/components/schemas/OrganizationKind" }
+        suspended:
+          type: boolean
+          description: VietClass đang tạm khóa tổ chức; mọi API của tổ chức trả organization_suspended
+        role: { $ref: "#/components/schemas/Role" }
+        permissions:
+          type: array
+          items: { $ref: "#/components/schemas/Permission" }
+    CreateOrganizationRequest:
+      type: object
+      required: [kind, name]
+      properties:
+        kind: { $ref: "#/components/schemas/OrganizationKind" }
+        name: { $ref: "#/components/schemas/DisplayName" }
+    UpdateOrganizationRequest:
+      type: object
+      description: Trường không gửi thì giữ nguyên. Trung tâm không chuyển ngược thành INDIVIDUAL.
+      properties:
+        kind: { $ref: "#/components/schemas/OrganizationKind" }
+        name: { $ref: "#/components/schemas/DisplayName" }
+    StaffMember:
+      type: object
+      required: [id, display_name, email, role, status, is_self, editable]
+      properties:
+        id: { type: string, format: uuid }
+        display_name: { type: string }
+        email: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        status: { type: string, enum: [ACTIVE, REVOKED] }
+        is_self: { type: boolean }
+        editable:
+          type: boolean
+          description: Người gọi đổi được người này. Không ai đổi được chính mình, chủ, hoặc người có quyền mà mình không có
+    Invitation:
+      type: object
+      required: [id, email, role, expires_at, expired]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        expires_at: { type: string, format: date-time }
+        expired: { type: boolean }
+    StaffList:
+      type: object
+      required: [members, invitations, assignable_roles]
+      properties:
+        members:
+          type: array
+          items: { $ref: "#/components/schemas/StaffMember" }
+        invitations:
+          type: array
+          items: { $ref: "#/components/schemas/Invitation" }
+        assignable_roles:
+          type: array
+          description: Vai trò người gọi được gán, không gồm vai trò có quyền mà họ không có
+          items: { $ref: "#/components/schemas/StaffRole" }
+    UpdateStaffRequest:
+      type: object
+      description: Trường không gửi thì giữ nguyên
+      properties:
+        role: { $ref: "#/components/schemas/StaffRole" }
+        status: { type: string, enum: [ACTIVE, REVOKED] }
+    InviteStaffRequest:
+      type: object
+      required: [email, role]
+      properties:
+        email: { $ref: "#/components/schemas/Email" }
+        role: { $ref: "#/components/schemas/StaffRole" }
+    CreatedInvitation:
+      type: object
+      required: [invitation, link, email_queued]
+      properties:
+        invitation: { $ref: "#/components/schemas/Invitation" }
+        link:
+          type: string
+          description: Chỉ trả về một lần, để người mời tự gửi, ví dụ qua Zalo
+        email_queued:
+          type: boolean
+          description: Hệ thống cũng đang gửi link qua email
+    InvitationPreview:
+      type: object
+      required: [organization_name, email, role, has_account]
+      properties:
+        organization_name: { type: string }
+        email: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        has_account:
+          type: boolean
+          description: Email này đã có tài khoản, nên phải đăng nhập rồi mới nhận được
+    AcceptInvitationRequest:
+      type: object
+      required: [token]
+      description: >
+        Đã đăng nhập đúng email được mời thì chỉ cần token.
+        Email chưa có tài khoản thì gửi thêm tên và mật khẩu để tạo.
+      properties:
+        token: { $ref: "#/components/schemas/Token" }
+        display_name: { $ref: "#/components/schemas/DisplayName" }
+        password: { $ref: "#/components/schemas/Password" }

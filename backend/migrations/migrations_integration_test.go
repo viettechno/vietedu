@@ -59,7 +59,7 @@ func TestEveryPolicyNamesItsRole(t *testing.T) {
 func TestEveryTableHasRowLevelSecurity(t *testing.T) {
 	t.Parallel()
 
-	global := []string{"identity.auth_sessions", "identity.role_permissions", "identity.users", "ops.permissions"}
+	global := []string{"identity.auth_sessions", "identity.email_tokens", "identity.role_permissions", "identity.users", "ops.permissions"}
 
 	conn := pgtest.StartMigrated(t).Owner(t)
 	rows, err := conn.Query(t.Context(), `

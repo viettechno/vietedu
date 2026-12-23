@@ -135,6 +135,19 @@ Database ghi lại mỗi phiên. Việc ghi từng màn hình đã xem do code �
 
 Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đã qua kiểm thử trên PostgreSQL 19.0.
 
+### Đăng nhập, tổ chức và lời mời
+
+Đã có trong module `identity` và migration `000003_accounts`. Các điểm dưới đây là đề xuất, trừ mô hình quyền đã chốt.
+
+- **Đăng nhập** bằng email và mật khẩu. Phiên kéo dài 30 ngày và tự gia hạn khi còn dùng. Đặt lại mật khẩu thì mọi thiết bị bị đăng xuất.
+- **Quyền** của từng vai trò nằm trong `identity.role_permissions`, theo bảng ở PRD mục 4. Mỗi transaction của tổ chức gọi `identity.Authorize` trước tiên, nên thu hồi nhân viên, đổi vai trò hoặc tạm khóa trung tâm có hiệu lực ngay ở yêu cầu kế tiếp.
+- **Không cấp quyền cao hơn quyền của mình.** Quản trị chưa được ủy quyền tài chính thì không mời, đổi hay ngừng được kế toán; việc đó do chủ làm. Không ai tự đổi quyền của mình, và không ai đổi được chủ. Chưa có màn hình ủy quyền và chuyển quyền sở hữu.
+- **Lời mời** là link dùng một lần, hạn 7 ngày, gắn với một email. Người mời thấy link một lần để tự gửi qua Zalo; hệ thống chỉ gửi kèm email khi người mời đã xác minh email của mình. Ngừng hoặc đổi vai trò một người thì lời mời họ đã tạo, và lời mời đang chờ gửi cho họ, hết tác dụng.
+- **Token** trong link nằm sau dấu `#`, nên không vào log máy chủ. Database chỉ lưu dạng băm.
+- **Gửi email** đi qua interface `notify.Mailer`, hiện có bản SMTP. Khi chọn nhà cung cấp chỉ cần đổi cấu hình hoặc thêm một bản khác. Email được gửi ngay sau transaction, chưa qua River: nếu backend tắt đúng lúc thì email có thể mất và người dùng bấm gửi lại. Đưa River vào khi có việc nền không được phép mất.
+- **Giới hạn số lần thử** đếm trong bộ nhớ của một tiến trình. Chạy nhiều bản backend thì phải chuyển sang nơi dùng chung.
+- Truy vấn viết trực tiếp bằng pgx, chưa dùng sqlc.
+
 ### Tiền và số buổi
 
 - Tiền là số nguyên VND.
@@ -274,5 +287,5 @@ Tách khi có dấu hiệu cụ thể, không tách theo lịch.
 
 - [ ] Ai giữ mảng A, B, C?
 - [ ] Nhà cung cấp VM và kho sao lưu nào, và ai đứng tên hợp đồng khi chưa có pháp nhân?
-- [ ] Dịch vụ email nào để phụ huynh xác minh tài khoản?
+- [ ] Dịch vụ email nào để xác minh tài khoản và đặt lại mật khẩu, cho nhân viên và phụ huynh?
 - [ ] Tên sản phẩm.

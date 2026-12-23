@@ -4,14 +4,16 @@ DOCKER_COMPOSE := docker compose
 SMOKE_BACKEND_PORT  ?= 18090
 SMOKE_POSTGRES_PORT ?= 15442
 SMOKE_WEB_PORT      ?= 18091
+SMOKE_MAILPIT_PORT  ?= 18092
+SMOKE_SMTP_PORT     ?= 11092
 SMOKE_COMPOSE := BACKEND_PORT=$(SMOKE_BACKEND_PORT) POSTGRES_PORT=$(SMOKE_POSTGRES_PORT) WEB_PORT=$(SMOKE_WEB_PORT) \
-	$(DOCKER_COMPOSE) -p vietedu-smoke --env-file .env.example
+	MAILPIT_PORT=$(SMOKE_MAILPIT_PORT) SMTP_PORT=$(SMOKE_SMTP_PORT) $(DOCKER_COMPOSE) -p vietedu-smoke --env-file .env.example
 
 .PHONY: docker-up docker-down docker-clean docker-ps docker-logs-web \
-	docker-up-pgsql docker-logs-pgsql docker-shell-pgsql \
+	docker-up-pgsql docker-up-mailpit docker-logs-pgsql docker-shell-pgsql \
 	docker-up-backend docker-down-backend docker-logs-backend docker-build-backend smoke
 
-docker-up: .env ## Chạy PostgreSQL, backend và web
+docker-up: .env ## Chạy PostgreSQL, backend, web và hộp thư giả
 	$(DOCKER_COMPOSE) up -d --build --wait
 
 docker-down: .env ## Dừng, giữ dữ liệu
@@ -25,6 +27,9 @@ docker-ps: .env ## Xem các container đang chạy
 
 docker-up-pgsql: .env ## Chỉ chạy PostgreSQL
 	$(DOCKER_COMPOSE) up -d --wait pgsql
+
+docker-up-mailpit: .env ## Chỉ chạy hộp thư giả, xem ở http://127.0.0.1:8092
+	$(DOCKER_COMPOSE) up -d --wait mailpit
 
 docker-logs-pgsql: .env ## Theo dõi log PostgreSQL
 	$(DOCKER_COMPOSE) logs -f pgsql

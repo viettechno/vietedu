@@ -17,9 +17,11 @@ func load(env map[string]string) (config.Config, error) {
 func TestLoadDefaults(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := load(map[string]string{"DATABASE_URL": "postgres://app"})
+	cfg, err := load(map[string]string{"DATABASE_URL": "postgres://app", "PUBLIC_URL": "https://app.example.test/"})
 	require.NoError(t, err)
-	assert.Equal(t, config.Config{HTTPAddr: ":8080", LogLevel: slog.LevelInfo, DatabaseURL: "postgres://app"}, cfg)
+	assert.Equal(t, config.Config{
+		HTTPAddr: ":8080", LogLevel: slog.LevelInfo, DatabaseURL: "postgres://app", PublicURL: "https://app.example.test",
+	}, cfg)
 }
 
 func TestLoadRejectsIncompleteSettings(t *testing.T) {
@@ -29,6 +31,8 @@ func TestLoadRejectsIncompleteSettings(t *testing.T) {
 		"no database":              {},
 		"migrations without owner": {"DATABASE_URL": "x", "RUN_MIGRATIONS": "true"},
 		"login without password":   {"DATABASE_URL": "x", "APP_DB_USER": "app"},
+		"no public address":        {"DATABASE_URL": "x"},
+		"mail without a sender":    {"DATABASE_URL": "x", "PUBLIC_URL": "http://localhost", "SMTP_ADDR": "mail:25"},
 	} {
 		_, err := load(env)
 		require.ErrorIs(t, err, config.ErrMissing, name)
@@ -37,5 +41,10 @@ func TestLoadRejectsIncompleteSettings(t *testing.T) {
 	for _, key := range []string{"LOG_LEVEL", "RUN_MIGRATIONS"} {
 		_, err := load(map[string]string{"DATABASE_URL": "x", key: "nonsense"})
 		require.ErrorContains(t, err, key)
+	}
+
+	for _, address := range []string{"app.example.test", "ftp://app.example.test", "https://app.example.test/app"} {
+		_, err := load(map[string]string{"DATABASE_URL": "x", "PUBLIC_URL": address})
+		require.ErrorIs(t, err, config.ErrPublicURL, address)
 	}
 }

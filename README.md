@@ -12,10 +12,12 @@ Phần mềm quản lý lớp, điểm danh và học phí cho giáo viên và t
 Cần Docker. Muốn chạy hoặc kiểm thử ngoài Docker thì cần thêm Go 1.27 và Node 26.
 
 ```sh
-make docker-up    # tạo .env, chạy PostgreSQL, backend và web
+make docker-up    # tạo .env, chạy PostgreSQL, backend, web và hộp thư giả
 ```
 
-Rồi mở http://127.0.0.1:8091.
+Rồi mở http://127.0.0.1:8091. Email hệ thống gửi (xác minh, đặt lại mật khẩu, lời mời) nằm trong hộp thư giả ở http://127.0.0.1:8092, không gửi ra ngoài.
+
+Backend cần `PUBLIC_URL` để tạo link. Khi `SMTP_ADDR` để trống, hệ thống không gửi email: lời mời vẫn dùng được bằng cách tự gửi link, còn quên mật khẩu thì chưa lấy lại được.
 
 | Lệnh | Việc |
 | --- | --- |

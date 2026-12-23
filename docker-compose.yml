@@ -1,4 +1,4 @@
-# Môi trường máy dev: PostgreSQL, backend và ứng dụng web. Chép .env.example thành .env trước khi chạy.
+# Môi trường máy dev: PostgreSQL, backend, ứng dụng web và hộp thư giả. Chép .env.example thành .env trước khi chạy.
 # Cổng mặc định khác vietgara-backend để chạy được cả hai cùng lúc.
 name: vietedu
 
@@ -24,7 +24,7 @@ services:
   backend:
     build: ./backend
     restart: unless-stopped
-    stop_grace_period: 45s   # dài hơn shutdownTimeout của backend, để request đang chạy kịp xong
+    stop_grace_period: 60s   # dài hơn shutdownTimeout cộng tasksTimeout của backend, để request và email đang gửi kịp xong
     depends_on:
       pgsql:
         condition: service_healthy
@@ -35,6 +35,9 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
       DATABASE_URL: postgres://${APP_DB_USER}:${APP_DB_PASSWORD}@pgsql:5432/${POSTGRES_DB}?sslmode=disable
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      PUBLIC_URL: http://127.0.0.1:${WEB_PORT:-8091}
+      SMTP_ADDR: mailpit:1025
+      MAIL_FROM: VietEdu <no-reply@vietedu.test>
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8090}:8080"
 
@@ -46,6 +49,14 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${WEB_PORT:-8091}:80"
+
+  # Hộp thư giả: giữ lại mọi email backend gửi, không gửi ra ngoài. Mở http://127.0.0.1:8092 để xem.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8092}:8025"
+      - "127.0.0.1:${SMTP_PORT:-1092}:1025"
 
 volumes:
   pgdata:
