@@ -22,8 +22,17 @@ type DB struct {
 }
 
 // Open creates the pool. Connections are made on first use; call Ping to check.
+// Every connection fails with ErrUnsafeLogin if url's login escapes row-level
+// security.
 func Open(ctx context.Context, url string) (*DB, error) {
-	pool, err := pgxpool.New(ctx, url)
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, fmt.Errorf("parse database URL: %w", err)
+	}
+
+	cfg.AfterConnect = refuseUnsafeLogin
+
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}

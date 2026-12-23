@@ -24,7 +24,7 @@ const (
 	readHeaderTimeout = 5 * time.Second
 	requestTimeout    = 30 * time.Second
 	idleTimeout       = 2 * time.Minute
-	shutdownTimeout   = 20 * time.Second
+	shutdownTimeout   = requestTimeout + 5*time.Second // docker-compose.yml waits longer than this.
 )
 
 var errUsage = errors.New("usage: server [migrate]")

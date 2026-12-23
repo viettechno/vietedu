@@ -43,3 +43,5 @@ Phần web, triển khai lên VM và sao lưu chưa có.
 ## Database
 
 Migration chạy bằng tài khoản chủ schema. Backend kết nối bằng tài khoản khác, thuộc role `vietedu_app`, nên luôn chịu row-level security: transaction không khai báo tổ chức thì không thấy dữ liệu của tổ chức nào.
+
+Nếu backend bị tắt ngang lúc đang chạy migration, lần chạy sau sẽ dừng với lỗi `Dirty database version N`. PostgreSQL đã tự hủy phần dở dang của migration đó, trừ khi file có lệnh `COMMIT` hoặc `CONCURRENTLY`. Kiểm tra lại, chạy `make migrate-force VERSION=<N-1>`, rồi khởi động lại backend. Nếu `N` là 1 thì dùng `VERSION=-1`.

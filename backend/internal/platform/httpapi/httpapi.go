@@ -5,8 +5,11 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"runtime"
 	"runtime/debug"
 	"time"
 
@@ -78,6 +81,16 @@ func (r *recorder) Write(body []byte) (int, error) {
 // Unwrap lets http.ResponseController reach the original writer.
 func (r *recorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
+// panicCause describes a panic without its value, which can hold personal data.
+// Only the runtime's own errors, such as a nil dereference, are given in full.
+func panicCause(cause any) string {
+	if err, ok := cause.(runtime.Error); ok {
+		return err.Error()
+	}
+
+	return fmt.Sprintf("%T", cause)
+}
+
 // Observe adds request IDs, access logs and panic recovery to next. It logs the
 // route pattern, never the URL: paths and queries can carry
 // personal data.
@@ -97,13 +110,22 @@ func Observe(logger *slog.Logger, next http.Handler) http.Handler {
 
 		defer func() {
 			if cause := recover(); cause != nil {
+				if err, ok := cause.(error); ok && errors.Is(err, http.ErrAbortHandler) {
+					panic(cause)
+				}
+
 				logger.ErrorContext(r.Context(), "panic",
-					"request_id", requestID, "cause", cause, "stack", string(debug.Stack()))
+					"request_id", requestID, "cause", panicCause(cause), "stack", string(debug.Stack()))
 
 				if rec.status != 0 {
 					// Too late for an error status: cut the connection, so that the client
 					// does not take half a response for a whole one.
 					panic(http.ErrAbortHandler)
+				}
+
+				// They describe the body the handler never sent.
+				for _, name := range []string{"Content-Length", "Content-Encoding", "ETag", "Last-Modified", "Cache-Control"} {
+					w.Header().Del(name)
 				}
 
 				writeStatus(rec, http.StatusInternalServerError, "error")

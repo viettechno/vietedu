@@ -132,7 +132,49 @@ func TestEnsureAppLogin(t *testing.T) {
 	require.NoError(t, app.Ping(ctx))
 
 	require.ErrorIs(t, db.EnsureAppLogin(ctx, deployer, "too_strong", "x"), db.ErrUnsafeLogin)
+	require.ErrorIs(t, db.EnsureAppLogin(ctx, deployer, "deployer", "x"), db.ErrUnsafeLogin, "the schema owner")
 	require.ErrorIs(t, db.EnsureAppLogin(ctx, deployer, "app", "mật khẩu"), db.ErrPasswordCharacters)
+}
+
+// The server must not serve requests with a login that skips the isolation.
+func TestOpenRefusesUnsafeLogin(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	pg := pgtest.Start(t)
+	_, err := pg.Owner(t).Exec(ctx, `
+		CREATE ROLE deployer LOGIN CREATEROLE PASSWORD 'x';
+		CREATE ROLE deputy LOGIN PASSWORD 'x' IN ROLE deployer;
+		GRANT CREATE ON DATABASE vietedu_test TO deployer;
+		GRANT CREATE ON SCHEMA public TO deployer`)
+	require.NoError(t, err)
+	require.NoError(t, db.MigrateUp(pg.URL("deployer", "x")))
+
+	for name, url := range map[string]string{
+		"superuser": pg.OwnerURL(), "schema owner": pg.URL("deployer", "x"), "member of the owner": pg.URL("deputy", "x"),
+	} {
+		database, err := db.Open(ctx, url)
+		require.NoError(t, err)
+		require.ErrorIs(t, database.Ping(ctx), db.ErrUnsafeLogin, name)
+		database.Close()
+	}
+}
+
+func TestEnsureAppLoginRunsConcurrently(t *testing.T) {
+	t.Parallel()
+
+	const servers = 8
+
+	pg := pgtest.StartMigrated(t)
+	results := make(chan error, servers)
+
+	for range servers {
+		go func() { results <- db.EnsureAppLogin(t.Context(), pg.OwnerURL(), "app", "x") }()
+	}
+
+	for range servers {
+		assert.NoError(t, <-results)
+	}
 }
 
 // Rolling the backend back must not need the database rolled back.

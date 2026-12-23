@@ -24,6 +24,7 @@ services:
   backend:
     build: ./backend
     restart: unless-stopped
+    stop_grace_period: 45s   # dài hơn shutdownTimeout của backend, để request đang chạy kịp xong
     depends_on:
       pgsql:
         condition: service_healthy

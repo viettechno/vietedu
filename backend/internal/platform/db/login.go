@@ -14,11 +14,36 @@ import (
 )
 
 var (
-	// ErrUnsafeLogin reports an application login that row-level security would not bind.
-	ErrUnsafeLogin = errors.New("application login must not be a superuser or have BYPASSRLS")
+	// ErrUnsafeLogin reports an application login that row-level security or the
+	// append-only grants would not bind.
+	ErrUnsafeLogin = errors.New("application login must not be a superuser, have BYPASSRLS or own the schemas")
 	// ErrPasswordCharacters reports a password that scramVerifier cannot encode.
 	ErrPasswordCharacters = errors.New("application password must be printable ASCII")
 )
+
+// loginIsUnsafe reports whether login $1 can act as a superuser, a BYPASSRLS
+// role or the owner of the schemas. An unknown login is safe: it is not there yet.
+const loginIsUnsafe = `SELECT EXISTS (
+	SELECT FROM pg_roles login
+	JOIN pg_roles held ON pg_has_role(login.oid, held.oid, 'MEMBER')
+	WHERE login.rolname = $1
+	  AND (held.rolsuper OR held.rolbypassrls
+	       OR held.oid IN (SELECT nspowner FROM pg_namespace WHERE nspname = 'identity')))`
+
+// refuseUnsafeLogin rejects a new connection whose login escapes the database's
+// own safeguards, for example when DATABASE_URL is set to the schema owner.
+func refuseUnsafeLogin(ctx context.Context, conn *pgx.Conn) error {
+	var unsafe bool
+	if err := conn.QueryRow(ctx, loginIsUnsafe, conn.Config().User).Scan(&unsafe); err != nil {
+		return fmt.Errorf("check the application login: %w", err)
+	}
+
+	if unsafe {
+		return ErrUnsafeLogin
+	}
+
+	return nil
+}
 
 // EnsureAppLogin creates the login the application connects as, or updates its
 // password, and makes it a member of vietedu_app. ownerURL must be the role that
@@ -37,10 +62,14 @@ func EnsureAppLogin(ctx context.Context, ownerURL, user, password string) error 
 	defer func() { _ = conn.Close(ctx) }()
 
 	err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		// Two servers may start together, and PostgreSQL fails concurrent changes to
+		// one role instead of queueing them.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('vietedu.app_login'))`); err != nil {
+			return err
+		}
+
 		var unsafe bool
-		if err := tx.QueryRow(ctx,
-			`SELECT coalesce(bool_or(rolsuper OR rolbypassrls), false) FROM pg_roles WHERE rolname = $1`,
-			user).Scan(&unsafe); err != nil {
+		if err := tx.QueryRow(ctx, loginIsUnsafe, user).Scan(&unsafe); err != nil {
 			return err
 		}
 

@@ -10,7 +10,7 @@ Lấy theo `vietgara-backend` và `vietgara-infra`, xem ngày 24/12/2026.
 | golang-migrate | 4.20.1 | `backend/go.mod` |
 | testcontainers-go | 0.45.0 | `backend/go.mod` |
 | Alpine | 3.24 | `backend/Dockerfile` |
-| golangci-lint | 2.15.0 | `.github/workflows/ci.yml` |
+| golangci-lint | 2.15.0 | `make/install.mk` |
 
 ## Chưa dùng
 

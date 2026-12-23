@@ -264,6 +264,7 @@ CREATE TABLE learning.enrollments (
   discount_reason text,
   discount_until date,
   PRIMARY KEY (organization_id, id),
+  UNIQUE (organization_id, id, student_id),   -- để bảng khác buộc được ghi danh đúng học sinh
   FOREIGN KEY (organization_id, class_id) REFERENCES learning.classes,
   FOREIGN KEY (organization_id, student_id) REFERENCES learning.students,
   FOREIGN KEY (organization_id, policy_id) REFERENCES finance.tuition_policies,
@@ -332,12 +333,14 @@ CREATE TABLE learning.attendance_records (
   UNIQUE (organization_id, session_id, student_id),
   FOREIGN KEY (organization_id, session_id) REFERENCES learning.class_sessions,
   FOREIGN KEY (organization_id, student_id) REFERENCES learning.students,
-  FOREIGN KEY (organization_id, enrollment_id) REFERENCES learning.enrollments,
+  FOREIGN KEY (organization_id, enrollment_id, student_id) REFERENCES learning.enrollments (organization_id, id, student_id),
   FOREIGN KEY (organization_id, makeup_for_session_id) REFERENCES learning.class_sessions,
   CHECK (makeup_for_session_id <> session_id)
 );
+-- Mỗi buổi vắng có tối đa một lượt học bù còn hiệu lực. Vắng cả buổi bù, hoặc buổi bù bị hủy (ghi EXCUSED), thì xếp được lượt khác.
 CREATE UNIQUE INDEX one_makeup_per_missed ON learning.attendance_records
-  (organization_id, student_id, makeup_for_session_id) WHERE makeup_for_session_id IS NOT NULL;
+  (organization_id, student_id, makeup_for_session_id)
+  WHERE makeup_for_session_id IS NOT NULL AND status NOT IN ('ABSENT','EXCUSED');
 CREATE INDEX ON learning.attendance_records (organization_id, enrollment_id);
 
 CREATE TABLE learning.attendance_changes (  -- chỉ thêm
@@ -426,7 +429,7 @@ CREATE TABLE finance.receivables (
   UNIQUE (organization_id, source_key),     -- chốt kỳ lại không tạo khoản trùng
   FOREIGN KEY (organization_id, branch_id) REFERENCES identity.branches,
   FOREIGN KEY (organization_id, student_id) REFERENCES learning.students,
-  FOREIGN KEY (organization_id, enrollment_id) REFERENCES learning.enrollments,
+  FOREIGN KEY (organization_id, enrollment_id, student_id) REFERENCES learning.enrollments (organization_id, id, student_id),
   FOREIGN KEY (organization_id, period_id) REFERENCES finance.billing_periods,
   FOREIGN KEY (organization_id, package_id) REFERENCES finance.session_packages,
   FOREIGN KEY (organization_id, policy_version_id) REFERENCES finance.tuition_policy_versions,
@@ -537,7 +540,10 @@ CREATE TABLE finance.payments (
   FOREIGN KEY (organization_id, student_id) REFERENCES learning.students,
   FOREIGN KEY (organization_id, statement_id) REFERENCES finance.tuition_statements,
   FOREIGN KEY (organization_id, bank_transaction_id) REFERENCES bankfeed.bank_transactions,
-  CHECK (status IN ('PENDING','REJECTED') OR (confirmed_by IS NOT NULL AND confirmed_at IS NOT NULL))
+  CHECK (status IN ('PENDING','REJECTED') OR (confirmed_by IS NOT NULL AND confirmed_at IS NOT NULL)),
+  CHECK (CASE status WHEN 'REFUNDED' THEN refunded_amount = amount
+                     WHEN 'PARTIALLY_REFUNDED' THEN refunded_amount > 0 AND refunded_amount < amount
+                     ELSE refunded_amount = 0 END)
 );
 CREATE INDEX ON finance.payments (organization_id, student_id);
 
@@ -575,7 +581,9 @@ CREATE TABLE finance.student_credit_entries (   -- chỉ thêm
 );
 CREATE INDEX ON finance.student_credit_entries (organization_id, student_id);
 
-CREATE TABLE finance.payment_allocations (  -- chỉ thêm; hủy bằng dòng âm
+-- Chỉ thêm. Hủy bằng một dòng âm đảo trọn dòng gốc. Hoàn một phần: đảo dòng gốc rồi phân bổ lại phần còn giữ,
+-- nên hoàn bao nhiêu lần cũng được.
+CREATE TABLE finance.payment_allocations (
   organization_id uuid NOT NULL,
   id uuid NOT NULL DEFAULT uuidv7(),
   receivable_id uuid NOT NULL,
@@ -583,14 +591,22 @@ CREATE TABLE finance.payment_allocations (  -- chỉ thêm; hủy bằng dòng �
   credit_entry_id uuid,                     -- hoặc từ số dư
   amount bigint NOT NULL CHECK (amount <> 0),
   reverses_id uuid,
+  reversed_amount bigint GENERATED ALWAYS AS (CASE WHEN reverses_id IS NOT NULL THEN -amount END) STORED,
   created_by uuid NOT NULL REFERENCES identity.users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (organization_id, id),
   FOREIGN KEY (organization_id, receivable_id) REFERENCES finance.receivables,
   FOREIGN KEY (organization_id, payment_id) REFERENCES finance.payments,
   FOREIGN KEY (organization_id, credit_entry_id) REFERENCES finance.student_credit_entries,
-  FOREIGN KEY (organization_id, reverses_id) REFERENCES finance.payment_allocations,
   UNIQUE (organization_id, reverses_id),    -- một phân bổ chỉ đảo được một lần
+  -- Dòng đảo phải cùng khoản phải thu, cùng nguồn tiền và đúng số tiền của dòng gốc. Vì reversed_amount luôn dương,
+  -- không đảo được một dòng đảo. Đúng một trong hai nguồn khác NULL, nên luôn có một khóa ngoại được kiểm tra.
+  UNIQUE (organization_id, id, receivable_id, amount, payment_id),
+  UNIQUE (organization_id, id, receivable_id, amount, credit_entry_id),
+  FOREIGN KEY (organization_id, reverses_id, receivable_id, reversed_amount, payment_id)
+    REFERENCES finance.payment_allocations (organization_id, id, receivable_id, amount, payment_id),
+  FOREIGN KEY (organization_id, reverses_id, receivable_id, reversed_amount, credit_entry_id)
+    REFERENCES finance.payment_allocations (organization_id, id, receivable_id, amount, credit_entry_id),
   CHECK (num_nonnulls(payment_id, credit_entry_id) = 1),
   CHECK ((amount < 0) = (reverses_id IS NOT NULL))
 );
@@ -704,4 +720,10 @@ CROSS JOIN LATERAL (SELECT coalesce(sum(amount),0) total FROM finance.adjustment
 CROSS JOIN LATERAL (SELECT coalesce(sum(amount),0) total FROM finance.payment_allocations x
   WHERE x.organization_id = r.organization_id AND x.receivable_id = r.id) p
 WHERE r.adjusted_amount <> a.total OR r.paid_amount <> p.total;
-GRANT SELECT ON finance.receivable_mismatches TO vietedu_app;
+CREATE VIEW finance.payment_mismatches WITH (security_invoker = true) AS
+SELECT p.organization_id, p.id, p.refunded_amount, r.total AS refunds
+FROM finance.payments p
+CROSS JOIN LATERAL (SELECT coalesce(sum(amount),0) total FROM finance.refunds x
+  WHERE x.organization_id = p.organization_id AND x.payment_id = p.id) r
+WHERE p.refunded_amount <> r.total;
+GRANT SELECT ON finance.receivable_mismatches, finance.payment_mismatches TO vietedu_app;

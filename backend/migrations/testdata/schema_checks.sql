@@ -73,12 +73,41 @@ UPDATE finance.receivables SET paid_amount=500000,status='PAID' WHERE id=:A;
 COMMIT;
 SELECT t.eq('PAY-05 con no 0', (SELECT balance FROM finance.receivables WHERE id=:A), 0::bigint);
 SELECT t.must_fail('UPDATE finance.receivables SET paid_amount=600000','23514');
+-- dong dao phai khop dong goc: so tien, khoan phai thu, nguon tien
+SELECT t.must_fail(format('INSERT INTO finance.payment_allocations(organization_id,receivable_id,payment_id,credit_entry_id,amount,reverses_id,created_by) VALUES (%L,%L,%L,%L,%s,%L,''00000000-0000-0000-0000-0000000000a1'')',:A,x.receivable,x.payment,x.credit,x.amount,:A),'23503')
+ FROM (SELECT id AS other FROM finance.receivables WHERE source_key='package:1') o, (SELECT id AS entry FROM finance.student_credit_entries) c,
+ LATERAL (VALUES (:A::uuid,:A::uuid,NULL::uuid,-900000),(o.other,:A,NULL,-500000),(:A,NULL,c.entry,-500000)) x(receivable,payment,credit,amount);
 INSERT INTO finance.payment_allocations(organization_id,receivable_id,payment_id,amount,reverses_id,created_by) VALUES (:A,:A,:A,-500000,:A,'00000000-0000-0000-0000-0000000000a1');
 SELECT t.eq('doi chieu bat duoc lech', (SELECT count(*) FROM finance.receivable_mismatches), 1::bigint);
 UPDATE finance.receivables SET paid_amount=0,status='OPEN' WHERE id=:A;
 SELECT t.eq('PAY-07 mo lai no', (SELECT balance FROM finance.receivables WHERE id=:A), 500000::bigint);
 SELECT t.eq('doi chieu sach', (SELECT count(*) FROM finance.receivable_mismatches), 0::bigint);
 SELECT t.must_fail('INSERT INTO finance.payment_allocations(organization_id,receivable_id,payment_id,amount,reverses_id,created_by) SELECT organization_id,receivable_id,payment_id,amount,reverses_id,created_by FROM finance.payment_allocations WHERE amount<0','23505');
+-- hoan mot phan hai lan: moi lan dao tron roi phan bo lai phan con giu
+INSERT INTO finance.payment_allocations(organization_id,id,receivable_id,payment_id,amount,created_by) VALUES (:A,'aaaaaaaa-0000-0000-0000-000000000003',:A,:A,400000,'00000000-0000-0000-0000-0000000000a1');
+INSERT INTO finance.payment_allocations(organization_id,receivable_id,payment_id,amount,reverses_id,created_by) VALUES (:A,:A,:A,-400000,'aaaaaaaa-0000-0000-0000-000000000003','00000000-0000-0000-0000-0000000000a1'),(:A,:A,:A,300000,NULL,'00000000-0000-0000-0000-0000000000a1');
+UPDATE finance.receivables SET paid_amount=300000,status='PARTIALLY_PAID' WHERE id=:A;
+SELECT t.eq('hoan hai lan, doi chieu sach', (SELECT count(*) FROM finance.receivable_mismatches), 0::bigint);
+INSERT INTO finance.refunds(organization_id,student_id,payment_id,amount,method,reason,approved_by) VALUES (:A,:A,:A,100000,'CASH','x','00000000-0000-0000-0000-0000000000a1'),(:A,:A,:A,100000,'CASH','x','00000000-0000-0000-0000-0000000000a1');
+SELECT t.eq('doi chieu bat duoc hoan tien lech', (SELECT count(*) FROM finance.payment_mismatches), 1::bigint);
+SELECT t.must_fail('UPDATE finance.payments SET status=''REFUNDED''','23514');
+SELECT t.must_fail('UPDATE finance.payments SET refunded_amount=200000','23514');
+UPDATE finance.payments SET refunded_amount=200000,status='PARTIALLY_REFUNDED' WHERE id=:A;
+SELECT t.eq('doi chieu hoan tien sach', (SELECT count(*) FROM finance.payment_mismatches), 0::bigint);
+-- ghi danh phai dung hoc sinh
+INSERT INTO learning.students(organization_id,id,home_branch_id,code,full_name) VALUES (:A,'aaaaaaaa-0000-0000-0000-000000000004',:A,'HS2','Em 2');
+SELECT t.must_fail('INSERT INTO learning.attendance_records(organization_id,session_id,student_id,enrollment_id) SELECT organization_id,id,''aaaaaaaa-0000-0000-0000-000000000004'',organization_id FROM learning.class_sessions LIMIT 1','23503');
+SELECT t.must_fail('INSERT INTO finance.receivables(organization_id,branch_id,student_id,enrollment_id,kind,source_key,original_amount,calculation) VALUES ('||quote_literal(:A)||','||quote_literal(:A)||',''aaaaaaaa-0000-0000-0000-000000000004'','||quote_literal(:A)||',''MONTHLY'',''sai hoc sinh'',1,''{}'')','23503');
+-- hoc bu: vang buoi bu thi xep duoc luot khac, con hieu luc thi khong
+INSERT INTO learning.class_sessions(organization_id,id,branch_id,class_id,planned_date,starts_at,ends_at)
+ SELECT :A,('aaaaaaaa-0000-0000-0000-0000000001'||d)::uuid,:A,:A,'2027-02-01'::date+d,'2027-02-01'::timestamptz+d*interval '1 day','2027-02-01'::timestamptz+d*interval '1 day'+interval '90 min' FROM generate_series(10,12) d;
+CREATE FUNCTION pg_temp.makeup(s int) RETURNS text LANGUAGE sql AS $$
+ SELECT format('INSERT INTO learning.attendance_records(organization_id,session_id,student_id,enrollment_id,makeup_for_session_id) SELECT organization_id,%L,student_id,enrollment_id,session_id FROM learning.attendance_records WHERE status=''ABSENT'' AND makeup_for_session_id IS NULL', 'aaaaaaaa-0000-0000-0000-0000000001'||s) $$;
+SELECT pg_temp.makeup(10) \gexec
+SELECT t.must_fail(pg_temp.makeup(11),'23505');
+UPDATE learning.attendance_records SET status='EXCUSED' WHERE makeup_for_session_id IS NOT NULL;
+SELECT pg_temp.makeup(11) \gexec
+SELECT t.must_fail(pg_temp.makeup(12),'23505');
 SELECT t.must_fail('UPDATE finance.session_ledger_entries SET delta=5','42501');
 SELECT t.must_fail('DELETE FROM platform.audit_logs','42501');
 SELECT t.must_fail('DELETE FROM finance.payments','42501');
