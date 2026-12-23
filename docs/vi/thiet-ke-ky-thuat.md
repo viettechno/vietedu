@@ -6,14 +6,13 @@ Bản chép ngày 24/12/2026 từ [Claude Docs](https://claude.ai/artifact/SxTZF
 
 VietClass bắt đầu bằng một ứng dụng Go chia module rõ ràng, một database PostgreSQL và một máy chủ ảo (VM) tại Việt Nam. Cách chia này cho phép tách microservice và lên Kubernetes sau mà không phải viết lại. Yêu cầu nghiệp vụ lấy từ [PRD v1.2](prd-v1.2.md).
 
-**Akagi đã chốt:** Go, PostgreSQL, dữ liệu đặt tại Việt Nam, bắt đầu với 1 VM, và phiên bản công nghệ theo các repo `vietgara`. Ứng dụng web dùng React với Vite, trang giới thiệu dùng Astro, mobile dùng Flutter. Bản dùng thử không chạy Redis hay Kafka, dự kiến khoảng 24/01/2027. Code nằm ở repo `viettechno/vietedu`, nhánh mặc định `master`.
+**Akagi đã chốt:** Go, PostgreSQL, dữ liệu đặt tại Việt Nam, bắt đầu với 1 VM, và phiên bản công nghệ theo các repo `vietgara`. Ứng dụng web dùng React với Vite, trang giới thiệu dùng Astro, mobile dùng Flutter. Bản dùng thử không chạy Redis hay Kafka, dự kiến khoảng 24/01/2027. Bản sao lưu đặt ở nhà cung cấp thứ hai, cũng tại Việt Nam. Code nằm ở repo `viettechno/vietedu`, nhánh mặc định `master`.
 
 ### Cần Akagi duyệt
 
 | Đề xuất | Lý do | Nếu chọn khác |
 | --- | --- | --- |
 | Một ứng dụng Go chia module, chưa tách microservice | 3 người làm trong 4 tuần, xác nhận tiền gọn trong một transaction | Microservice ngay sẽ ăn vào thời gian làm học phí |
-| Bản sao lưu ở nhà cung cấp thứ hai, cũng tại Việt Nam | Mất VM hoặc mất cả tài khoản cloud vẫn còn dữ liệu | Để chung một nơi thì rẻ công hơn nhưng dễ mất hết cùng lúc |
 | Mỗi người giữ trọn một mảng (mục 5) | Cả 3 người đều làm được mọi phần, ít phải chờ nhau | Chia theo backend và frontend sẽ phải bàn giao nhiều hơn |
 
 **Điều kiện trước 24/01:** chỉ nhập dữ liệu học sinh thật khi luật sư đã trả lời các câu hỏi ở PRD mục 9.2. Nếu chưa có câu trả lời, bạn bè dùng thử bằng dữ liệu giả.
@@ -65,7 +64,7 @@ flowchart TB
 | Đọc file Excel | excelize | Đọc trên server, giới hạn kích thước file |
 | Mã VietQR | Tự sinh trong Go | Không gửi tên hay số tiền của học sinh sang dịch vụ tạo ảnh QR bên ngoài |
 
-Phiên bản Go, PostgreSQL, pgx, golang-migrate, Caddy, web và Flutter lấy theo `vietgara`. sqlc, River và excelize là đề xuất thêm.
+Phiên bản Go, PostgreSQL, pgx, golang-migrate, Caddy, web và Flutter lấy theo `vietgara`; excelize cũng đang được dùng ở đó. sqlc và River là đề xuất thêm, chỉ đưa vào repo khi có truy vấn và tác vụ nền đầu tiên. `vietgara` dùng Kafka cho sự kiện, còn bản dùng thử của VietClass dùng River để bớt một hệ thống phải vận hành.
 
 Chỉ thêm Redis khi chạy nhiều bản ứng dụng và cần cache hoặc giới hạn truy cập dùng chung. Chỉ thêm Kafka khi đã tách service và nhiều service cùng đọc một luồng sự kiện.
 
@@ -78,7 +77,7 @@ Chỉ thêm Redis khi chạy nhiều bản ứng dụng và cần cache hoặc g
 
 ## 3. Database
 
-Bản nháp có 43 bảng và đã chạy được trên PostgreSQL 19.0. Bộ kiểm thử kèm theo đạt các ca ORG-01, PKG-01 đến PKG-04, PAY-05, PAY-07 và phần chống trùng khoản của TUI-01 ở mức dữ liệu. Schema nằm ở [000001_initial_schema.up.sql](../../backend/migrations/000001_initial_schema.up.sql), bộ kiểm thử ở [schema_checks.sql](../../backend/migrations/testdata/schema_checks.sql).
+Bản nháp có 43 bảng và đã chạy được trên PostgreSQL 19.0. Bộ kiểm thử kèm theo đạt các ca ORG-01, PKG-01 đến PKG-04, PAY-05, PAY-07 và phần chống trùng khoản của TUI-01 ở mức dữ liệu. Trong repo, schema là `backend/migrations/000001_initial_schema.up.sql`, kiểm thử là `backend/migrations/testdata/schema_checks.sql`. Ứng dụng kết nối bằng role `vietedu_app`, không phải chủ bảng.
 
 | Schema | Bảng chính | Giữ vai trò |
 | --- | --- | --- |
@@ -97,6 +96,44 @@ Có ba lớp chặn, nên một lỗi code đơn lẻ không đủ làm lộ d�
 3. Khóa ngoại luôn ghép `organization_id`. Không thể gắn lớp của tổ chức A vào chi nhánh của tổ chức B.
 
 Lớp 2 và 3 không phân biệt người dùng trong cùng một tổ chức. Phụ huynh chỉ xem con mình và giáo viên chỉ xem lớp mình vẫn do code đảm nhận, nên cần kiểm thử riêng (PAR-04, PAR-02).
+
+### Phân quyền cho nhân viên nội bộ VietClass
+
+Quyền đi theo chuỗi **quyền → vai trò → nhóm → nhân viên**, do Akagi chốt. Nhân viên nội bộ có tài khoản, trang quản trị và role database riêng (`vietedu_ops`), tách hẳn khỏi tài khoản của trung tâm.
+
+| Bảng trong schema `ops` | Vai trò |
+| --- | --- |
+| permissions | Danh mục quyền, ví dụ `support.view_finance`. Chỉ migration được sửa |
+| roles, role_permissions | Vai trò gồm nhiều quyền. Quản trị hệ thống tạo và sửa được |
+| groups, group_roles, group_members | Nhóm nhận vai trò, nhân viên vào nhóm. Một người có thể ở nhiều nhóm |
+| staff_users, staff_sessions | Tài khoản nội bộ, có xác thực hai lớp |
+| support_access | Phiên xem dữ liệu một trung tâm: ai, lý do, phạm vi, hạn 60 phút |
+| audit_logs | Nhật ký chỉ thêm, quản trị hệ thống cũng không sửa hay xóa được từ trang quản trị |
+
+Năm vai trò có sẵn trong dữ liệu. Bản dùng thử chỉ dùng hai vai trò đầu.
+
+| Vai trò | Quyền ban đầu |
+| --- | --- |
+| Quản trị hệ thống | Mọi quyền, kể cả quyền thêm sau này |
+| Hỗ trợ khách hàng | Danh sách trung tâm, mở phiên xem lớp học hoặc học phí |
+| Kế toán nội bộ | Danh sách trung tâm, gói dịch vụ |
+| Kinh doanh và marketing | Danh sách trung tâm, khách tiềm năng |
+| Kỹ thuật | Danh sách trung tâm, tình trạng hệ thống |
+
+Database tự chặn các trường hợp sau, kể cả khi code có lỗi:
+
+- **Leo quyền:** không ai gán, gỡ hoặc đặt lại mật khẩu cho người có quyền cao hơn mình. Quyền từ nhiều nhóm cộng dồn, không có quyền “cấm”.
+- **Mất quản trị:** không gỡ hoặc khóa được quản trị hệ thống cuối cùng.
+- **Xem dữ liệu trung tâm khi chưa mở phiên:** áp dụng cả với quản trị hệ thống. Hết 60 phút, đóng phiên hoặc khóa nhân viên thì mất quyền xem ngay ở truy vấn kế tiếp.
+- **Sửa dữ liệu trung tâm:** phiên hỗ trợ chỉ được đọc. Nhân viên VietClass không xác nhận tiền, hoàn tiền hay chốt kỳ thay trung tâm.
+
+Phiên hỗ trợ chỉ thấy mã và tên học sinh, không thấy ngày sinh, địa chỉ, liên hệ phụ huynh, tài khoản ngân hàng hay sao kê. Chủ trung tâm xem được lịch sử VietClass đã mở dữ liệu của mình và lý do (đề xuất).
+
+Database ghi lại mỗi phiên. Việc ghi từng màn hình đã xem do code đảm nhận, nên cần kiểm thử riêng. Người có quyền quản trị máy chủ database vẫn đọc được dữ liệu trực tiếp, vì vậy quyền này chỉ cấp cho rất ít người.
+
+**Phía trung tâm** dùng cùng mô hình nhưng dữ liệu quyền tách theo từng trung tâm. Bản dùng thử giữ một vai trò có sẵn trên `memberships`. Khi cần nhóm và vai trò tự tạo, một migration thêm các bảng có `organization_id` và chuyển mỗi vai trò cũ thành một nhóm. Code không phải đổi vì chỉ kiểm tra quyền, không kiểm tra tên vai trò.
+
+Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đã qua kiểm thử trên PostgreSQL 19.0.
 
 ### Tiền và số buổi
 
@@ -146,6 +183,8 @@ Mục tiêu theo PRD là mất tối đa 5 phút dữ liệu và chạy lại tr
 
 pgBackRest từng có giai đoạn không chắc được duy trì, sau đó [được cộng đồng hỗ trợ trở lại](https://www.percona.com/blog/keeping-pgbackrest-open-healthy-and-community-driven/). Dự án vẫn ra bản mới, [gần nhất là 2.60.2 ngày 21/12/2026](https://github.com/pgbackrest/pgbackrest).
 
+[Thông báo phát hành](https://www.postgresql.org/about/news/pgbackrest-2600-3416/) ghi hỗ trợ PostgreSQL 19 RC1 từ bản 2.59.2. Nhóm cần dùng bản 2.60 trở lên và thử sao lưu, khôi phục với 19.0 ngay trong tuần 1.
+
 Một VM vẫn là một điểm hỏng: VM chết thì dịch vụ ngừng cho đến khi khôi phục xong. Mức này chấp nhận được cho bạn bè dùng thử, chưa đủ cho mục tiêu 99,9% khi ra mắt rộng.
 
 ### Bảo mật
@@ -166,6 +205,8 @@ Cả 3 người đều làm được backend, frontend, cloud và marketing, nê
 | 2 (01/01–07/01) | Chính sách học phí, gói và sổ buổi, khoản phải thu, chốt kỳ và ca lệch | Nhập Excel có xem trước. Nhật ký, chống gửi trùng, mời nhân viên | Điểm danh, sửa điểm danh, dời và hủy buổi, học bù. Tuyển người dùng thử |
 | 3 (08/01–14/01) | Phiếu, xác nhận tay, phân bổ, số dư, hoàn tiền, hủy xác nhận | VietQR và thử trên app ngân hàng. Báo cáo còn nợ. Kiểm thử phân quyền toàn hệ thống | Màn hình chốt kỳ và công nợ. Tin nhắc phí. Cho 1–2 người bấm thử bằng dữ liệu giả |
 | 4 (15/01–23/01) | Chạy song song với Excel, đối chiếu từng đồng. Sửa lỗi tiền | Tài khoản phụ huynh: mời, xác minh, thu hồi. Diễn tập khôi phục | Màn hình phụ huynh. Hướng dẫn dùng, nhập dữ liệu giúp người thử, kênh nhận lỗi |
+
+Phân quyền nội bộ thuộc mảng B: bảng và lệnh tạo quản trị đầu tiên ở tuần 1, trang quản trị tối giản ở tuần 4. Trang này chỉ gồm nhân viên, nhóm, danh sách trung tâm và phiên hỗ trợ. Nếu trễ, làm trang này sau 24/01; trong lúc đó không ai của VietClass mở dữ liệu trung tâm.
 
 ### Điều kiện qua mỗi tuần
 
@@ -195,7 +236,7 @@ Một repo chung để đổi API, backend và web trong cùng một pull reques
 ```
 api/openapi.yaml        hợp đồng API
 backend/cmd/server      một file chạy, bật API, worker hoặc cả hai
-backend/internal/       identity, learning, finance, bankfeed, notify, platform
+backend/internal/       identity, learning, finance, bankfeed, notify, ops, platform
 backend/migrations/     file SQL cho golang-migrate
 backend/testdata/       bộ ca mẫu học phí
 web/                    React với Vite

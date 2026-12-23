@@ -25,6 +25,8 @@ Các điểm dưới đây do Akagi chốt ngày 23/12/2026. Ở phần còn l�
 * **Bản dùng thử:** cho vài bạn bè dùng khoảng 24/01/2027, với phạm vi ở mục 3. Marketing rộng sau khi họ dùng qua một kỳ học phí sau Tết.
 
 - **Dữ liệu học sinh:** có phần đồng ý của phụ huynh; thiếu đồng ý thì chỉ cảnh báo. Địa chỉ là thông tin tùy chọn.
+- Nhân viên nội bộ VietClass: quản trị hệ thống có toàn quyền. Quyền đi theo chuỗi permission, vai trò, nhóm, người dùng; quản trị gán người vào nhóm và vai trò cho nhóm.
+- Quy tắc cho nhân viên nội bộ: quyền chỉ cộng dồn, không ai cấp quyền cao hơn quyền của mình, luôn còn ít nhất một quản trị hệ thống. Mở dữ liệu trung tâm phải có lý do, chỉ xem trong 60 phút và có nhật ký. Nhân viên không xác nhận tiền, hoàn tiền hay chốt kỳ thay trung tâm. Bản dùng thử chỉ có quản trị hệ thống và hỗ trợ khách hàng.
 
 ### Còn mở
 
@@ -73,6 +75,7 @@ MVP đủ khi một trung tâm nhỏ chạy trọn một kỳ học phí trên V
 | M10 | Phụ huynh và nhắc phí | Tài khoản phụ huynh, tin nhắc phí soạn sẵn | Cổng học sinh (đề xuất), Zalo và SMS tự động |
 | M11 | Tổng quan và báo cáo | Học phí, công nợ, thu chi, chuyên cần, xuất Excel (đề xuất) | Báo cáo theo chi nhánh, báo cáo hợp nhất |
 | M12 | Gói dịch vụ (đề xuất) | Giới hạn theo gói, đội VietClass bật gói bằng tay | Tự thanh toán và gia hạn |
+| M13 | Quản trị nội bộ VietClass | Permission, vai trò và nhóm cho nhân viên nội bộ, danh sách tổ chức, bật gói, truy cập hỗ trợ có nhật ký | Báo cáo kinh doanh nội bộ, quy trình duyệt nhiều cấp (đề xuất) |
 
 Ngoài phạm vi: LMS, học trực tuyến, thi và ngân hàng câu hỏi, tự động hóa tiếp thị, phần mềm kế toán, nhượng quyền và trợ lý AI cho người dùng cuối.
 
@@ -110,7 +113,38 @@ Bảng quyền trên là đề xuất. Quy tắc bắt buộc:
 - Server kiểm tra tổ chức, chi nhánh và từng bản ghi ở mọi API, file xuất và tác vụ nền.
 - Vai trò quản lý học thuật của v1.1 có sẵn trong dữ liệu, chưa hiện trong MVP (đề xuất).
 - Chủ tổ chức không thể tự rời đi khi chưa chuyển quyền sở hữu.
-- Nhân viên VietClass không mặc định xem được dữ liệu khách. Truy cập để hỗ trợ phải có lý do, thời hạn và nhật ký.
+- Bảng này chỉ dành cho người của trung tâm. Quyền của nhân viên VietClass nằm ở phần dưới.
+
+### Nhân viên nội bộ của VietClass
+
+Akagi đã chốt mô hình phân quyền bốn lớp:
+
+1. **Permission** là một việc được làm, ví dụ xem danh sách tổ chức.
+2. **Vai trò (role)** gồm nhiều permission.
+3. **Nhóm (user group)** được gán một hoặc nhiều vai trò.
+4. **Người dùng** thuộc một hoặc nhiều nhóm, và nhận quyền từ các nhóm đó.
+
+Quản trị hệ thống có toàn quyền, gán người vào nhóm và gán vai trò cho nhóm. Ví dụ, nhân viên mới vào nhóm Hỗ trợ thì có ngay quyền của nhóm, và chuyển bộ phận chỉ cần đổi nhóm.
+
+Akagi đã chốt năm vai trò có sẵn dưới đây, quản trị hệ thống sửa hoặc thêm được. Bản dùng thử chỉ có hai vai trò đầu. Quyền chi tiết của từng vai trò và việc mỗi vai trò có sẵn một nhóm cùng tên là đề xuất. Các quy tắc sau bảng đã chốt, trừ chỗ ghi (đề xuất).
+
+| Vai trò | Được làm | Dữ liệu của trung tâm | Bản |
+| --- | --- | --- | --- |
+| Quản trị hệ thống | Mọi chức năng nội bộ, gồm tạo vai trò, tạo nhóm, gán người và vai trò | Mở được, theo quy trình truy cập hỗ trợ | Dùng thử |
+| Hỗ trợ khách hàng | Xem tình trạng tổ chức và tài khoản, hướng dẫn, giúp nhập dữ liệu khi chủ trung tâm cho phép (đề xuất) | Mở được, theo quy trình truy cập hỗ trợ | Dùng thử |
+| Kế toán nội bộ | Gói dịch vụ, hóa đơn và tiền trung tâm trả cho VietClass | Không | Sau |
+| Kinh doanh, marketing | Danh sách tổ chức và liên hệ của chủ, số liệu tổng hợp | Không | Sau |
+| Kỹ thuật | Tình trạng hệ thống, lỗi, tác vụ nền | Không mặc định. Cần thì qua truy cập hỗ trợ | Sau |
+
+- Danh sách permission nằm trong code. Vai trò và nhóm là dữ liệu, nên thêm hay sửa không phải sửa code (đề xuất). Không gán vai trò thẳng cho người dùng, chỉ gán qua nhóm (đề xuất).
+- Quyền chỉ cộng dồn từ mọi nhóm, không có quyền cấm. Người có quyền gán không thể cấp quyền cao hơn quyền của mình. Quyền nội bộ tách hẳn khỏi quyền trong trung tâm. Nhân viên VietClass không là thành viên ẩn của trung tâm nào (đề xuất).
+- **Truy cập hỗ trợ:** mở dữ liệu một trung tâm phải nhập lý do, tự hết hạn và ghi nhật ký, kể cả với quản trị hệ thống. Chỉ được xem, trong 60 phút. Ngoại lệ để nhập dữ liệu giúp, khi chủ trung tâm cho phép từng lần, là (đề xuất).
+- Chủ trung tâm xem được ai của VietClass đã mở dữ liệu, lúc nào và vì sao (đề xuất).
+- Nhân viên VietClass không xác nhận tiền, hoàn tiền hay chốt kỳ thay trung tâm.
+- Không ai sửa hoặc xóa được nhật ký qua ứng dụng (đề xuất).
+- Tài khoản nội bộ bắt buộc xác thực hai lớp (đề xuất). Luôn còn ít nhất một quản trị hệ thống đang hoạt động: hệ thống chặn mọi thao tác xóa, khóa hoặc đổi nhóm làm mất người cuối cùng.
+- Khi nhân viên nghỉ việc, khóa tài khoản chặn truy cập ngay ở yêu cầu kế tiếp (đề xuất).
+- Trung tâm dùng cùng mô hình permission, vai trò, nhóm, nhưng dữ liệu tách riêng theo từng tổ chức. Ở bản dùng thử, trung tâm chỉ chọn vai trò có sẵn trong bảng quyền ở trên. Màn hình tự tạo nhóm và vai trò làm sau.
 
 ## 5. Luồng chính: một kỳ học phí
 
@@ -296,7 +330,7 @@ Hồ sơ tiền chỉ đi tới. Sửa sai bằng bút toán mới, không quay 
 
 ## 8. Dữ liệu và kiến trúc
 
-Hai yêu cầu mở rộng của Akagi được xử lý bằng cấu trúc dữ liệu ngay từ đầu, còn giao diện làm sau. Chi tiết trong mục này là đề xuất cho bản thiết kế kỹ thuật.
+Hai yêu cầu mở rộng của Akagi được xử lý bằng cấu trúc dữ liệu ngay từ đầu, còn giao diện làm sau. Chi tiết trong mục này là đề xuất, trừ công nghệ và hạ tầng ở mục 8.4 đã được chốt.
 
 ### 8.1 Sẵn sàng nối API ngân hàng
 
@@ -333,7 +367,7 @@ flowchart LR
 | Lớp học | subjects, courses, classes, enrollments, class_sessions, session_teachers, attendance_records |
 | Học phí | tuition_policies, tuition_policy_versions, billing_periods, session_packages, session_ledger_entries, tuition_statements, receivables, adjustments |
 | Thu tiền | payment_accounts, payment_instructions, bank_transactions, payments, payment_allocations, refunds, student_credit_entries |
-| Vận hành | expenses, plans, subscriptions, reminder_logs, audit_logs, sync_operations, outbox_events |
+| Vận hành | expenses, plans, subscriptions, platform_staff, platform_roles, platform_role_permissions, platform_groups, platform_group_roles, platform_group_members, support_access_grants, reminder_logs, audit_logs, sync_operations, outbox_events |
 
 MVP chưa tạo bảng lương. Dữ liệu cần để tính lương sau này là session_teachers, gồm vai trò và thời lượng thực dạy.
 
@@ -343,7 +377,11 @@ MVP chưa tạo bảng lương. Dữ liệu cần để tính lương sau này l
 - Module học phí là hàm thuần: cùng dữ liệu đầu vào luôn ra cùng kết quả. Nhờ vậy có thể kiểm thử bằng bộ ca mẫu và để AI agent sửa an toàn hơn.
 - Xác nhận tiền, phân bổ, nhật ký và sự kiện phát ra nằm trong một transaction.
 - Mọi thứ người dùng làm trên web đi qua API, để app iOS và Android sau này dùng lại.
-- Ngôn ngữ, framework và nơi đặt máy chủ đã chốt sau khi viết PRD, xem [thiết kế kỹ thuật](thiet-ke-ky-thuat.md). Dữ liệu đặt tại Việt Nam, không dùng GCP.
+- **Công nghệ (Akagi đã chốt):** backend Go, cơ sở dữ liệu PostgreSQL. Ứng dụng web dùng React với Vite, trang giới thiệu dùng Astro, app Flutter làm sau bản dùng thử.
+- Hạ tầng (Akagi đã chốt): máy chủ đặt tại Việt Nam, bắt đầu với 1 VM. Bản dùng thử không chạy Redis hay Kafka. Bản sao lưu đặt ở nhà cung cấp thứ hai, cũng tại Việt Nam.
+- Chưa chọn nhà cung cấp cụ thể cho VM và kho sao lưu.
+
+Chi tiết nằm trong [Thiết kế kỹ thuật và kế hoạch 4 tuần VietClass](thiet-ke-ky-thuat.md).
 
 ## 9. Yêu cầu phi chức năng và pháp lý
 
@@ -370,7 +408,7 @@ Các điểm dưới đây dựa trên bản văn bản đăng công khai và ch
 - **Dữ liệu tài chính.** Nghị định 356 xếp thông tin tài khoản ngân hàng vào dữ liệu nhạy cảm. Vì vậy sao kê chỉ giữ giao dịch tiền vào, giới hạn người xem, và không lưu file gốc quá 30 ngày (đề xuất).
 - **Yêu cầu của phụ huynh.** Cũng theo Nghị định 356, bên kiểm soát phải phản hồi trong 2 ngày làm việc. MVP cần xuất, sửa và xóa hoặc ẩn danh hồ sơ một học sinh. Chứng từ tiền giữ theo nghĩa vụ lưu trữ.
 - **Lộ dữ liệu.** Luật đặt mốc báo cơ quan chức năng trong 72 giờ kể từ khi phát hiện, với vi phạm thuộc diện phải báo.
-- **Máy chủ ở nước ngoài.** Cần luật sư xem nghĩa vụ đánh giá chuyển dữ liệu ra nước ngoài trước khi chọn nhà cung cấp.
+- **Nơi đặt dữ liệu.** Máy chủ và bản sao lưu đều đặt tại Việt Nam. Nếu dùng dịch vụ nước ngoài có nhận dữ liệu cá nhân, ví dụ dịch vụ gửi email, cần luật sư xem nghĩa vụ đánh giá chuyển dữ liệu ra nước ngoài.
 - **Dạy thêm.** [Quy định hợp nhất 04/2026](https://luatvietnam.vn/giao-duc/van-ban-hop-nhat-04-vbhn-bgddt-2026-quy-dinh-ve-day-them-hoc-them-433095-d5.html) yêu cầu cơ sở thu tiền đăng ký kinh doanh và công khai lớp, người dạy, mức thu theo Mẫu 02. Giáo viên không được thu tiền học sinh mình đang dạy ở trường. Dạy thêm học sinh tiểu học bị cấm, trừ nghệ thuật, thể thao và kỹ năng sống.
 
 Đề xuất cho sản phẩm: nhắc các quy định dạy thêm khi tạo tổ chức và lớp, không tự kết luận khách vi phạm. Xuất Mẫu 02 và sổ doanh thu làm sau khi vòng học phí đã ổn định.
@@ -428,6 +466,12 @@ Cột “Bản” cho biết tiêu chí phải đạt ở bản dùng thử cho 
 | EXP-01 | Sửa hoặc hủy chi phí cập nhật báo cáo và lưu nhật ký | M |
 | RPT-01 | Tổng còn nợ trên báo cáo bằng tổng còn nợ của từng phiếu trong cùng bộ lọc | T |
 | PLN-01 | Vượt giới hạn gói chỉ chặn thêm học sinh, không chặn chốt kỳ và xuất dữ liệu | M |
+| ADM-01 | Nhân viên hỗ trợ không mở được dữ liệu trung tâm khi chưa nhập lý do, và mất quyền xem khi hết hạn | T |
+| ADM-02 | Mọi lần truy cập hỗ trợ, kể cả của quản trị hệ thống, có trong nhật ký với người, lý do và thời gian | T |
+| ADM-03 | Thêm người vào nhóm hoặc bỏ ra thì quyền đổi ngay ở yêu cầu kế tiếp. Mọi thay đổi nhóm, vai trò và permission có nhật ký | T |
+| ADM-04 | Kế toán nội bộ và kinh doanh không đọc được hồ sơ, điểm danh hay học phí của học sinh | M |
+| ADM-05 | Người thuộc hai nhóm có tổng quyền của cả hai nhóm. Đổi vai trò của nhóm thì mọi người trong nhóm đổi quyền | T |
+| ADM-06 | Người có quyền gán không cấp được permission mà mình không có. Không thao tác nào làm mất quản trị hệ thống cuối cùng | T |
 
 ## 11. Lộ trình, chỉ số và rủi ro
 
@@ -437,7 +481,7 @@ Bản dùng thử cho bạn bè nhắm Jan 24, 2027, tức khoảng một tháng
 
 | Thời gian | Kết quả cần có |
 | --- | --- |
-| 24/12–31/12 | Tổ chức, đăng nhập, phân quyền, học sinh, đồng ý của phụ huynh, nhập Excel, lớp, ghi danh, lịch. Kiểm thử cô lập dữ liệu |
+| 24/12–31/12 | Tổ chức, đăng nhập, phân quyền cho trung tâm và nhân viên nội bộ, học sinh, đồng ý của phụ huynh, nhập Excel, lớp, ghi danh, lịch. Kiểm thử cô lập dữ liệu |
 | 01/01–07/01 | Điểm danh, học bù. Ba kiểu học phí kèm bộ ca mẫu. Chốt kỳ |
 | 08/01–14/01 | Phiếu, VietQR, xác nhận tay, công nợ, số dư, tin nhắc phí |
 | 15/01–23/01 | Tài khoản phụ huynh bản gọn. Diễn tập khôi phục dữ liệu, sửa lỗi, chuẩn bị dữ liệu cho người dùng thử |
@@ -497,6 +541,7 @@ Bản này thay thế v1.0 và v1.1 làm nguồn chính cho MVP. Quy tắc lươ
 | Học phí | Tháng, khóa, buổi và hybrid | Bỏ hybrid khỏi MVP | Akagi |
 | Học phí theo buổi | Tính phí từ từng buổi đủ điều kiện | Gói trả trước, vắng không trừ buổi | Akagi |
 | Đồng ý của phụ huynh | Mới nêu nguyên tắc | Có mẫu, bản ghi và cách rút đồng ý | Akagi |
+| Nhân viên nội bộ | Một vai trò Platform Admin | Permission, vai trò, nhóm, người dùng; quản trị có toàn quyền | Akagi |
 | Lương | Lương hybrid đầy đủ | Bảng đếm số buổi dạy | Akagi |
 | Chi nhánh | Quản lý và báo cáo đầy đủ | Chỉ có trong database | Akagi |
 | Phụ huynh | Tài khoản, hai cách liên kết | Giữ tài khoản. Trung tâm mời trước, phụ huynh xin liên kết sau | Akagi |
