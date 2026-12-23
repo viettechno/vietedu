@@ -66,6 +66,13 @@ func (d *DB) InUser(ctx context.Context, userID uuid.UUID, fn func(pgx.Tx) error
 	return d.inTx(ctx, "", userID.String(), fn)
 }
 
+// Unscoped runs fn in one transaction without an organization or a user, for
+// what happens before anyone is known, such as signing in. Row-level security
+// leaves it only the system-wide tables.
+func (d *DB) Unscoped(ctx context.Context, fn func(pgx.Tx) error) error {
+	return d.inTx(ctx, "", "", fn)
+}
+
 func (d *DB) inTx(ctx context.Context, orgID, userID string, fn func(pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, d.pool, func(tx pgx.Tx) error {
 		// true = local to this transaction, so a pooled connection never carries

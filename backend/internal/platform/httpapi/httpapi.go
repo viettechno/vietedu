@@ -1,10 +1,9 @@
 // Package httpapi holds what every HTTP endpoint shares: health checks, request
-// IDs, access logs and panic recovery.
+// IDs, access logs, panic recovery, cross-site protection, JSON and errors.
 package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -26,8 +25,8 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// New returns the server's handler.
-func New(logger *slog.Logger, database Pinger) http.Handler {
+// New returns the server's handler. Each register adds a module's routes.
+func New(logger *slog.Logger, database Pinger, register ...func(*http.ServeMux)) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -47,13 +46,30 @@ func New(logger *slog.Logger, database Pinger) http.Handler {
 		writeStatus(w, http.StatusOK, "ok")
 	})
 
-	return Observe(logger, mux)
+	for _, add := range register {
+		add(mux)
+	}
+
+	// The session is a cookie, so another site's page must not be able to use it.
+	sameSite := http.NewCrossOriginProtection()
+	sameSite.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		WriteJSON(w, http.StatusForbidden, ErrForbidden)
+	}))
+
+	return Observe(logger, sameSite.Handler(mux))
 }
 
 func writeStatus(w http.ResponseWriter, code int, status string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(map[string]string{"status": status})
+	WriteJSON(w, code, map[string]string{"status": status})
+}
+
+type requestIDKey struct{}
+
+// RequestID returns the ID of the request being served, or "" outside of one.
+func RequestID(ctx context.Context) string {
+	id, _ := ctx.Value(requestIDKey{}).(string)
+
+	return id
 }
 
 type recorder struct {
@@ -98,6 +114,7 @@ func Observe(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		requestID := uuid.NewString()
+		r = r.WithContext(context.WithValue(r.Context(), requestIDKey{}, requestID))
 		rec := &recorder{ResponseWriter: w}
 
 		defer func() {
@@ -129,7 +146,7 @@ func Observe(logger *slog.Logger, next http.Handler) http.Handler {
 					w.Header().Del(name)
 				}
 
-				writeStatus(rec, http.StatusInternalServerError, "error")
+				WriteJSON(rec, http.StatusInternalServerError, ErrInternal)
 			}
 		}()
 

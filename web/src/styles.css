@@ -2,4 +2,19 @@
 
 @theme {
   --color-brand: #0f766e;
+  --color-brand-dark: #115e59;
+}
+
+@layer base {
+  body {
+    @apply bg-slate-100 text-slate-900;
+  }
+
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-teal-600;
+  }
+
+  header :focus-visible {
+    @apply outline-white;
+  }
 }

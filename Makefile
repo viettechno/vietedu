@@ -17,7 +17,7 @@ include make/build.mk
 help: ## Liệt kê các lệnh
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-24s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-run: docker-up-pgsql ## Chạy backend ngoài Docker, dùng .env
+run: docker-up-pgsql docker-up-mailpit ## Chạy backend ngoài Docker, dùng .env
 	set -a; . ./.env; set +a; cd backend && go run ./cmd/server
 
 # Chạy lần lượt, kể cả khi gọi make -j: các bước cùng dùng Docker.

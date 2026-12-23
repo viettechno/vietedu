@@ -1,18 +1,73 @@
-import { Route, Routes } from 'react-router-dom'
-import { HomePage } from './HomePage'
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { useLogout, useMe } from './api/session'
+import { AcceptInvitationPage } from './pages/AcceptInvitationPage'
+import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/EmailLinkPages'
+import { HomePage } from './pages/HomePage'
+import { NewOrganizationPage } from './pages/NewOrganizationPage'
+import { OrganizationLayout, OrganizationPage } from './pages/OrganizationPage'
+import { SettingsPage } from './pages/SettingsPage'
+import { LoginPage, RegisterPage } from './pages/SignInPages'
+import { StaffPage } from './pages/StaffPage'
+import { Loading, LoadError } from './ui'
 
 export function App() {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-screen-sm flex-col">
-      <header className="bg-brand px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-lg font-semibold text-white">
-        VietEdu
-      </header>
-      <main className="flex-1 p-4">
+    <div className="mx-auto flex min-h-dvh max-w-screen-sm flex-col bg-white">
+      <Header />
+      <main className="flex-1 px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <Routes>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/dang-nhap" element={<LoginPage />} />
+          <Route path="/dang-ky" element={<RegisterPage />} />
+          <Route path="/quen-mat-khau" element={<ForgotPasswordPage />} />
+          <Route path="/dat-lai-mat-khau" element={<ResetPasswordPage />} />
+          <Route path="/xac-minh-email" element={<VerifyEmailPage />} />
+          <Route path="/loi-moi" element={<AcceptInvitationPage />} />
+          <Route element={<SignedIn />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/tao-moi" element={<NewOrganizationPage />} />
+            <Route path="/noi-day/:organizationId" element={<OrganizationLayout />}>
+              <Route index element={<OrganizationPage />} />
+              <Route path="nhan-vien" element={<StaffPage />} />
+              <Route path="cai-dat" element={<SettingsPage />} />
+            </Route>
+          </Route>
           <Route path="*" element={<p>Không tìm thấy trang này.</p>} />
         </Routes>
       </main>
     </div>
   )
+}
+
+function Header() {
+  const me = useMe()
+  const logout = useLogout()
+  const navigate = useNavigate()
+  return (
+    <header className="flex items-center justify-between bg-brand px-4 pt-[env(safe-area-inset-top)] text-white">
+      <Link to="/" className="inline-flex min-h-14 items-center text-lg font-semibold">
+        VietEdu
+      </Link>
+      {me.data && (
+        <button
+          type="button"
+          className="min-h-11 rounded-lg px-3 font-medium hover:bg-brand-dark disabled:opacity-60"
+          disabled={logout.isPending}
+          // Home, so that the next person on this phone does not land on this one's page.
+          onClick={() => logout.mutate(undefined, { onSuccess: () => void navigate('/', { replace: true }) })}
+        >
+          {logout.isError ? 'Thử đăng xuất lại' : 'Đăng xuất'}
+        </button>
+      )}
+    </header>
+  )
+}
+
+/** Lets only signed-in people through, and brings the others back after they sign in. */
+function SignedIn() {
+  const me = useMe()
+  const location = useLocation()
+  if (me.data) return <Outlet />
+  if (me.isPending) return <Loading />
+  if (me.isError && me.data === undefined) return <LoadError error={me.error} retry={() => void me.refetch()} />
+  return <Navigate to="/dang-nhap" replace state={{ from: location.pathname }} />
 }

@@ -9,12 +9,16 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/mail"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	"github.com/viettechno/vietedu/backend/internal/identity"
+	"github.com/viettechno/vietedu/backend/internal/notify"
 	"github.com/viettechno/vietedu/backend/internal/platform/config"
 	"github.com/viettechno/vietedu/backend/internal/platform/db"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
@@ -24,7 +28,9 @@ const (
 	readHeaderTimeout = 5 * time.Second
 	requestTimeout    = 30 * time.Second
 	idleTimeout       = 2 * time.Minute
-	shutdownTimeout   = requestTimeout + 5*time.Second // docker-compose.yml waits longer than this.
+	// docker-compose.yml waits longer than these two together.
+	shutdownTimeout = requestTimeout + 5*time.Second
+	tasksTimeout    = 15 * time.Second
 )
 
 var errUsage = errors.New("usage: server [migrate]")
@@ -88,6 +94,24 @@ func migrate(ctx context.Context, cfg config.Config) error {
 	return db.EnsureAppLogin(ctx, cfg.MigrationDatabaseURL, cfg.AppDBUser, cfg.AppDBPassword)
 }
 
+func mailer(ctx context.Context, cfg config.Config, logger *slog.Logger) notify.Mailer {
+	from := mail.Address{Name: cfg.MailFromName, Address: cfg.MailFromAddress}
+
+	switch cfg.MailProvider {
+	case config.MailSMTP:
+		return notify.SMTP{
+			Addr:     net.JoinHostPort(cfg.SMTPHost, cfg.SMTPPort),
+			Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: from,
+		}
+	case config.MailMailjet:
+		return notify.Mailjet{APIKey: cfg.MailjetAPIKey, SecretKey: cfg.MailjetSecretKey, From: from}
+	default:
+		logger.WarnContext(ctx, "MAIL_PROVIDER is not set: no email will be sent, and passwords cannot be reset")
+
+		return nil
+	}
+}
+
 func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	database, err := db.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -95,9 +119,25 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	defer database.Close()
 
+	accounts, err := identity.New(ctx, identity.Options{
+		DB: database, Logger: logger, Mailer: mailer(ctx, cfg, logger), PublicURL: cfg.PublicURL,
+	})
+	if err != nil {
+		return err
+	}
+	// Runs before the database closes: emails of the last requests still need it.
+	defer func() {
+		waitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), tasksTimeout)
+		defer cancel()
+
+		if !accounts.Wait(waitCtx) {
+			logger.WarnContext(waitCtx, "stopped before every email was sent")
+		}
+	}()
+
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.New(logger, database),
+		Handler:           httpapi.New(logger, database, accounts.Register),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       requestTimeout,
 		WriteTimeout:      requestTimeout,

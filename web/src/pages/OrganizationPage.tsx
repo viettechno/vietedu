@@ -1,0 +1,51 @@
+import { Outlet, useParams } from 'react-router-dom'
+import { useMe } from '../api/session'
+import { useOrganization } from '../lib/organization'
+import { kindNames, roleNames } from '../lib/roles'
+import { LinkButton, Page, TextLink } from '../ui'
+
+export function OrganizationLayout() {
+  const { organizationId } = useParams()
+  const { data: me } = useMe()
+  const membership = me?.memberships.find((m) => m.organization_id === organizationId)
+
+  if (!membership || membership.suspended) {
+    return (
+      <Page title={membership ? membership.organization_name : 'Không mở được'}>
+        <p>
+          {membership
+            ? 'Nơi này đang bị tạm khóa. Hãy liên hệ VietEdu.'
+            : 'Không tìm thấy nơi này, hoặc bạn không còn làm việc ở đây.'}
+        </p>
+        <TextLink to="/">Về trang chủ</TextLink>
+      </Page>
+    )
+  }
+  return <Outlet context={membership} />
+}
+
+export function OrganizationPage() {
+  const organization = useOrganization()
+  const can = (permission: (typeof organization.permissions)[number]) => organization.permissions.includes(permission)
+  return (
+    <Page title={organization.organization_name}>
+      <p className="text-slate-600">
+        {kindNames[organization.organization_kind]} · Vai trò của bạn: {roleNames[organization.role]}
+      </p>
+      <p>Học sinh, lớp học và điểm danh đang được làm và sẽ có ở đây.</p>
+      <div className="space-y-3">
+        {organization.organization_kind === 'CENTER' && can('staff.manage') && (
+          <LinkButton to="nhan-vien" look="plain" className="w-full">
+            Nhân viên
+          </LinkButton>
+        )}
+        {can('organization.manage') && (
+          <LinkButton to="cai-dat" look="plain" className="w-full">
+            Cài đặt
+          </LinkButton>
+        )}
+      </div>
+      <TextLink to="/">Đổi nơi làm việc</TextLink>
+    </Page>
+  )
+}

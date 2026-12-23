@@ -13,6 +13,9 @@ Lấy theo `vietgara-backend` và `vietgara-infra`, xem ngày 24/12/2026.
 | Node | 26 | `web/Dockerfile`, `.github/workflows/ci.yml` |
 | React, Vite, TypeScript, Tailwind CSS | 19.3, 8.4, 6.0, 4.3 | `web/package.json` |
 | Caddy | 2.11 | `web/Dockerfile` |
+| golang.org/x/crypto (argon2id) | 0.58.0 | `backend/go.mod` |
+| golang.org/x/text (chuẩn hóa dấu tiếng Việt trong mật khẩu) | 0.43.0 | `backend/go.mod` |
+| Mailpit (hộp thư giả ở máy dev) | 1.35.1 | `docker-compose.yml` |
 | golangci-lint | 2.15.0 | `make/install.mk` |
 
 ## Chưa dùng
