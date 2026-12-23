@@ -198,6 +198,10 @@ function Archive({ student }: { student: Student }) {
   )
 }
 
+/** What was changed here, so that a colleague's change to another field stays. */
+const changedFields = <T extends object>(opened: { [Field in keyof T]: unknown }, now: T): Partial<T> =>
+  Object.fromEntries(Object.entries(now).filter(([field, value]) => opened[field as keyof T] !== value)) as Partial<T>
+
 function EditStudent({ student, close }: { student: Student; close: () => void }) {
   const save = useChange(
     student,
@@ -210,10 +214,14 @@ function EditStudent({ student, close }: { student: Student; close: () => void }
       <form
         className="space-y-4"
         onSubmit={onSubmit((value) => {
-          // Only what was changed here, so that a colleague's change to another field stays.
-          const fields = ['full_name', 'code', 'birth_date', 'address'] as const
-          const changed = fields.filter((field) => value(field) !== opened[field])
-          save.mutate(Object.fromEntries(changed.map((field) => [field, value(field)])))
+          save.mutate(
+            changedFields(opened, {
+              full_name: value('full_name'),
+              code: value('code'),
+              birth_date: value('birth_date'),
+              address: value('address'),
+            }),
+          )
         })}
       >
         <StudentFields student={opened} error={save.error} />
@@ -241,7 +249,9 @@ function EditGuardian({ student, guardian, close }: { student: Student; guardian
   const save = useChange(
     student,
     (id, body: Parameters<typeof addGuardian>[2]) =>
-      guardian ? updateGuardian(id, student.id, guardian.id, body) : addGuardian(id, student.id, body),
+      guardian
+        ? updateGuardian(id, student.id, guardian.id, changedFields(guardian, body))
+        : addGuardian(id, student.id, body),
     close,
   )
   const remove = useChange(student, (id, guardianId: string) => removeGuardian(id, student.id, guardianId), close)

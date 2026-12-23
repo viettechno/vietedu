@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -32,8 +33,9 @@ type guardian struct {
 	OtherStudents int       `json:"other_students"`
 }
 
-// attachGuardians fills in the guardians of students.
-func attachGuardians(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, students []studentSummary) error {
+// attachGuardians fills in the guardians of students. Only a member who sees
+// every student is told how many others share a guardian.
+func attachGuardians(ctx context.Context, tx pgx.Tx, member identity.Member, students []studentSummary) error {
 	index, ids := map[uuid.UUID]int{}, make([]uuid.UUID, 0, len(students))
 	for i, s := range students {
 		index[s.ID], ids = i, append(ids, s.ID)
@@ -41,11 +43,12 @@ func attachGuardians(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, students [
 
 	rows, err := tx.Query(ctx, `
 		SELECT l.student_id, g.id, g.full_name, l.relation, coalesce(g.phone, ''), coalesce(g.email, ''),
-			(SELECT count(*) - 1 FROM learning.guardian_links o
-			 WHERE o.organization_id = l.organization_id AND o.guardian_id = l.guardian_id)
+			CASE WHEN $3 THEN (SELECT count(*) - 1 FROM learning.guardian_links o
+				WHERE o.organization_id = l.organization_id AND o.guardian_id = l.guardian_id) ELSE 0 END
 		FROM learning.guardian_links l
 		JOIN learning.guardians g ON g.organization_id = l.organization_id AND g.id = l.guardian_id
-		WHERE l.organization_id = $1 AND l.student_id = ANY ($2) ORDER BY l.id`, orgID, ids)
+		WHERE l.organization_id = $1 AND l.student_id = ANY ($2) ORDER BY l.id`,
+		member.OrganizationID, ids, member.Can(identity.StudentView))
 	if err != nil {
 		return fmt.Errorf("read guardians: %w", err)
 	}
@@ -177,48 +180,75 @@ func (s *Service) handleAddGuardian(w http.ResponseWriter, r *http.Request) erro
 	})
 }
 
+type guardianChange struct {
+	FullName *string `json:"full_name"`
+	Relation *string `json:"relation"`
+	Phone    *string `json:"phone"`
+	Email    *string `json:"email"`
+}
+
 func (s *Service) handleUpdateGuardian(w http.ResponseWriter, r *http.Request) error {
 	id, err := pathID(r, "guardianId")
 	if err != nil {
 		return err
 	}
 
-	request, err := httpapi.ReadJSON[guardianInput](w, r)
+	request, err := httpapi.ReadJSON[guardianChange](w, r)
 	if err != nil {
 		return err
 	}
 
-	if request, err = request.clean(); err != nil {
+	return s.changeStudent(w, r, http.StatusOK, func(tx pgx.Tx, member identity.Member, studentID uuid.UUID) error {
+		return updateGuardian(r.Context(), tx, member, studentID, id, request)
+	})
+}
+
+func updateGuardian(ctx context.Context, tx pgx.Tx, member identity.Member, studentID, id uuid.UUID, change guardianChange) error {
+	// linkGuardian could be giving this contact to a sibling right now.
+	if err := lockStudentList(ctx, tx, member.OrganizationID); err != nil {
 		return err
 	}
 
-	return s.changeStudent(w, r, http.StatusOK, func(tx pgx.Tx, member identity.Member, studentID uuid.UUID) error {
-		// linkGuardian could be giving this contact to a sibling right now.
-		if err := lockStudentList(r.Context(), tx, member.OrganizationID); err != nil {
-			return err
-		}
+	current, err := readStudent(ctx, tx, member, studentID)
+	if err != nil {
+		return err
+	}
 
-		tag, err := tx.Exec(r.Context(), `
-			UPDATE learning.guardian_links SET relation = $4
-			WHERE organization_id = $1 AND student_id = $2 AND guardian_id = $3`,
-			member.OrganizationID, studentID, id, request.Relation)
-		if err != nil {
-			return fmt.Errorf("update guardian link: %w", err)
-		}
+	at := slices.IndexFunc(current.Guardians, func(g guardian) bool { return g.ID == id })
+	if at < 0 {
+		return httpapi.ErrNotFound
+	}
 
-		if tag.RowsAffected() == 0 {
-			return httpapi.ErrNotFound
-		}
+	stored := current.Guardians[at]
+	after := guardianInput{FullName: stored.FullName, Relation: stored.Relation, Phone: stored.Phone, Email: stored.Email}
 
-		if _, err := tx.Exec(r.Context(), `
-			UPDATE learning.guardians SET full_name = $3, phone = nullif($4, ''), email = nullif($5, '')
-			WHERE organization_id = $1 AND id = $2`,
-			member.OrganizationID, id, request.FullName, request.Phone, request.Email); err != nil {
-			return fmt.Errorf("update guardian: %w", err)
+	for value, into := range map[*string]*string{
+		change.FullName: &after.FullName, change.Relation: &after.Relation, change.Phone: &after.Phone, change.Email: &after.Email,
+	} {
+		if value != nil {
+			*into = *value
 		}
+	}
 
-		return guardianAudit(r.Context(), tx, "student.guardian_update", studentID, id)
-	})
+	if after, err = after.clean(); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, `
+		UPDATE learning.guardian_links SET relation = $4
+		WHERE organization_id = $1 AND student_id = $2 AND guardian_id = $3`,
+		member.OrganizationID, studentID, id, after.Relation); err != nil {
+		return fmt.Errorf("update guardian link: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `
+		UPDATE learning.guardians SET full_name = $3, phone = nullif($4, ''), email = nullif($5, '')
+		WHERE organization_id = $1 AND id = $2`,
+		member.OrganizationID, id, after.FullName, after.Phone, after.Email); err != nil {
+		return fmt.Errorf("update guardian: %w", err)
+	}
+
+	return guardianAudit(ctx, tx, "student.guardian_update", studentID, id)
 }
 
 func (s *Service) handleRemoveGuardian(w http.ResponseWriter, r *http.Request) error {

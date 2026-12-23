@@ -48,10 +48,8 @@ export function ImportStudentsPage() {
     )
   }
 
-  const missing =
-    read.error instanceof ApiError && read.error.code === 'missing_columns' && read.error.field
-      ? columnNames[read.error.field as ImportColumn]
-      : undefined
+  const column =
+    read.error instanceof ApiError && read.error.field ? columnNames[read.error.field as ImportColumn] : undefined
   return (
     <Page title="Nhập từ Excel">
       <ol className="list-decimal space-y-4 pl-5">
@@ -87,7 +85,7 @@ export function ImportStudentsPage() {
         />
       </label>
       <ErrorNote error={read.error} />
-      {missing && <p>Cột còn thiếu: {missing}. Hãy đặt tên cột giống file mẫu.</p>}
+      {column && <p>Cột cần sửa: {column}. Hãy đặt tên cột giống file mẫu.</p>}
       <TextLink to={`/noi-day/${id}/hoc-sinh`}>Quay lại danh sách</TextLink>
     </Page>
   )

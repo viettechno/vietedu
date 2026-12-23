@@ -17,6 +17,9 @@ import (
 //go:embed testdata/schema_checks.sql
 var schemaChecks []byte
 
+//go:embed testdata/consent_rollback_seed.sql
+var consentRollbackSeed []byte
+
 //go:embed testdata/internal_staff_checks.sql
 var internalStaffChecks []byte
 
@@ -38,6 +41,40 @@ func TestMigrationsAreReversible(t *testing.T) {
 	require.NoError(t, db.MigrateUp(pg.OwnerURL()), "nothing pending is not an error")
 	require.NoError(t, db.MigrateDown(pg.OwnerURL()))
 	require.NoError(t, db.MigrateUp(pg.OwnerURL()))
+}
+
+// Rolling migration 4 back and forth must work with consents already recorded.
+func TestConsentsSurviveARollback(t *testing.T) {
+	t.Parallel()
+
+	pg := pgtest.StartMigrated(t)
+	conn := pg.Owner(t)
+	run := func(sql string) {
+		t.Helper()
+
+		_, err := conn.Exec(t.Context(), sql)
+		require.NoError(t, err)
+	}
+	script := func(name string) string {
+		t.Helper()
+
+		text, err := migrations.FS.ReadFile(name)
+		require.NoError(t, err)
+
+		return string(text)
+	}
+
+	pg.Psql(t, consentRollbackSeed)
+	run(`SET ROLE plain_owner`)
+	run(script("000004_students.down.sql"))
+	run(script("000004_students.up.sql"))
+	run(`RESET ROLE`)
+
+	var name, relation string
+
+	require.NoError(t, conn.QueryRow(t.Context(), `SELECT guardian_name, relation FROM learning.consent_records`).
+		Scan(&name, &relation))
+	assert.Equal(t, "Hoa MOTHER", name+" "+relation)
 }
 
 // A policy open to every role would also apply to vietedu_ops, which could then

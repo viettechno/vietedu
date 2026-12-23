@@ -159,10 +159,18 @@ test('saving a student sends only what was changed', async () => {
 })
 
 test('editing a shared contact warns about the other students', async () => {
-  serve({ ...signedIn, [`GET ${api}/students/s1`]: [[200, an]] })
+  const calls = serve({
+    ...signedIn,
+    [`GET ${api}/students/s1`]: [[200, an]],
+    [`PATCH ${api}/students/s1/guardians/g1`]: [[200, an]],
+  })
   open('/noi-day/c1/hoc-sinh/s1')
   fireEvent.click((await screen.findAllByRole('button', { name: 'Sửa liên hệ' }))[0])
   expect(screen.getByText(/dùng chung với 1 học sinh khác/)).toBeInTheDocument()
+  type('Số điện thoại', '0987654321')
+  press('Lưu')
+  await screen.findByRole('heading', { name: 'Nguyễn An' })
+  expect(calls.find((call) => call.route.startsWith('PATCH'))?.body).toEqual({ phone: '0987654321' })
 })
 
 const blank = { birth_date: '', guardian_name: 'Hoa', phone: '0912345678', email: '', consent: false, errors: [] }
@@ -217,5 +225,5 @@ test('a file without a needed column names it', async () => {
   })
   open('/noi-day/c1/hoc-sinh/nhap-excel')
   fireEvent.change(await screen.findByLabelText('Chọn file Excel'), { target: { files: [new File(['PK'], 'a.xlsx')] } })
-  expect(await screen.findByText(/Cột còn thiếu: Phụ huynh đã đồng ý/)).toBeInTheDocument()
+  expect(await screen.findByText(/Cột cần sửa: Phụ huynh đã đồng ý/)).toBeInTheDocument()
 })

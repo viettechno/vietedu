@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -204,7 +205,7 @@ func listStudents(ctx context.Context, tx pgx.Tx, member identity.Member, filter
 		return studentPage{}, fmt.Errorf("list students: %w", err)
 	}
 
-	return page, attachGuardians(ctx, tx, member.OrganizationID, page.Students)
+	return page, attachGuardians(ctx, tx, member, page.Students)
 }
 
 func (s *Service) handleGetStudent(w http.ResponseWriter, r *http.Request) error {
@@ -244,7 +245,7 @@ func readStudent(ctx context.Context, tx pgx.Tx, member identity.Member, id uuid
 		return student{}, httpapi.ErrNotFound
 	}
 
-	if err := attachGuardians(ctx, tx, member.OrganizationID, found); err != nil {
+	if err := attachGuardians(ctx, tx, member, found); err != nil {
 		return student{}, err
 	}
 
@@ -383,7 +384,7 @@ func (s *Service) handleCreateStudent(w http.ResponseWriter, r *http.Request) er
 			return errPossibleDuplicate
 		}
 
-		ids, err := addStudents(ctx, tx, member, []studentDraft{draft})
+		ids, err := addStudents(ctx, tx, member, []studentDraft{draft}, []string{draft.Code})
 		if err != nil {
 			return err
 		}
@@ -421,13 +422,16 @@ func lockStudentList(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) error {
 
 // addStudents stores drafts and returns their IDs in the same order. The caller
 // holds lockStudentList and has checked codes and duplicates.
-func addStudents(ctx context.Context, tx pgx.Tx, member identity.Member, drafts []studentDraft) ([]uuid.UUID, error) {
+//
+// Generated codes avoid reserved ones, which include the codes in drafts.
+func addStudents(ctx context.Context, tx pgx.Tx, member identity.Member, drafts []studentDraft, reserved []string,
+) ([]uuid.UUID, error) {
 	branch, err := identity.DefaultBranch(ctx, tx, member.OrganizationID)
 	if err != nil {
 		return nil, err
 	}
 
-	nextCode, err := codeGenerator(ctx, tx, member.OrganizationID, drafts)
+	nextCode, err := codeGenerator(ctx, tx, member.OrganizationID, reserved)
 	if err != nil {
 		return nil, err
 	}
@@ -486,30 +490,44 @@ func codeError(err error) error {
 	return err
 }
 
-// codeGenerator returns HS0001, HS0002 and so on, after every such code that is
-// stored or in drafts.
-func codeGenerator(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, drafts []studentDraft) (func() string, error) {
-	codes := []string{}
+var generatedCode = regexp.MustCompile(`^HS([0-9]{1,6})$`)
 
-	for _, draft := range drafts {
-		if draft.Code != "" {
-			codes = append(codes, draft.Code)
+// codeGenerator returns HS0001, HS0002 and so on: after every such code that is
+// stored or reserved, and never one of them. Codes with more digits were typed
+// by someone, and do not push the numbering up.
+func codeGenerator(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, reserved []string) (func() string, error) {
+	rows, err := tx.Query(ctx, `SELECT code FROM learning.students WHERE organization_id = $1 AND code LIKE 'HS%'`, orgID)
+	if err != nil {
+		return nil, fmt.Errorf("read student codes: %w", err)
+	}
+
+	codes, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("read student codes: %w", err)
+	}
+
+	last, taken := 0, map[string]bool{}
+
+	for _, code := range append(codes, reserved...) {
+		taken[code] = true
+
+		if digits := generatedCode.FindStringSubmatch(code); digits != nil {
+			if number, err := strconv.Atoi(digits[1]); err == nil {
+				last = max(last, number)
+			}
 		}
 	}
 
-	var last int
-
-	if err := tx.QueryRow(ctx, `
-		SELECT coalesce(max(substring(code FROM 3)::int), 0) FROM (
-			SELECT code FROM learning.students WHERE organization_id = $1 UNION ALL SELECT unnest($2::text[])) all_codes
-		WHERE code ~ '^HS[0-9]{1,8}$'`, orgID, codes).Scan(&last); err != nil {
-		return nil, fmt.Errorf("find last student code: %w", err)
-	}
-
 	return func() string {
-		last++
+		for {
+			last++
 
-		return fmt.Sprintf("HS%04d", last)
+			if code := fmt.Sprintf("HS%04d", last); !taken[code] {
+				taken[code] = true
+
+				return code
+			}
+		}
 	}, nil
 }
 

@@ -43,7 +43,7 @@ export class ApiError extends Error {
   }
 }
 
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
 
 /** The JSON body an operation takes. */
 type Body<Id extends keyof operations> = operations[Id] extends {
@@ -129,8 +129,8 @@ export const updateStudent = (id: string, studentId: string, body: Body<'updateS
   send<Student>('PATCH', student(id, studentId), body)
 export const addGuardian = (id: string, studentId: string, body: GuardianInput) =>
   send<Student>('POST', `${student(id, studentId)}/guardians`, body)
-export const updateGuardian = (id: string, studentId: string, guardianId: string, body: GuardianInput) =>
-  send<Student>('PUT', `${student(id, studentId)}/guardians/${guardianId}`, body)
+export const updateGuardian = (id: string, studentId: string, guardianId: string, body: Body<'updateGuardian'>) =>
+  send<Student>('PATCH', `${student(id, studentId)}/guardians/${guardianId}`, body)
 export const removeGuardian = (id: string, studentId: string, guardianId: string) =>
   send<Student>('DELETE', `${student(id, studentId)}/guardians/${guardianId}`)
 export const recordConsent = (id: string, studentId: string, body: Body<'recordConsent'>) =>

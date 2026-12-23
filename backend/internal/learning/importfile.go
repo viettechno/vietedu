@@ -21,6 +21,7 @@ const (
 	maxImportRows  = 1000
 	maxScannedRows = 20_000 // with blank ones
 	maxHeaderRow   = 20
+	maxCell        = 4 * (maxEvidence + 1) // bytes, more than the longest field can take
 	// 1920 in Excel's day count. Smaller numbers are an age, a year or a mistake.
 	firstDay = 7306
 	// Unpacked size. At this limit excelize also never writes parts of the file,
@@ -40,6 +41,7 @@ var (
 	errUnreadableFile = &httpapi.Error{Status: http.StatusBadRequest, Code: "unreadable_file"}
 	errMissingColumns = &httpapi.Error{Status: http.StatusBadRequest, Code: "missing_columns"}
 	errSeveralSheets  = &httpapi.Error{Status: http.StatusBadRequest, Code: "several_sheets"}
+	errRepeatedColumn = &httpapi.Error{Status: http.StatusBadRequest, Code: "repeated_column"}
 	errTooManyRows    = &httpapi.Error{Status: http.StatusBadRequest, Code: "too_many_rows"}
 )
 
@@ -113,10 +115,24 @@ var importColumns = []importColumn{
 	},
 }
 
-var headerNoise = regexp.MustCompile(`\([^)]*\)|[*:]`)
+var (
+	headerMarks = regexp.MustCompile(`[*:()]`)
+	headerNote  = regexp.MustCompile(`\([^)]*\)`)
+	// "SĐT (học sinh)" is not the parent's number.
+	headerPerson = regexp.MustCompile(`\([^)]*\b(hoc sinh|hs|con|em|be|phu huynh|ph|me|bo|ba|cha)\b[^)]*\)`)
+)
 
 func columnOf(header string) *importColumn {
-	key := strings.Join(strings.Fields(headerNoise.ReplaceAllString(textinput.Key(header), " ")), " ")
+	key := textinput.Key(header)
+	if column := columnNamed(key); column != nil || headerPerson.MatchString(key) {
+		return column
+	}
+
+	return columnNamed(headerNote.ReplaceAllString(key, " "))
+}
+
+func columnNamed(key string) *importColumn {
+	key = strings.Join(strings.Fields(headerMarks.ReplaceAllString(key, " ")), " ")
 	for i, column := range importColumns {
 		if key == textinput.Key(column.title) || contains(column.aliases, key) {
 			return &importColumns[i]
@@ -217,7 +233,11 @@ func readRows(book *excelize.File, sheet string, dates1904 bool) ([]sheetRow, er
 		}
 
 		if columns == nil {
-			if columns = findHeader(cells); columns == nil && number >= maxHeaderRow {
+			if columns, err = findHeader(cells); err != nil {
+				return nil, err
+			}
+
+			if columns == nil && number >= maxHeaderRow {
 				break
 			}
 
@@ -249,29 +269,49 @@ func readCells(cells []string, columns []*importColumn, dates1904 bool) map[stri
 
 	for i, text := range cells {
 		if text = strings.TrimSpace(text); text != "" && i < len(columns) && columns[i] != nil {
-			filled[columns[i].field] = cellText(columns[i].field, text, dates1904)
+			filled[columns[i].field] = cellText(columns[i].field, cut(text), dates1904)
 		}
 	}
 
 	return filled
 }
 
+// cut shortens text that no column accepts anyway, but leaves it too long to
+// pass. Thousands of cells can point to one huge text, which would otherwise be
+// repeated for each of them in the answer.
+func cut(text string) string {
+	if len(text) <= maxCell {
+		return text
+	}
+
+	return strings.ToValidUTF8(text[:maxCell], "")
+}
+
 // findHeader returns the column of each cell, or nil if this is not the header.
-func findHeader(cells []string) []*importColumn {
-	columns, seen := make([]*importColumn, len(cells)), map[string]bool{}
+// Two columns with one meaning are refused, because one of them would be lost.
+func findHeader(cells []string) ([]*importColumn, error) {
+	columns, seen, repeated := make([]*importColumn, len(cells)), map[string]bool{}, ""
 
 	for i, cell := range cells {
-		if column := columnOf(cell); column != nil && !seen[column.field] {
+		if column := columnOf(cut(cell)); column != nil {
+			if seen[column.field] {
+				repeated = column.field
+			}
+
 			columns[i], seen[column.field] = column, true
 		}
 	}
 
 	// A title above the table can hold one of the names by chance.
 	if len(seen) < 2 {
-		return nil
+		return nil, nil
 	}
 
-	return columns
+	if repeated != "" && seen[fieldFullName] {
+		return nil, errRepeatedColumn.On(repeated)
+	}
+
+	return columns, nil
 }
 
 func missingColumn(columns []*importColumn) error {
@@ -299,7 +339,7 @@ func missingColumn(columns []*importColumn) error {
 }
 
 var (
-	nineDigits = regexp.MustCompile(`^[1-9][0-9]{8}$`)
+	lostZero = regexp.MustCompile(`^([1-9][0-9]{8}|2[0-9]{9})$`) // 10 digits for a landline
 	// How some programs write a number as long as a phone number.
 	exponent = regexp.MustCompile(`^[1-9](\.[0-9]{1,12})?[Ee]\+?(8|9|1[0-2])$`)
 	textDate = regexp.MustCompile(`^([0-9]{1,2})[/.-]([0-9]{1,2})[/.-]([0-9]{4})$`)
@@ -316,7 +356,7 @@ func cellText(field, text string, dates1904 bool) string {
 			}
 		}
 
-		if nineDigits.MatchString(text) {
+		if lostZero.MatchString(text) {
 			text = "0" + text
 		}
 	case fieldBirthDate, fieldConsentDate:

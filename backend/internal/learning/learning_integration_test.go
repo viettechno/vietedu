@@ -12,6 +12,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -358,8 +359,14 @@ func TestGuardians(t *testing.T) {
 	p.refused(http.StatusConflict, "last_guardian", "", http.MethodDelete, motherPath, nil)
 
 	changed := guardian("Hoa Lê", "0987654321")
-	p.must(http.StatusOK, http.MethodPut, motherPath, changed)
+	p.must(http.StatusOK, http.MethodPatch, motherPath, changed)
 	assert.Equal(t, "0987654321", firstGuardian(p.must(http.StatusOK, http.MethodGet, p.path(binh), nil))["phone"])
+
+	p.must(http.StatusOK, http.MethodPatch, motherPath, object{"relation": "GUARDIAN"})
+	kept := firstGuardian(p.must(http.StatusOK, http.MethodGet, p.path(an), nil))
+	assert.Equal(t, "0987654321", kept["phone"], "what is not sent stays")
+	assert.Equal(t, "GUARDIAN", kept["relation"])
+	p.refused(http.StatusBadRequest, "contact_required", "phone", http.MethodPatch, motherPath, object{"phone": ""})
 
 	father := object{"full_name": "Nam", "relation": "FATHER", "phone": "", "email": "NAM@example.test"}
 	an = p.must(http.StatusCreated, http.MethodPost, p.path(an)+"/guardians", father)
@@ -369,7 +376,7 @@ func TestGuardians(t *testing.T) {
 	an = p.must(http.StatusOK, http.MethodDelete, motherPath, nil)
 	assert.Equal(t, "nam@example.test", firstGuardian(an)["email"])
 	p.refused(http.StatusNotFound, "not_found", "", http.MethodDelete, motherPath, nil)
-	p.refused(http.StatusNotFound, "not_found", "", http.MethodPut, motherPath, changed)
+	p.refused(http.StatusNotFound, "not_found", "", http.MethodPatch, motherPath, changed)
 
 	p.must(http.StatusCreated, http.MethodPost, p.path(binh)+"/guardians", guardian("Bà", "0900000001"))
 	p.must(http.StatusOK, http.MethodDelete, fmt.Sprintf("%s/guardians/%v", p.path(binh), mother["id"]), nil)
@@ -427,7 +434,7 @@ func TestConsent(t *testing.T) {
 	assert.Equal(t, "MOTHER", record["relation"])
 
 	mother := fmt.Sprintf("%s/guardians/%v", p.path(an), firstGuardian(an)["id"])
-	renamed := p.must(http.StatusOK, http.MethodPut, mother, guardian("Tên khác", "0912345678"))
+	renamed := p.must(http.StatusOK, http.MethodPatch, mother, guardian("Tên khác", "0912345678"))
 	assert.Equal(t, "Mẹ An", renamed["consents"].(list)[0].(object)["guardian_name"], //nolint:forcetypeassert,errcheck // A test may panic.
 		"evidence keeps the name of that day")
 
@@ -462,7 +469,7 @@ func TestWhoSeesWhom(t *testing.T) {
 	a := start(t)
 	p := a.center("chu")
 	an := p.add(newStudent("An", "0912345678"))
-	binh := p.add(newStudent("Bình", "0987654321"))
+	binh := p.add(object{"full_name": "Bình", "guardian": guardian("Mẹ An", "0912345678")})
 	teacher, membership := p.hire("co", "TEACHER")
 	accountant, _ := p.hire("ketoan", "ACCOUNTANT")
 	receptionist, _ := p.hire("letan", "RECEPTIONIST")
@@ -484,7 +491,9 @@ func TestWhoSeesWhom(t *testing.T) {
 	page := teacher.must(http.StatusOK, http.MethodGet, p.org+"/students", nil)
 	assert.InDelta(t, 1, page["total"], 0)
 	assert.InDelta(t, 1, page["missing_consent"], 0, "counts reveal nothing either")
-	teacher.must(http.StatusOK, http.MethodGet, p.path(an), nil)
+
+	seen := teacher.must(http.StatusOK, http.MethodGet, p.path(an), nil)
+	assert.InDelta(t, 0, firstGuardian(seen)["other_students"], 0, "nor that An has a sibling here")
 	teacher.refused(http.StatusNotFound, "not_found", "", http.MethodGet, p.path(binh), nil)
 
 	_, err = a.owner.Exec(t.Context(), `UPDATE learning.enrollments SET status = 'WITHDRAWN'`)
@@ -503,7 +512,7 @@ func TestWhoSeesWhom(t *testing.T) {
 		{http.MethodPost, p.org + "/students", newStudent("Chi", "0900000001")},
 		{http.MethodPatch, p.path(an), object{"full_name": "X"}},
 		{http.MethodPost, p.path(an) + "/guardians", guardian("X", "0900000001")},
-		{http.MethodPut, guardianPath, guardian("X", "0900000001")},
+		{http.MethodPatch, guardianPath, guardian("X", "0900000001")},
 		{http.MethodDelete, guardianPath, nil},
 		{http.MethodPost, p.path(an) + "/consents", consent(an, "GRANTED", "2026-12-01")},
 		{http.MethodPost, p.org + "/student-imports/preview", []byte("x")},
@@ -675,6 +684,42 @@ func TestImportRows(t *testing.T) {
 	assert.Equal(t, http.StatusOK, status)
 	assert.Equal(t, "PK", string(template[:2]))
 	assert.NotContains(t, a.logs.String(), "0912345678")
+}
+
+func TestGeneratedCodes(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	typed := newStudent("Chị", "0900000009")
+	typed["code"] = "HS99999999"
+	p.add(typed)
+	assert.Equal(t, "HS0001", p.add(newStudent("An", "0900000001"))["code"], "a long code does not count")
+
+	file := workbook(
+		t, importHeader,
+		[]any{"Bình", "", "Hoa", "sai", "", "Chưa", "", "", "", "HS0002"},
+		[]any{"Chi", "", "Hoa", "0900000002", "", "Chưa"},
+	).Bytes()
+	p.must(http.StatusCreated, http.MethodPost, p.org+"/student-imports", file)
+	assert.Equal(t, []string{"Chi"}, p.names("q=HS0003"), "HS0002 waits for its row to be corrected")
+}
+
+// Many cells can point to one huge text.
+func TestPreviewStaysSmall(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	huge := strings.Repeat("ă", 30_000)
+	rows := [][]any{importHeader}
+
+	for range 200 {
+		rows = append(rows, []any{huge, huge, huge, huge, huge, huge, huge, huge, huge, huge})
+	}
+
+	status, answer := p.send(http.MethodPost, p.org+"/student-imports/preview", workbook(t, rows...).Bytes())
+	assert.Equal(t, http.StatusOK, status)
+	assert.Less(t, len(answer), 4<<20)
+	assert.Contains(t, string(answer), `{"column":"full_name","code":"too_long"}`)
 }
 
 // The largest file must be stored well before the browser gives up.

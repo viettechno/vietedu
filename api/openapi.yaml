@@ -384,14 +384,14 @@ paths:
       - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
       - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
       - { name: guardianId, in: path, required: true, schema: { type: string, format: uuid } }
-    put:
+    patch:
       operationId: updateGuardian
       summary: Sửa liên hệ. Tên, điện thoại và email đổi cho mọi học sinh dùng chung liên hệ này
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/GuardianInput" }
+            schema: { $ref: "#/components/schemas/UpdateGuardianRequest" }
       responses:
         "200":
           description: Đã sửa
@@ -624,6 +624,7 @@ components:
         - missing_columns
         - too_many_rows
         - several_sheets
+        - repeated_column
         - already_imported
         - nothing_to_import
         - internal
@@ -841,6 +842,14 @@ components:
         relation: { $ref: "#/components/schemas/Relation" }
         phone: { type: string, maxLength: 30 }
         email: { $ref: "#/components/schemas/Email" }
+    UpdateGuardianRequest:
+      type: object
+      description: Trường không gửi thì giữ nguyên
+      properties:
+        full_name: { $ref: "#/components/schemas/PersonName" }
+        relation: { $ref: "#/components/schemas/Relation" }
+        phone: { type: string, maxLength: 30 }
+        email: { $ref: "#/components/schemas/Email" }
     CreateStudentRequest:
       type: object
       required: [full_name, guardian]
@@ -887,7 +896,7 @@ components:
         relation: { $ref: "#/components/schemas/Relation" }
         phone: { type: string }
         email: { type: string }
-        other_students: { type: integer, description: Số học sinh khác dùng chung liên hệ này }
+        other_students: { type: integer, description: Số học sinh khác dùng chung liên hệ này. Luôn là 0 với người chỉ xem lớp mình dạy }
     StudentPage:
       type: object
       required: [students, total, missing_consent]

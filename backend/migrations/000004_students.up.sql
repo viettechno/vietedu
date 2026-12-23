@@ -16,10 +16,22 @@ CREATE INDEX ON learning.guardians (organization_id, phone);
 
 ---------------------------------------------------------------- bằng chứng đồng ý
 -- Giữ tên và quan hệ lúc đồng ý, để sửa liên hệ sau này không làm đổi bằng chứng.
--- Chưa có code nào ghi bảng này trước migration 4, nên thêm cột NOT NULL được.
 ALTER TABLE learning.consent_records
-  ADD COLUMN guardian_name text NOT NULL,
-  ADD COLUMN relation text NOT NULL CHECK (relation IN ('MOTHER','FATHER','GUARDIAN'));
+  ADD COLUMN guardian_name text,
+  ADD COLUMN relation text CHECK (relation IN ('MOTHER','FATHER','GUARDIAN'));
+-- Chỉ có dòng cũ khi migration này từng bị lùi: lấy lại tên và quan hệ hiện tại, là thông tin gần đúng nhất còn lại.
+-- Chủ schema cũng chịu RLS (FORCE), nên phải tạm bỏ FORCE để thấy các dòng đó.
+ALTER TABLE learning.consent_records NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE learning.guardians NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE learning.guardian_links NO FORCE ROW LEVEL SECURITY;
+UPDATE learning.consent_records c
+SET guardian_name = g.full_name, relation = CASE l.relation WHEN 'OTHER' THEN 'GUARDIAN' ELSE l.relation END
+FROM learning.guardians g JOIN learning.guardian_links l ON l.organization_id = g.organization_id AND l.guardian_id = g.id
+WHERE g.organization_id = c.organization_id AND g.id = c.guardian_id AND l.student_id = c.student_id;
+ALTER TABLE learning.consent_records FORCE ROW LEVEL SECURITY;
+ALTER TABLE learning.guardians FORCE ROW LEVEL SECURITY;
+ALTER TABLE learning.guardian_links FORCE ROW LEVEL SECURITY;
+ALTER TABLE learning.consent_records ALTER COLUMN guardian_name SET NOT NULL, ALTER COLUMN relation SET NOT NULL;
 -- Mẫu đã có người đồng ý thì không được đổi nội dung; sửa mẫu là thêm phiên bản.
 REVOKE UPDATE ON learning.consent_forms FROM vietedu_app;
 

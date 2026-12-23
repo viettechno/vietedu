@@ -437,7 +437,13 @@ func importStudents(ctx context.Context, tx pgx.Tx, member identity.Member, file
 		return importResult{}, errNothingToImport
 	}
 
-	ids, err := addStudents(ctx, tx, member, drafts)
+	// A skipped row keeps its code, for when it is corrected and imported again.
+	reserved := make([]string, 0, len(file.rows))
+	for _, row := range file.rows {
+		reserved = append(reserved, row.draft.Code)
+	}
+
+	ids, err := addStudents(ctx, tx, member, drafts, reserved)
 	if err != nil {
 		return importResult{}, err
 	}

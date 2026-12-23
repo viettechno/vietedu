@@ -397,14 +397,14 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Sửa liên hệ. Tên, điện thoại và email đổi cho mọi học sinh dùng chung liên hệ này */
-        put: operations["updateGuardian"];
+        put?: never;
         post?: never;
         /** Bỏ liên hệ nhập nhầm. Không bỏ được liên hệ cuối cùng hoặc người đã có bản ghi đồng ý */
         delete: operations["removeGuardian"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Sửa liên hệ. Tên, điện thoại và email đổi cho mọi học sinh dùng chung liên hệ này */
+        patch: operations["updateGuardian"];
         trace?: never;
     };
     "/v1/organizations/{organizationId}/students/{studentId}/consents": {
@@ -513,7 +513,7 @@ export interface components {
             field?: string;
         };
         /** @enum {string} */
-        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "already_imported" | "nothing_to_import" | "internal";
+        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "internal";
         Email: string;
         /** @description Không nhận mật khẩu quá phổ biến hoặc trùng email */
         Password: string;
@@ -663,6 +663,13 @@ export interface components {
             phone: string;
             email: components["schemas"]["Email"];
         };
+        /** @description Trường không gửi thì giữ nguyên */
+        UpdateGuardianRequest: {
+            full_name?: components["schemas"]["PersonName"];
+            relation?: components["schemas"]["Relation"];
+            phone?: string;
+            email?: components["schemas"]["Email"];
+        };
         CreateStudentRequest: {
             full_name: components["schemas"]["PersonName"];
             /** @description Để trống thì hệ thống đặt mã, ví dụ HS0001 */
@@ -699,7 +706,7 @@ export interface components {
             relation: components["schemas"]["Relation"];
             phone: string;
             email: string;
-            /** @description Số học sinh khác dùng chung liên hệ này */
+            /** @description Số học sinh khác dùng chung liên hệ này. Luôn là 0 với người chỉ xem lớp mình dạy */
             other_students: number;
         };
         StudentPage: {
@@ -1484,38 +1491,6 @@ export interface operations {
             404: components["responses"]["E404"];
         };
     };
-    updateGuardian: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                studentId: string;
-                guardianId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GuardianInput"];
-            };
-        };
-        responses: {
-            /** @description Đã sửa */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Student"];
-                };
-            };
-            400: components["responses"]["E400"];
-            401: components["responses"]["E401"];
-            403: components["responses"]["E403"];
-            404: components["responses"]["E404"];
-        };
-    };
     removeGuardian: {
         parameters: {
             query?: never;
@@ -1542,6 +1517,38 @@ export interface operations {
             403: components["responses"]["E403"];
             404: components["responses"]["E404"];
             409: components["responses"]["E409"];
+        };
+    };
+    updateGuardian: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+                guardianId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGuardianRequest"];
+            };
+        };
+        responses: {
+            /** @description Đã sửa */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Student"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
         };
     };
     recordConsent: {
