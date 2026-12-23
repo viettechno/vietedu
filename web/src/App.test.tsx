@@ -1,14 +1,18 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { ApiError } from './api/client'
-import { shouldRetry } from './lib/queryClient'
+import { createQueryClient, shouldRetry } from './lib/queryClient'
+
+afterEach(() => onlineManager.setOnline(true))
 
 function open(path: string) {
+  const client = createQueryClient()
+  client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retry: false } })
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <App />
       </MemoryRouter>
@@ -27,6 +31,15 @@ test('recovers when the server comes back', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }))
 
   expect(await screen.findByText('Đã kết nối máy chủ.')).toBeInTheDocument()
+})
+
+test('says so while offline', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
+  onlineManager.setOnline(false)
+
+  open('/')
+
+  expect(await screen.findByRole('button', { name: 'Thử lại' })).toBeInTheDocument()
 })
 
 test('unknown address', () => {

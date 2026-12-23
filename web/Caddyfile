@@ -1,5 +1,18 @@
 # Phục vụ file tĩnh và chuyển API sang backend, nên trình duyệt chỉ gọi một địa chỉ.
 # HTTPS và tên miền được cấu hình khi triển khai lên VM.
+{
+	# Caddy ghi cả yêu cầu khi backend không trả lời; bỏ những phần có thể chứa dữ liệu cá nhân.
+	log default {
+		format filter {
+			wrap json
+			request>uri delete
+			request>headers delete
+			request>remote_ip delete
+			request>client_ip delete
+		}
+	}
+}
+
 :80 {
 	encode zstd gzip
 
@@ -14,10 +27,13 @@
 		reverse_proxy {$BACKEND_ADDR:backend:8080}
 	}
 
-	# Tên file có mã băm nên cache được lâu; file thiếu phải trả 404, không trả index.html.
+	# Tên file có mã băm nên cache được lâu; file thiếu phải trả 404 không được cache, không trả index.html.
 	handle /assets/* {
 		root * /srv
-		header Cache-Control "public, max-age=31536000, immutable"
+		@exists file
+		@missing not file
+		header @missing Cache-Control no-store
+		header @exists Cache-Control "public, max-age=31536000, immutable"
 		file_server
 	}
 
