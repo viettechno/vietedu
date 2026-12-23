@@ -17,11 +17,18 @@ import (
 //go:embed testdata/schema_checks.sql
 var schemaChecks []byte
 
+//go:embed testdata/internal_staff_checks.sql
+var internalStaffChecks []byte
+
 // The PRD cases the database itself guarantees: ORG-01, PAR-02, PKG-01 to
-// PKG-04, PAY-05, PAY-07 and the append-only ledgers.
+// PKG-04, PAY-05, PAY-07, the append-only ledgers, and for VietClass staff ADM-01,
+// ADM-03, ADM-05 and ADM-06.
 func TestSchemaChecks(t *testing.T) {
 	t.Parallel()
-	pgtest.StartMigrated(t).Psql(t, schemaChecks)
+
+	pg := pgtest.StartMigrated(t)
+	pg.Psql(t, schemaChecks)
+	pg.Psql(t, internalStaffChecks)
 }
 
 func TestMigrationsAreReversible(t *testing.T) {
@@ -31,6 +38,21 @@ func TestMigrationsAreReversible(t *testing.T) {
 	require.NoError(t, db.MigrateUp(pg.OwnerURL()), "nothing pending is not an error")
 	require.NoError(t, db.MigrateDown(pg.OwnerURL()))
 	require.NoError(t, db.MigrateUp(pg.OwnerURL()))
+}
+
+// A policy open to every role would also apply to vietedu_ops, which could then
+// read an organization by setting app.org_id instead of opening a support access.
+func TestEveryPolicyNamesItsRole(t *testing.T) {
+	t.Parallel()
+
+	conn := pgtest.StartMigrated(t).Owner(t)
+	rows, err := conn.Query(t.Context(),
+		`SELECT schemaname || '.' || tablename || ': ' || policyname FROM pg_policies WHERE 'public' = ANY (roles)`)
+	require.NoError(t, err)
+
+	open, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	assert.Empty(t, open)
 }
 
 // A new table must be isolated by organization, or be listed here on purpose.
@@ -44,7 +66,7 @@ func TestEveryTableHasRowLevelSecurity(t *testing.T) {
 		SELECT n.nspname || '.' || c.relname
 		FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 		WHERE c.relkind IN ('r', 'p') AND n.nspname NOT LIKE 'pg\_%'
-		  AND n.nspname NOT IN ('information_schema', 'public')
+		  AND n.nspname NOT IN ('information_schema', 'public', 'ops') -- ops holds VietClass's own data
 		  AND NOT (c.relrowsecurity AND c.relforcerowsecurity
 		           AND EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = c.oid))
 		ORDER BY 1`)

@@ -37,7 +37,7 @@ Rồi mở http://127.0.0.1:8091.
 ```
 api/openapi.yaml          hợp đồng API, viết trước code
 backend/cmd/server        chương trình chạy
-backend/internal/         identity, learning, finance, bankfeed, notify (nghiệp vụ), platform (dùng chung)
+backend/internal/         identity, learning, finance, bankfeed, notify, ops (nghiệp vụ), platform (dùng chung)
 backend/migrations/       migration SQL, nhúng vào chương trình
 web/                      ứng dụng web: React, Vite, Tailwind; Caddy phục vụ
 docs/vi/                  tài liệu thiết kế
