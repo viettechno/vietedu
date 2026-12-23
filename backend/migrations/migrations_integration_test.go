@@ -59,15 +59,17 @@ func TestEveryPolicyNamesItsRole(t *testing.T) {
 func TestEveryTableHasRowLevelSecurity(t *testing.T) {
 	t.Parallel()
 
-	global := []string{"identity.auth_sessions", "identity.role_permissions", "identity.users"}
+	global := []string{"identity.auth_sessions", "identity.role_permissions", "identity.users", "ops.permissions"}
 
 	conn := pgtest.StartMigrated(t).Owner(t)
 	rows, err := conn.Query(t.Context(), `
 		SELECT n.nspname || '.' || c.relname
 		FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 		WHERE c.relkind IN ('r', 'p') AND n.nspname NOT LIKE 'pg\_%'
-		  AND n.nspname NOT IN ('information_schema', 'public', 'ops') -- ops holds VietClass's own data
-		  AND NOT (c.relrowsecurity AND c.relforcerowsecurity
+		  AND n.nspname NOT IN ('information_schema', 'public')
+		  AND NOT (c.relrowsecurity
+		           -- The owner's SECURITY DEFINER functions read ops past its policies.
+		           AND (c.relforcerowsecurity OR n.nspname = 'ops')
 		           AND EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = c.oid))
 		ORDER BY 1`)
 	require.NoError(t, err)

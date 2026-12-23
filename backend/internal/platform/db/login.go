@@ -15,19 +15,20 @@ import (
 
 var (
 	// ErrUnsafeLogin reports an application login that row-level security or the
-	// append-only grants would not bind.
-	ErrUnsafeLogin = errors.New("application login must not be a superuser, have BYPASSRLS or own the schemas")
+	// append-only grants would not bind, or that VietClass's admin site uses.
+	ErrUnsafeLogin = errors.New("application login must not be a superuser, have BYPASSRLS, own the schemas or belong to vietedu_ops")
 	// ErrPasswordCharacters reports a password that scramVerifier cannot encode.
 	ErrPasswordCharacters = errors.New("application password must be printable ASCII")
 )
 
 // loginIsUnsafe reports whether login $1 can act as a superuser, a BYPASSRLS
-// role or the owner of the schemas. An unknown login is safe: it is not there yet.
+// role, the owner of the schemas or VietClass staff, who must open a support
+// access instead of choosing an organization. An unknown login is safe: it is not there yet.
 const loginIsUnsafe = `SELECT EXISTS (
 	SELECT FROM pg_roles login
 	JOIN pg_roles held ON pg_has_role(login.oid, held.oid, 'MEMBER')
 	WHERE login.rolname = $1
-	  AND (held.rolsuper OR held.rolbypassrls
+	  AND (held.rolsuper OR held.rolbypassrls OR held.rolname = 'vietedu_ops'
 	       OR held.oid IN (SELECT nspowner FROM pg_namespace WHERE nspname = 'identity')))`
 
 // refuseUnsafeLogin rejects a new connection whose login escapes the database's

@@ -113,6 +113,11 @@ CREATE TABLE ops.support_access (
   closed_at timestamptz,
   CHECK (expires_at > opened_at AND expires_at <= opened_at + interval '60 minutes')
 );
+-- Giờ đóng phiên lấy theo đồng hồ của server, người đóng không tự khai được
+CREATE FUNCTION ops.stamp_closed_at() RETURNS trigger LANGUAGE plpgsql
+  AS $$ BEGIN NEW.closed_at := clock_timestamp(); RETURN NEW; END $$;
+CREATE TRIGGER stamp_closed_at BEFORE UPDATE OF closed_at ON ops.support_access
+  FOR EACH ROW WHEN (NEW.closed_at IS NOT NULL) EXECUTE FUNCTION ops.stamp_closed_at();
 CREATE INDEX ON ops.support_access (organization_id, opened_at);
 CREATE INDEX ON ops.support_access (staff_id, expires_at);
 
@@ -194,7 +199,16 @@ CREATE FUNCTION ops.open_orgs(want text) RETURNS SETOF uuid
     AND a.closed_at IS NULL AND clock_timestamp() < a.expires_at
     AND ops.has_permission(a.staff_id, CASE want WHEN 'LEARNING' THEN 'support.view_learning' ELSE 'support.view_finance' END)
 $$;
+-- Chủ trung tâm xem được ai của VietClass đã mở dữ liệu của mình, khi nào và vì sao
+CREATE FUNCTION ops.support_history() RETURNS TABLE (
+    id uuid, staff_name text, scope text, reason text, opened_at timestamptz, expires_at timestamptz, closed_at timestamptz)
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT a.id, u.display_name, a.scope, a.reason, a.opened_at, a.expires_at, a.closed_at
+  FROM ops.support_access a JOIN ops.staff_users u ON u.id = a.staff_id
+  WHERE a.organization_id = platform.current_org()
+$$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA ops FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION ops.support_history() TO vietedu_app;
 GRANT EXECUTE ON FUNCTION ops.current_staff(), ops.has_permission(uuid, text), ops.open_orgs(text), ops.is_superuser(uuid),
   ops.covers_role(uuid, uuid), ops.covers_group(uuid, uuid), ops.covers_staff(uuid, uuid) TO vietedu_ops;
 
@@ -202,20 +216,24 @@ GRANT EXECUTE ON FUNCTION ops.current_staff(), ops.has_permission(uuid, text), o
 GRANT USAGE ON SCHEMA ops TO vietedu_ops, vietedu_app;
 GRANT SELECT, INSERT ON ops.staff_users, ops.staff_sessions TO vietedu_ops;
 GRANT UPDATE (email, display_name, password_hash, totp_secret_encrypted, totp_confirmed_at, disabled_at) ON ops.staff_users TO vietedu_ops;
-GRANT UPDATE (expires_at, revoked_at) ON ops.staff_sessions TO vietedu_ops;
+GRANT UPDATE (revoked_at) ON ops.staff_sessions TO vietedu_ops;
 GRANT SELECT ON ops.permissions TO vietedu_ops;
-GRANT SELECT, INSERT, DELETE ON ops.role_permissions, ops.group_roles, ops.group_members TO vietedu_ops;
+GRANT SELECT, INSERT, DELETE ON ops.role_permissions TO vietedu_ops;
+GRANT SELECT, DELETE ON ops.group_roles, ops.group_members TO vietedu_ops;
+GRANT INSERT (group_id, role_id, granted_by) ON ops.group_roles TO vietedu_ops;      -- giờ gán lấy theo server
+GRANT INSERT (group_id, staff_id, granted_by) ON ops.group_members TO vietedu_ops;
 GRANT SELECT, INSERT, UPDATE (name, description) ON ops.groups TO vietedu_ops;
 GRANT SELECT ON ops.roles TO vietedu_ops;
 GRANT INSERT (id, code, name), UPDATE (name) ON ops.roles TO vietedu_ops;   -- không tự tạo được vai trò toàn quyền
 GRANT SELECT ON ops.support_access, ops.audit_logs TO vietedu_ops;
 GRANT INSERT (id, staff_id, organization_id, scope, reason, expires_at) ON ops.support_access TO vietedu_ops;  -- không lùi được opened_at
 GRANT UPDATE (closed_at) ON ops.support_access TO vietedu_ops;
-GRANT INSERT ON ops.audit_logs TO vietedu_ops;
+GRANT INSERT (id, staff_id, support_access_id, organization_id, action, entity_type, entity_id, details, request_id)
+  ON ops.audit_logs TO vietedu_ops;        -- không lùi được created_at
 
 -- Chặn leo quyền ngay trong database: không cấp, gỡ hoặc sửa thứ cao hơn quyền của chính mình
 DO $$ DECLARE t text; BEGIN
-  FOREACH t IN ARRAY ARRAY['staff_users','roles','role_permissions','groups','group_roles','group_members'] LOOP
+  FOREACH t IN ARRAY ARRAY['staff_users','staff_sessions','roles','role_permissions','groups','group_roles','group_members'] LOOP
     EXECUTE format('ALTER TABLE ops.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('CREATE POLICY read_all ON ops.%I FOR SELECT TO vietedu_ops USING (true)', t);
   END LOOP;
@@ -225,6 +243,13 @@ CREATE POLICY edit ON ops.staff_users FOR UPDATE TO vietedu_ops USING (   -- g�
   (id = ops.current_staff() AND disabled_at IS NULL)
   OR (ops.has_permission(ops.current_staff(), 'staff.manage') AND ops.covers_staff(ops.current_staff(), id)))
   WITH CHECK (true);
+-- Lúc đăng nhập chưa có app.staff_id. Đã đăng nhập thì không tạo được phiên cho người khác, và phiên đã thu hồi không mở lại được.
+CREATE POLICY add ON ops.staff_sessions FOR INSERT TO vietedu_ops WITH CHECK (
+  ops.current_staff() IS NULL OR staff_id = ops.current_staff());
+CREATE POLICY revoke ON ops.staff_sessions FOR UPDATE TO vietedu_ops USING (
+  revoked_at IS NULL AND (staff_id = ops.current_staff()
+    OR (ops.has_permission(ops.current_staff(), 'staff.manage') AND ops.covers_staff(ops.current_staff(), staff_id))))
+  WITH CHECK (revoked_at IS NOT NULL);
 CREATE POLICY add ON ops.roles FOR INSERT TO vietedu_ops WITH CHECK (ops.has_permission(ops.current_staff(), 'role.manage'));
 CREATE POLICY edit ON ops.roles FOR UPDATE TO vietedu_ops USING (
   ops.has_permission(ops.current_staff(), 'role.manage') AND ops.covers_role(ops.current_staff(), id));
@@ -238,26 +263,25 @@ CREATE POLICY add ON ops.groups FOR INSERT TO vietedu_ops WITH CHECK (ops.has_pe
 CREATE POLICY edit ON ops.groups FOR UPDATE TO vietedu_ops USING (
   ops.has_permission(ops.current_staff(), 'group.manage') AND ops.covers_group(ops.current_staff(), id));
 CREATE POLICY add ON ops.group_roles FOR INSERT TO vietedu_ops WITH CHECK (
-  granted_by = ops.current_staff() AND ops.has_permission(ops.current_staff(), 'group.manage') AND ops.covers_role(ops.current_staff(), role_id));
+  granted_by = ops.current_staff() AND ops.has_permission(ops.current_staff(), 'group.manage')
+  AND ops.covers_role(ops.current_staff(), role_id) AND ops.covers_group(ops.current_staff(), group_id));
 CREATE POLICY remove ON ops.group_roles FOR DELETE TO vietedu_ops USING (
-  ops.has_permission(ops.current_staff(), 'group.manage') AND ops.covers_role(ops.current_staff(), role_id));
+  ops.has_permission(ops.current_staff(), 'group.manage')
+  AND ops.covers_role(ops.current_staff(), role_id) AND ops.covers_group(ops.current_staff(), group_id));
 CREATE POLICY add ON ops.group_members FOR INSERT TO vietedu_ops WITH CHECK (
   granted_by = ops.current_staff() AND ops.has_permission(ops.current_staff(), 'group.manage') AND ops.covers_group(ops.current_staff(), group_id));
 CREATE POLICY remove ON ops.group_members FOR DELETE TO vietedu_ops USING (
   ops.has_permission(ops.current_staff(), 'group.manage') AND ops.covers_group(ops.current_staff(), group_id));
 
 ALTER TABLE ops.support_access ENABLE ROW LEVEL SECURITY;
-CREATE POLICY staff_read ON ops.support_access FOR SELECT TO vietedu_ops USING (true);
+CREATE POLICY staff_read ON ops.support_access FOR SELECT TO vietedu_ops USING (staff_id = ops.current_staff()
+  OR ops.has_permission(ops.current_staff(), 'audit.view') OR ops.has_permission(ops.current_staff(), 'staff.manage'));
 CREATE POLICY staff_open ON ops.support_access FOR INSERT TO vietedu_ops WITH CHECK (
   staff_id = ops.current_staff()
   AND ops.has_permission(staff_id, CASE scope WHEN 'LEARNING' THEN 'support.view_learning' ELSE 'support.view_finance' END));
 CREATE POLICY staff_close ON ops.support_access FOR UPDATE TO vietedu_ops
   USING (closed_at IS NULL AND (staff_id = ops.current_staff() OR ops.has_permission(ops.current_staff(), 'staff.manage')))
   WITH CHECK (closed_at IS NOT NULL);      -- đã đóng thì không mở lại được
--- Chủ trung tâm xem được ai của VietClass đã mở dữ liệu của mình, khi nào và vì sao
-CREATE POLICY org_sees_access ON ops.support_access FOR SELECT TO vietedu_app
-  USING (organization_id = platform.current_org());
-GRANT SELECT (id, organization_id, scope, reason, opened_at, expires_at, closed_at) ON ops.support_access TO vietedu_app;
 
 -- Không ghi nhật ký thay người khác được. NULL dành cho lúc chưa đăng nhập, ví dụ nhập sai mật khẩu.
 ALTER TABLE ops.audit_logs ENABLE ROW LEVEL SECURITY;
@@ -291,7 +315,9 @@ CREATE POLICY ops_suspend ON identity.organizations FOR UPDATE TO vietedu_ops
 DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['subjects','courses','classes','class_schedules','class_teachers','enrollments',
       'enrollment_pauses','class_sessions','session_teachers','attendance_records','attendance_changes'] LOOP
-    EXECUTE format('GRANT SELECT ON learning.%I TO vietedu_ops', t);
+    IF t <> 'enrollments' THEN
+      EXECUTE format('GRANT SELECT ON learning.%I TO vietedu_ops', t);
+    END IF;
     EXECUTE format('CREATE POLICY ops_support ON learning.%I FOR SELECT TO vietedu_ops
       USING (organization_id IN (SELECT ops.open_orgs(''LEARNING'')))', t);
   END LOOP;
@@ -303,6 +329,8 @@ DO $$ DECLARE t text; BEGIN
       USING (organization_id IN (SELECT ops.open_orgs(''FINANCE'')))', t);
   END LOOP;
 END $$;
+-- Ghi danh: mức giảm học phí và lý do không thuộc phạm vi lớp học
+GRANT SELECT (organization_id, id, class_id, student_id, status, starts_on, ends_on) ON learning.enrollments TO vietedu_ops;
 -- Học sinh: chỉ mã và tên, không có ngày sinh, địa chỉ. Hỗ trợ học phí cũng cần tên để tìm đúng em.
 GRANT SELECT (organization_id, id, home_branch_id, code, full_name, processing_stopped_at, archived_at)
   ON learning.students TO vietedu_ops;

@@ -10,9 +10,7 @@ DO $$ DECLARE p record; BEGIN
     END IF;
   END LOOP;
 END $$;
-REVOKE SELECT (organization_id, id, home_branch_id, code, full_name, processing_stopped_at, archived_at)
-  ON learning.students FROM vietedu_ops;
-REVOKE UPDATE (suspended_at) ON identity.organizations FROM vietedu_ops;
+-- Thu hồi trên bảng cũng thu hồi quyền theo cột
 REVOKE ALL ON ALL TABLES IN SCHEMA identity, learning, finance FROM vietedu_ops;
 REVOKE USAGE ON SCHEMA identity, learning, finance FROM vietedu_ops;
 
