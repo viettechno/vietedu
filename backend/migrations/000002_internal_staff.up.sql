@@ -111,6 +111,7 @@ CREATE TABLE ops.support_access (
   opened_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL,
   closed_at timestamptz,
+  UNIQUE (id, staff_id, organization_id),   -- để nhật ký buộc được đúng phiên
   CHECK (expires_at > opened_at AND expires_at <= opened_at + interval '60 minutes')
 );
 -- Giờ đóng phiên lấy theo đồng hồ của server, người đóng không tự khai được
@@ -124,13 +125,15 @@ CREATE INDEX ON ops.support_access (staff_id, expires_at);
 CREATE TABLE ops.audit_logs (               -- chỉ thêm, quản trị hệ thống cũng không sửa hay xóa được
   id uuid PRIMARY KEY DEFAULT uuidv7(),
   staff_id uuid REFERENCES ops.staff_users(id),
-  support_access_id uuid REFERENCES ops.support_access(id),
-  organization_id uuid,
+  support_access_id uuid,                   -- phiên của chính nhân viên đó, đúng trung tâm đó
+  organization_id uuid REFERENCES identity.organizations(id),
   action text NOT NULL,
   entity_type text, entity_id uuid,
   details jsonb,
   request_id text,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (support_access_id, staff_id, organization_id) REFERENCES ops.support_access (id, staff_id, organization_id),
+  CHECK (support_access_id IS NULL OR (staff_id IS NOT NULL AND organization_id IS NOT NULL))
 );
 CREATE INDEX ON ops.audit_logs (organization_id, created_at);
 CREATE INDEX ON ops.audit_logs (staff_id, created_at);
@@ -190,6 +193,18 @@ CREATE TRIGGER keep_one_superuser AFTER DELETE ON ops.group_members FOR EACH STA
 CREATE TRIGGER keep_one_superuser AFTER DELETE ON ops.group_roles FOR EACH STATEMENT EXECUTE FUNCTION ops.keep_one_superuser();
 CREATE TRIGGER keep_one_superuser AFTER UPDATE OF disabled_at ON ops.staff_users FOR EACH STATEMENT EXECUTE FUNCTION ops.keep_one_superuser();
 
+-- Khóa nhân viên thì kết thúc luôn các phiên, để mở khóa lại không làm phiên cũ (có thể đã lộ) sống lại
+CREATE FUNCTION ops.end_sessions() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  UPDATE ops.staff_sessions SET revoked_at = clock_timestamp() WHERE staff_id = NEW.id AND revoked_at IS NULL;
+  UPDATE ops.support_access SET closed_at = clock_timestamp()
+    WHERE staff_id = NEW.id AND closed_at IS NULL AND expires_at > clock_timestamp();
+  RETURN NULL;
+END $$;
+CREATE TRIGGER end_sessions AFTER UPDATE OF disabled_at ON ops.staff_users
+  FOR EACH ROW WHEN (NEW.disabled_at IS NOT NULL) EXECUTE FUNCTION ops.end_sessions();
+
 -- Tổ chức mà nhân viên hiện tại đang được xem theo phạm vi. Hết hạn, đóng phiên, khóa nhân viên
 -- hoặc gỡ quyền đều có hiệu lực ngay ở câu truy vấn kế tiếp.
 CREATE FUNCTION ops.open_orgs(want text) RETURNS SETOF uuid
@@ -214,7 +229,9 @@ GRANT EXECUTE ON FUNCTION ops.current_staff(), ops.has_permission(uuid, text), o
 
 ---------------------------------------------------------------- quyền trên bảng nội bộ
 GRANT USAGE ON SCHEMA ops TO vietedu_ops, vietedu_app;
-GRANT SELECT, INSERT ON ops.staff_users, ops.staff_sessions TO vietedu_ops;
+GRANT SELECT ON ops.staff_users, ops.staff_sessions TO vietedu_ops;
+GRANT INSERT (id, email, display_name, password_hash) ON ops.staff_users TO vietedu_ops;
+GRANT INSERT (token_hash, staff_id, expires_at) ON ops.staff_sessions TO vietedu_ops;
 GRANT UPDATE (email, display_name, password_hash, totp_secret_encrypted, totp_confirmed_at, disabled_at) ON ops.staff_users TO vietedu_ops;
 GRANT UPDATE (revoked_at) ON ops.staff_sessions TO vietedu_ops;
 GRANT SELECT ON ops.permissions TO vietedu_ops;
@@ -280,7 +297,8 @@ CREATE POLICY staff_open ON ops.support_access FOR INSERT TO vietedu_ops WITH CH
   staff_id = ops.current_staff()
   AND ops.has_permission(staff_id, CASE scope WHEN 'LEARNING' THEN 'support.view_learning' ELSE 'support.view_finance' END));
 CREATE POLICY staff_close ON ops.support_access FOR UPDATE TO vietedu_ops
-  USING (closed_at IS NULL AND (staff_id = ops.current_staff() OR ops.has_permission(ops.current_staff(), 'staff.manage')))
+  USING (closed_at IS NULL AND (staff_id = ops.current_staff()
+    OR (ops.has_permission(ops.current_staff(), 'staff.manage') AND ops.covers_staff(ops.current_staff(), staff_id))))
   WITH CHECK (closed_at IS NOT NULL);      -- đã đóng thì không mở lại được
 
 -- Không ghi nhật ký thay người khác được. NULL dành cho lúc chưa đăng nhập, ví dụ nhập sai mật khẩu.
@@ -307,7 +325,8 @@ REVOKE INSERT, UPDATE ON identity.organizations FROM vietedu_app;
 GRANT INSERT (id, kind, name, enrollment_needs_approval, package_low_threshold, auto_confirm_bank),
   UPDATE (kind, name, enrollment_needs_approval, package_low_threshold, auto_confirm_bank) ON identity.organizations TO vietedu_app;
 CREATE POLICY ops_list ON identity.organizations FOR SELECT TO vietedu_ops
-  USING (ops.has_permission(ops.current_staff(), 'organization.view'));
+  USING (ops.has_permission(ops.current_staff(), 'organization.view')
+    OR ops.has_permission(ops.current_staff(), 'organization.suspend'));   -- muốn khóa thì phải thấy được
 CREATE POLICY ops_suspend ON identity.organizations FOR UPDATE TO vietedu_ops
   USING (ops.has_permission(ops.current_staff(), 'organization.suspend'));
 

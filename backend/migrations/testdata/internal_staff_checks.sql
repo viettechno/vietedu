@@ -66,6 +66,26 @@ DELETE FROM ops.role_permissions WHERE permission='organization.view' AND role_i
 SELECT t.eq('khong sua duoc vai tro co quyen minh khong co', ops.has_permission('00000000-0000-0000-0000-00000000ac01','organization.view'), true);
 UPDATE ops.staff_users SET password_hash='chiem' WHERE email='ad@v';
 UPDATE ops.staff_sessions SET revoked_at=now() WHERE token_hash='s3';
+RESET ROLE;
+INSERT INTO ops.support_access(staff_id,organization_id,scope,reason,expires_at) VALUES ('00000000-0000-0000-0000-00000000ad01',:B,'LEARNING','phien cua quan tri',now()+interval '1 hour');
+SET ROLE vietedu_ops;
+UPDATE ops.support_access SET closed_at=now() WHERE reason='phien cua quan tri';
+SELECT t.eq('khong dong duoc phien cua admin', (SELECT closed_at IS NULL FROM ops.support_access WHERE reason='phien cua quan tri'), true);
+RESET ROLE;
+UPDATE ops.support_access SET closed_at=now() WHERE reason='phien cua quan tri';
+-- vai tro chi co quyen khoa trung tam van khoa duoc
+INSERT INTO ops.staff_users(id,email,display_name,password_hash) VALUES ('00000000-0000-0000-0000-000000005e01','k@v','Khoa','x');
+INSERT INTO ops.roles(code,name) VALUES ('SUSPEND','Khoa');
+INSERT INTO ops.groups(name) VALUES ('Khoa');
+INSERT INTO ops.role_permissions SELECT id,'organization.suspend' FROM ops.roles WHERE code='SUSPEND';
+INSERT INTO ops.group_roles(group_id,role_id) SELECT g.id,r.id FROM ops.groups g, ops.roles r WHERE g.name='Khoa' AND r.code='SUSPEND';
+INSERT INTO ops.group_members(group_id,staff_id) SELECT id,'00000000-0000-0000-0000-000000005e01' FROM ops.groups WHERE name='Khoa';
+SET ROLE vietedu_ops;
+SET app.staff_id='00000000-0000-0000-0000-000000005e01';
+UPDATE identity.organizations SET suspended_at=now() WHERE id=:B;
+SELECT t.eq('chi co quyen khoa van khoa duoc', (SELECT suspended_at IS NOT NULL FROM identity.organizations WHERE id=:B), true);
+UPDATE identity.organizations SET suspended_at=NULL WHERE id=:B;
+SET app.staff_id='00000000-0000-0000-0000-000000001ead';
 SELECT t.eq('khong dang xuat duoc admin', (SELECT revoked_at IS NULL FROM ops.staff_sessions WHERE token_hash='s3'), true);
 SELECT t.must_fail('INSERT INTO ops.group_roles(group_id,role_id,granted_by) SELECT g.id,r.id,ops.current_staff() FROM ops.groups g, ops.roles r WHERE g.name=''Ke toan'' AND r.code=''SUPPORT''','42501');
 SELECT t.eq('khong dat lai duoc mat khau admin', (SELECT password_hash FROM ops.staff_users WHERE email='ad@v'), 'x');
@@ -74,6 +94,7 @@ SELECT t.eq('quyen cong don qua hai nhom', ops.has_permission('00000000-0000-000
 DELETE FROM ops.group_members WHERE staff_id='00000000-0000-0000-0000-00000000ac01' AND group_id=(SELECT id FROM ops.groups WHERE name='Hỗ trợ khách hàng');
 SELECT t.eq('go khoi nhom: mat quyen ngay', ops.has_permission('00000000-0000-0000-0000-00000000ac01','support.view_finance'), false);
 UPDATE ops.staff_users SET disabled_at=now() WHERE id='00000000-0000-0000-0000-000000005001';
+SELECT t.eq('khoa nhan vien dong moi phien', (SELECT count(*) FROM ops.support_access WHERE staff_id='00000000-0000-0000-0000-000000005001' AND closed_at IS NULL AND expires_at > now()), 0::bigint);
 SET app.staff_id='00000000-0000-0000-0000-000000005001';
 SELECT t.eq('khoa nhan vien: het thay ngay', (SELECT count(id) FROM learning.students), 0::bigint);
 SET app.staff_id='00000000-0000-0000-0000-00000000ac01';
@@ -88,6 +109,9 @@ SELECT t.must_fail('DELETE FROM ops.group_members WHERE staff_id=ops.current_sta
 SELECT t.must_fail('UPDATE ops.staff_users SET disabled_at=now() WHERE id=ops.current_staff()','23514');
 SELECT t.must_fail('DELETE FROM ops.group_roles','23514');
 INSERT INTO ops.audit_logs(staff_id,action) VALUES (ops.current_staff(),'test');
+SELECT t.must_fail('INSERT INTO ops.audit_logs(staff_id,support_access_id,organization_id,action) VALUES (ops.current_staff(),'||quote_literal(:A)||','||quote_literal(:A)||',''phien cua nguoi khac'')','23503');
+SELECT t.must_fail('INSERT INTO ops.audit_logs(staff_id,support_access_id,action) VALUES (ops.current_staff(),'||quote_literal(:A)||',''thieu trung tam'')','23514');
+SELECT t.must_fail('INSERT INTO ops.staff_sessions(token_hash,staff_id,created_at,expires_at) VALUES (''s4'',ops.current_staff(),''2020-01-01'',now())','42501');
 SELECT t.must_fail('INSERT INTO ops.audit_logs(staff_id,action) VALUES (''00000000-0000-0000-0000-000000005001'',''mao danh'')','42501');
 SELECT t.eq('admin doc duoc nhat ky', (SELECT count(*) FROM ops.audit_logs), 1::bigint);
 SELECT t.must_fail('INSERT INTO ops.group_members(group_id,staff_id,granted_by) SELECT id,ops.current_staff(),''00000000-0000-0000-0000-000000001ead'' FROM ops.groups WHERE name=''Trong''','42501');
