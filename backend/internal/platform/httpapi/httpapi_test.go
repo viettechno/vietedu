@@ -3,12 +3,14 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
 )
@@ -54,6 +56,30 @@ func TestLogsLeaveOutTheURL(t *testing.T) {
 	_, logs := get(t, nil, "/healthz?phone=0900000000")
 	assert.Contains(t, logs, "GET /healthz")
 	assert.NotContains(t, logs, "0900000000")
+}
+
+func TestPanicMidResponseCutsTheConnection(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(httpapi.Observe(slog.New(slog.DiscardHandler),
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte("half"))
+			_ = http.NewResponseController(w).Flush()
+
+			panic("boom")
+		})))
+	defer server.Close()
+
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL, nil)
+	require.NoError(t, err)
+
+	response, err := server.Client().Do(request)
+	require.NoError(t, err)
+
+	defer func() { _ = response.Body.Close() }()
+
+	_, err = io.ReadAll(response.Body)
+	require.Error(t, err)
 }
 
 func TestPanicBecomes500(t *testing.T) {

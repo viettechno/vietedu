@@ -80,9 +80,10 @@ func StartMigrated(tb testing.TB) *Postgres {
 }
 
 // OwnerURL connects as the superuser, which bypasses row-level security.
-func (p *Postgres) OwnerURL() string { return p.url(owner, owner) }
+func (p *Postgres) OwnerURL() string { return p.URL(owner, owner) }
 
-func (p *Postgres) url(user, password string) string {
+// URL connects as user.
+func (p *Postgres) URL(user, password string) string {
 	return (&url.URL{
 		Scheme: "postgres", User: url.UserPassword(user, password),
 		Host: p.address, Path: database, RawQuery: "sslmode=disable",
@@ -111,7 +112,7 @@ func (p *Postgres) App(tb testing.TB) *db.DB {
 		tb.Fatalf("pgtest: %v", err)
 	}
 
-	app, err := db.Open(context.Background(), p.url(appLogin, appPassword))
+	app, err := db.Open(context.Background(), p.URL(appLogin, appPassword))
 	if err != nil {
 		tb.Fatalf("pgtest: %v", err)
 	}

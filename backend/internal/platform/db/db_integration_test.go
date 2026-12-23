@@ -41,6 +41,19 @@ func TestTransactionScope(t *testing.T) {
 		_, err = owner.Exec(ctx,
 			`INSERT INTO identity.memberships (organization_id, user_id, role) VALUES ($1, $2, 'OWNER')`, org, user)
 		require.NoError(t, err)
+		_, err = owner.Exec(ctx, `
+			WITH branch AS (
+				INSERT INTO identity.branches (organization_id, name) VALUES ($1, 'B') RETURNING id
+			), student AS (
+				INSERT INTO learning.students (organization_id, home_branch_id, code, full_name)
+				SELECT $1, id, 'HS1', 'S' FROM branch RETURNING id
+			), guardian AS (
+				INSERT INTO learning.guardians (organization_id, full_name, phone) VALUES ($1, 'G', '09') RETURNING id
+			)
+			INSERT INTO learning.guardian_links
+				(organization_id, student_id, guardian_id, relation, user_id, access_status)
+			SELECT $1, student.id, guardian.id, 'parent', $2, 'ACTIVE' FROM student, guardian`, org, user)
+		require.NoError(t, err)
 	}
 
 	var count int
@@ -48,8 +61,18 @@ func TestTransactionScope(t *testing.T) {
 	require.NoError(t, app.InUser(ctx, user, countOrgs(ctx, &count)))
 	assert.Equal(t, 2, count, "a user sees every organization they belong to")
 
-	require.NoError(t, app.InOrg(ctx, orgs[0], stranger, countOrgs(ctx, &count)))
-	assert.Equal(t, 1, count, "an organization's transaction sees only itself")
+	// The same member, whose own rows in the other organization must stay hidden too.
+	require.NoError(t, app.InOrg(ctx, orgs[0], user, func(tx pgx.Tx) error {
+		for _, table := range []string{"identity.organizations", "identity.memberships", "learning.guardian_links"} {
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM `+table).Scan(&count); err != nil {
+				return err
+			}
+
+			assert.Equal(t, 1, count, "an organization's transaction sees only its own %s", table)
+		}
+
+		return nil
+	}))
 
 	require.NoError(t, app.InUser(ctx, stranger, countOrgs(ctx, &count)))
 	assert.Zero(t, count, "the previous scope does not leak through the pool")
@@ -79,4 +102,51 @@ func TestFailedTransactionRollsBack(t *testing.T) {
 
 	require.NoError(t, app.InOrg(ctx, org, user, countOrgs(ctx, &count)))
 	assert.Zero(t, count)
+}
+
+// Production's schema owner need not be a superuser.
+func TestEnsureAppLogin(t *testing.T) {
+	t.Parallel()
+
+	const password = `p'ass$$`
+
+	ctx := t.Context()
+	pg := pgtest.Start(t)
+	_, err := pg.Owner(t).Exec(ctx, `
+		CREATE ROLE deployer LOGIN CREATEROLE PASSWORD 'deployer';
+		CREATE ROLE too_strong LOGIN BYPASSRLS;
+		GRANT CREATE ON DATABASE vietedu_test TO deployer;
+		GRANT CREATE ON SCHEMA public TO deployer`)
+	require.NoError(t, err)
+
+	deployer := pg.URL("deployer", "deployer")
+	require.NoError(t, db.MigrateUp(deployer))
+	require.NoError(t, db.EnsureAppLogin(ctx, deployer, "app", "first"))
+	require.NoError(t, db.EnsureAppLogin(ctx, deployer, "app", password), "a second start updates the password")
+
+	app, err := db.Open(ctx, pg.URL("app", password))
+	require.NoError(t, err)
+
+	defer app.Close()
+
+	require.NoError(t, app.Ping(ctx))
+
+	require.ErrorIs(t, db.EnsureAppLogin(ctx, deployer, "too_strong", "x"), db.ErrUnsafeLogin)
+	require.ErrorIs(t, db.EnsureAppLogin(ctx, deployer, "app", "mật khẩu"), db.ErrPasswordCharacters)
+}
+
+// Rolling the backend back must not need the database rolled back.
+func TestMigrateUpAcceptsNewerDatabase(t *testing.T) {
+	t.Parallel()
+
+	pg := pgtest.StartMigrated(t)
+	owner := pg.Owner(t)
+
+	_, err := owner.Exec(t.Context(), `UPDATE schema_migrations SET version = 999999`)
+	require.NoError(t, err)
+	require.NoError(t, db.MigrateUp(pg.OwnerURL()))
+
+	_, err = owner.Exec(t.Context(), `UPDATE schema_migrations SET dirty = true`)
+	require.NoError(t, err)
+	require.Error(t, db.MigrateUp(pg.OwnerURL()), "a half-applied migration needs a person")
 }

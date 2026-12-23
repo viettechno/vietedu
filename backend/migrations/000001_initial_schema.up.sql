@@ -679,15 +679,19 @@ DO $$ DECLARE t record; BEGIN
                     WITH CHECK (organization_id = platform.current_org())', t.s, t.n);
   END LOOP;
 END $$;
--- Người dùng thấy được tư cách thành viên và liên kết con của chính mình ở mọi tổ chức (để chọn nơi làm việc)
-CREATE POLICY own_memberships ON identity.memberships FOR SELECT USING (user_id = platform.current_user_id());
-CREATE POLICY own_links ON learning.guardian_links FOR SELECT USING (user_id = platform.current_user_id());
+-- Người dùng thấy được tư cách thành viên và liên kết con của chính mình ở mọi tổ chức (để chọn nơi làm việc).
+-- Chỉ khi chưa khai báo tổ chức: PostgreSQL cộng các policy lại, nên thiếu điều kiện này thì transaction của
+-- tổ chức A sẽ thấy cả dòng của tổ chức B.
+CREATE POLICY own_memberships ON identity.memberships FOR SELECT
+  USING (platform.current_org() IS NULL AND user_id = platform.current_user_id());
+CREATE POLICY own_links ON learning.guardian_links FOR SELECT
+  USING (platform.current_org() IS NULL AND user_id = platform.current_user_id());
 ALTER TABLE identity.organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity.organizations FORCE ROW LEVEL SECURITY;
 CREATE POLICY org_self ON identity.organizations USING (id = platform.current_org()) WITH CHECK (id = platform.current_org());
-CREATE POLICY org_of_user ON identity.organizations FOR SELECT USING (
+CREATE POLICY org_of_user ON identity.organizations FOR SELECT USING (platform.current_org() IS NULL AND (
   EXISTS (SELECT FROM identity.memberships m WHERE m.organization_id = organizations.id AND m.user_id = platform.current_user_id() AND m.status = 'ACTIVE')
-  OR EXISTS (SELECT FROM learning.guardian_links g WHERE g.organization_id = organizations.id AND g.user_id = platform.current_user_id() AND g.access_status = 'ACTIVE'));
+  OR EXISTS (SELECT FROM learning.guardian_links g WHERE g.organization_id = organizations.id AND g.user_id = platform.current_user_id() AND g.access_status = 'ACTIVE')));
 -- identity.users, auth_sessions, role_permissions là bảng toàn hệ thống, không có RLS:
 -- chỉ module identity được truy vấn, và tra cứu link mời sẽ đi qua một hàm SECURITY DEFINER riêng.
 
