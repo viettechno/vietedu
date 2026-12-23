@@ -3,14 +3,15 @@ DOCKER_COMPOSE := docker compose
 # Bản chạy thử có project, cổng và volume riêng, nên không đụng dữ liệu ở máy dev.
 SMOKE_BACKEND_PORT  ?= 18090
 SMOKE_POSTGRES_PORT ?= 15442
-SMOKE_COMPOSE := BACKEND_PORT=$(SMOKE_BACKEND_PORT) POSTGRES_PORT=$(SMOKE_POSTGRES_PORT) \
+SMOKE_WEB_PORT      ?= 18091
+SMOKE_COMPOSE := BACKEND_PORT=$(SMOKE_BACKEND_PORT) POSTGRES_PORT=$(SMOKE_POSTGRES_PORT) WEB_PORT=$(SMOKE_WEB_PORT) \
 	$(DOCKER_COMPOSE) -p vietedu-smoke --env-file .env.example
 
-.PHONY: docker-up docker-down docker-clean docker-ps \
+.PHONY: docker-up docker-down docker-clean docker-ps docker-logs-web \
 	docker-up-pgsql docker-logs-pgsql docker-shell-pgsql \
 	docker-up-backend docker-down-backend docker-logs-backend docker-build-backend smoke
 
-docker-up: .env ## Chạy PostgreSQL và backend
+docker-up: .env ## Chạy PostgreSQL, backend và web
 	$(DOCKER_COMPOSE) up -d --build --wait
 
 docker-down: .env ## Dừng, giữ dữ liệu
@@ -43,8 +44,11 @@ docker-logs-backend: .env ## Theo dõi log backend
 docker-build-backend: .env ## Build image backend
 	$(DOCKER_COMPOSE) build backend
 
+docker-logs-web: .env ## Theo dõi log web
+	$(DOCKER_COMPOSE) logs -f web
+
 smoke: ## Build image, chạy thử cả hệ thống trên database trống rồi xóa
 	@trap '$(SMOKE_COMPOSE) down -v --rmi local' EXIT; \
 	$(SMOKE_COMPOSE) up -d --build --wait \
-		&& curl --fail --silent --show-error http://127.0.0.1:$(SMOKE_BACKEND_PORT)/readyz \
+		&& curl --fail --silent --show-error http://127.0.0.1:$(SMOKE_WEB_PORT)/ http://127.0.0.1:$(SMOKE_WEB_PORT)/readyz \
 		|| { $(SMOKE_COMPOSE) logs; exit 1; }

@@ -26,6 +26,12 @@
 - Chỉ dùng dữ liệu giả ở máy dev, kiểm thử và CI.
 - Log không chứa tên, số điện thoại, email, số tài khoản hay URL đầy đủ.
 
+## Web
+
+- Làm cho màn hình điện thoại trước. Nút bấm cao ít nhất 44px.
+- Dữ liệu từ server đi qua TanStack Query và `web/src/api/`. Kiểu dữ liệu sinh từ OpenAPI bằng `make api`, không viết tay.
+- Ẩn nút trên giao diện không phải là phân quyền; server luôn tự kiểm tra.
+
 ## Quy trình
 
 - Viết `api/openapi.yaml` và kiểm thử trước, rồi mới viết code. API nghiệp vụ nằm dưới `/v1`.
