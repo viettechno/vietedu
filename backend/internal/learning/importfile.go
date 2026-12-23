@@ -1,0 +1,407 @@
+package learning
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"math/big"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/xuri/excelize/v2"
+	"golang.org/x/text/unicode/norm"
+
+	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+	"github.com/viettechno/vietedu/backend/internal/platform/textinput"
+)
+
+const (
+	maxImportRows  = 1000
+	maxScannedRows = 20_000 // with blank ones
+	maxHeaderRow   = 20
+	// Unpacked size. At this limit excelize also never writes parts of the file,
+	// which hold personal data, to a temporary folder.
+	maxUnpacked = 16 << 20
+
+	sheetStudents = "Học sinh"
+	sheetGuide    = "Hướng dẫn"
+
+	answerYes     = "Có"
+	answerNotYet  = "Chưa"
+	answerPaper   = "Giấy"
+	answerMessage = "Tin nhắn"
+)
+
+var (
+	errUnreadableFile = &httpapi.Error{Status: http.StatusBadRequest, Code: "unreadable_file"}
+	errMissingColumns = &httpapi.Error{Status: http.StatusBadRequest, Code: "missing_columns"}
+	errTooManyRows    = &httpapi.Error{Status: http.StatusBadRequest, Code: "too_many_rows"}
+)
+
+// importColumn is a column of the template. Titles are matched without case and
+// accents, wherever the column stands.
+type importColumn struct {
+	field    string
+	title    string
+	aliases  []string // as textinput.Key returns them
+	required bool     // the file must have the column
+	choices  []string
+	width    float64
+	guide    string
+	example  string
+}
+
+var importColumns = []importColumn{
+	{
+		field: fieldFullName, title: "Họ và tên học sinh", required: true, width: 28,
+		aliases: []string{"ho ten hoc sinh", "ten hoc sinh", "hoc sinh", "ho va ten", "ho ten"},
+		guide:   "Bắt buộc.", example: "Nguyễn Minh An",
+	},
+	{
+		field: fieldGuardianName, title: "Tên phụ huynh", required: true, width: 28,
+		aliases: []string{"ho ten phu huynh", "ho va ten phu huynh", "phu huynh", "nguoi lien he"},
+		guide:   "Bắt buộc.", example: "Trần Thị Hoa",
+	},
+	{
+		field: fieldPhone, title: "Số điện thoại phụ huynh", width: 24,
+		aliases: []string{"so dien thoai", "dien thoai", "dien thoai phu huynh", "sdt", "sdt phu huynh"},
+		guide:   "Cần số điện thoại hoặc email.", example: "0912345678",
+	},
+	{
+		field: fieldEmail, title: "Email phụ huynh", width: 28, aliases: []string{"email"},
+		guide: "Cần số điện thoại hoặc email.", example: "hoa@example.com",
+	},
+	{
+		field: fieldRelation, title: "Quan hệ với học sinh", width: 22, aliases: []string{"quan he"},
+		choices: []string{"Mẹ", "Bố", "Người giám hộ", "Khác"},
+		guide:   "Chọn Mẹ, Bố, Người giám hộ hoặc Khác. Để trống được tính là Khác. Bắt buộc khi đã có đồng ý.", example: "Mẹ",
+	},
+	{
+		field: fieldConsent, title: "Phụ huynh đã đồng ý", required: true, width: 22,
+		aliases: []string{"dong y", "da dong y", "phu huynh dong y"}, choices: []string{answerYes, answerNotYet},
+		guide: "Bắt buộc. Chỉ ghi Có khi phụ huynh đã trả lời đồng ý theo mẫu xin đồng ý trong VietEdu. " +
+			"Ghi Chưa thì học sinh vẫn được nhập và có nhắc xin đồng ý.", example: answerYes,
+	},
+	{
+		field: fieldConsentMethod, title: "Hình thức đồng ý", width: 20, choices: []string{answerPaper, answerMessage},
+		guide: "Bắt buộc khi đã có đồng ý. Chọn Giấy hoặc Tin nhắn.", example: answerMessage,
+	},
+	{
+		field: fieldConsentDate, title: "Ngày đồng ý", width: 16,
+		guide: "Bắt buộc khi đã có đồng ý. Ghi ngày/tháng/năm.", example: "20/12/2026",
+	},
+	{
+		field: fieldEvidence, title: "Bằng chứng đồng ý", width: 30,
+		guide: "Bắt buộc khi đã có đồng ý. Ghi nơi giữ bản giấy hoặc tin nhắn.", example: "Zalo của cô Lan",
+	},
+	{
+		field: fieldBirthDate, title: "Ngày sinh", width: 16, aliases: []string{"ngay sinh hoc sinh"},
+		guide: "Không bắt buộc. Ghi ngày/tháng/năm. Giúp phân biệt học sinh trùng tên.", example: "30/09/2015",
+	},
+	{
+		field: fieldAddress, title: "Địa chỉ", width: 36,
+		guide: "Không bắt buộc. Chỉ ghi khi cần để liên hệ.", example: "",
+	},
+	{
+		field: fieldCode, title: "Mã học sinh", width: 16, aliases: []string{"ma hs", "ma so hoc sinh"},
+		guide: "Không bắt buộc. Để trống thì hệ thống tự đặt mã.", example: "",
+	},
+}
+
+var headerNoise = regexp.MustCompile(`\([^)]*\)|[*:]`)
+
+func columnOf(header string) *importColumn {
+	key := strings.Join(strings.Fields(headerNoise.ReplaceAllString(textinput.Key(header), " ")), " ")
+	for i, column := range importColumns {
+		if key == textinput.Key(column.title) || contains(column.aliases, key) {
+			return &importColumns[i]
+		}
+	}
+
+	return nil
+}
+
+// sheetRow is one filled row: its number in Excel and its text by field.
+type sheetRow struct {
+	number int
+	cells  map[string]string
+}
+
+// readSheet reads the first sheet that has the template's columns.
+func readSheet(file io.Reader) (rows []sheetRow, err error) {
+	// The file comes from outside, and a parser of this size may have gaps.
+	defer func() {
+		if recover() != nil {
+			rows, err = nil, errUnreadableFile
+		}
+	}()
+
+	book, err := excelize.OpenReader(file, excelize.Options{
+		RawCellValue: true, UnzipSizeLimit: maxUnpacked, UnzipXMLSizeLimit: maxUnpacked,
+	})
+	if err != nil {
+		return nil, errUnreadableFile
+	}
+
+	defer func() { _ = book.Close() }()
+
+	dates1904 := false
+	if props, err := book.GetWorkbookProps(); err == nil && props.Date1904 != nil {
+		dates1904 = *props.Date1904
+	}
+
+	failure := errMissingColumns.On(fieldFullName)
+
+	for _, sheet := range book.GetSheetList() {
+		rows, err := readRows(book, sheet, dates1904)
+
+		refusal, ok := errors.AsType[*httpapi.Error](err)
+		if !ok || refusal.Code != errMissingColumns.Code {
+			return rows, err
+		}
+
+		if refusal.Field != fieldFullName {
+			failure = refusal
+		}
+	}
+
+	return nil, failure
+}
+
+func readRows(book *excelize.File, sheet string, dates1904 bool) ([]sheetRow, error) {
+	cursor, err := book.Rows(sheet)
+	if err != nil {
+		return nil, errMissingColumns.On(fieldFullName) // A chart sheet, for example.
+	}
+
+	defer func() { _ = cursor.Close() }()
+
+	var (
+		columns []*importColumn
+		rows    []sheetRow
+	)
+
+	for number := 1; cursor.Next(); number++ {
+		if number > maxScannedRows {
+			return nil, errTooManyRows
+		}
+
+		cells, err := cursor.Columns(excelize.Options{RawCellValue: true})
+		if err != nil {
+			return nil, errUnreadableFile
+		}
+
+		if columns == nil {
+			if columns = findHeader(cells); columns == nil && number >= maxHeaderRow {
+				break
+			}
+
+			continue
+		}
+
+		row := sheetRow{number: number, cells: readCells(cells, columns, dates1904)}
+		if len(row.cells) == 0 {
+			continue
+		}
+
+		if len(rows) == maxImportRows {
+			return nil, errTooManyRows
+		}
+
+		rows = append(rows, row)
+	}
+
+	if err := cursor.Error(); err != nil {
+		return nil, errUnreadableFile
+	}
+
+	return rows, missingColumn(columns)
+}
+
+// readCells returns the filled cells that stand under a known column.
+func readCells(cells []string, columns []*importColumn, dates1904 bool) map[string]string {
+	filled := map[string]string{}
+
+	for i, text := range cells {
+		if text = strings.TrimSpace(text); text != "" && i < len(columns) && columns[i] != nil {
+			filled[columns[i].field] = cellText(columns[i].field, text, dates1904)
+		}
+	}
+
+	return filled
+}
+
+// findHeader returns the column of each cell, or nil if this is not the header.
+func findHeader(cells []string) []*importColumn {
+	columns, seen := make([]*importColumn, len(cells)), map[string]bool{}
+
+	for i, cell := range cells {
+		if column := columnOf(cell); column != nil && !seen[column.field] {
+			columns[i], seen[column.field] = column, true
+		}
+	}
+
+	// A title above the table can hold one of the names by chance.
+	if len(seen) < 2 {
+		return nil
+	}
+
+	return columns
+}
+
+func missingColumn(columns []*importColumn) error {
+	has := func(field string) bool {
+		for _, column := range columns {
+			if column != nil && column.field == field {
+				return true
+			}
+		}
+
+		return false
+	}
+
+	for _, column := range importColumns {
+		if column.required && !has(column.field) {
+			return errMissingColumns.On(column.field)
+		}
+	}
+
+	if !has(fieldPhone) && !has(fieldEmail) {
+		return errMissingColumns.On(fieldPhone)
+	}
+
+	return nil
+}
+
+var (
+	nineDigits = regexp.MustCompile(`^[1-9][0-9]{8}$`)
+	textDate   = regexp.MustCompile(`^([0-9]{1,2})[/.-]([0-9]{1,2})[/.-]([0-9]{4})$`)
+)
+
+// cellText undoes what Excel does to what people type: dates become day
+// counts, and phone numbers lose their first zero.
+func cellText(field, text string, dates1904 bool) string {
+	switch field {
+	case fieldPhone, fieldCode:
+		if number, ok := new(big.Float).SetString(text); ok && strings.ContainsAny(text, "Ee") && number.IsInt() {
+			text = number.Text('f', 0)
+		}
+
+		if field == fieldPhone && nineDigits.MatchString(text) {
+			text = "0" + text
+		}
+	case fieldBirthDate, fieldConsentDate:
+		// A bare year is not a day count, although Excel would show it as 1905.
+		if days, err := strconv.ParseFloat(text, 64); err == nil && (days < 1900 || days > 2100) {
+			if date, err := excelize.ExcelDateToTime(days, dates1904); err == nil {
+				return date.Format(time.DateOnly)
+			}
+		}
+
+		if parts := textDate.FindStringSubmatch(text); parts != nil {
+			return fmt.Sprintf("%s-%02s-%02s", parts[3], parts[2], parts[1])
+		}
+	}
+
+	return text
+}
+
+// choice compares without case. Accents count: "ba" is a father in the South,
+// "bà" is a grandmother.
+func choice(text string, options map[string]string) (string, bool) {
+	value, ok := options[strings.ToLower(norm.NFC.String(strings.Join(strings.Fields(text), " ")))]
+
+	return value, ok
+}
+
+var (
+	relationChoices = map[string]string{
+		"": relationOther, "mẹ": relationMother, "me": relationMother, "má": relationMother,
+		"bố": relationFather, "bo": relationFather, "ba": relationFather, "cha": relationFather,
+		"người giám hộ": relationGuardian, "giám hộ": relationGuardian, "nguoi giam ho": relationGuardian,
+		"khác": relationOther, "khac": relationOther, "ông": relationOther, "bà": relationOther,
+		"cô": relationOther, "dì": relationOther, "chú": relationOther, "bác": relationOther,
+		"cậu": relationOther, "anh": relationOther, "chị": relationOther,
+	}
+	consentChoices = map[string]string{"có": answerYes, "co": answerYes, "chưa": answerNotYet, "chua": answerNotYet}
+	methodChoices  = map[string]string{
+		"giấy": methodPaper, "giay": methodPaper, "tin nhắn": methodMessage, "tin nhan": methodMessage, "zalo": methodMessage,
+	}
+)
+
+// writeTemplate makes the file people fill in. It comes from importColumns, so
+// what it offers is what readSheet understands.
+func writeTemplate(w io.Writer) error {
+	book := excelize.NewFile()
+	defer func() { _ = book.Close() }()
+
+	if err := book.SetSheetName("Sheet1", sheetStudents); err != nil {
+		return fmt.Errorf("make template: %w", err)
+	}
+
+	if _, err := book.NewSheet(sheetGuide); err != nil {
+		return fmt.Errorf("make template: %w", err)
+	}
+
+	header, headerErr := book.NewStyle(&excelize.Style{
+		Font:      &excelize.Font{Bold: true, Color: "FFFFFF"},
+		Fill:      excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"0F766E"}},
+		Alignment: &excelize.Alignment{Vertical: "center", WrapText: true},
+	})
+	// Text, so that Excel keeps the zero of a phone number.
+	plain, plainErr := book.NewStyle(&excelize.Style{NumFmt: 49})
+	dateFormat := "dd/mm/yyyy"
+	date, dateErr := book.NewStyle(&excelize.Style{CustomNumFmt: &dateFormat})
+	wrapped, wrappedErr := book.NewStyle(&excelize.Style{Alignment: &excelize.Alignment{Vertical: "top", WrapText: true}})
+
+	if err := errors.Join(headerErr, plainErr, dateErr, wrappedErr); err != nil {
+		return fmt.Errorf("make template: %w", err)
+	}
+
+	errs := []error{
+		book.SetSheetRow(sheetGuide, "A1", &[]string{"Cột", "Cách điền", "Ví dụ"}),
+		book.SetCellStyle(sheetGuide, "A1", "C1", header),
+		book.SetColWidth(sheetGuide, "A", "A", 26),
+		book.SetColWidth(sheetGuide, "B", "B", 70),
+		book.SetColWidth(sheetGuide, "C", "C", 24),
+		book.SetPanes(sheetStudents, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"}),
+	}
+
+	for i, column := range importColumns {
+		letter, err := excelize.ColumnNumberToName(i + 1)
+		errs = append(errs, err)
+
+		title, style := column.title, plain
+		if column.required {
+			title += " *"
+		}
+
+		if column.field == fieldBirthDate || column.field == fieldConsentDate {
+			style = date
+		}
+
+		guideRow := strconv.Itoa(i + 2)
+		errs = append(errs,
+			book.SetCellStr(sheetStudents, letter+"1", title),
+			book.SetColStyle(sheetStudents, letter, style),
+			book.SetCellStyle(sheetStudents, letter+"1", letter+"1", header),
+			book.SetColWidth(sheetStudents, letter, letter, column.width),
+			book.SetSheetRow(sheetGuide, "A"+guideRow, &[]string{column.title, column.guide, column.example}),
+			book.SetCellStyle(sheetGuide, "A"+guideRow, "C"+guideRow, wrapped))
+
+		if column.choices != nil {
+			list := excelize.NewDataValidation(true)
+			list.SetSqref(fmt.Sprintf("%s2:%s%d", letter, letter, maxImportRows+1))
+			errs = append(errs, list.SetDropList(column.choices), book.AddDataValidation(sheetStudents, list))
+		}
+	}
+
+	if err := errors.Join(errs...); err != nil {
+		return fmt.Errorf("make template: %w", err)
+	}
+
+	return book.Write(w)
+}

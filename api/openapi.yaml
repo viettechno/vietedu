@@ -256,6 +256,242 @@ paths:
         "401": { $ref: "#/components/responses/E401" }
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
+  /v1/student-import-template:
+    get:
+      operationId: getImportTemplate
+      summary: File Excel mẫu để nhập học sinh
+      responses:
+        "200":
+          description: File mẫu
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/E401" }
+  /v1/organizations/{organizationId}/consent-form:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getConsentForm
+      summary: Mẫu xin đồng ý của phụ huynh, phiên bản đang dùng
+      responses:
+        "200":
+          description: Mẫu
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConsentForm" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+  /v1/organizations/{organizationId}/students:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listStudents
+      summary: Danh sách học sinh, 50 em mỗi trang. Giáo viên chỉ thấy học sinh lớp mình dạy
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "Tên không cần dấu, mã học sinh, hoặc số điện thoại phụ huynh" }
+        - { name: consent, in: query, schema: { type: string, enum: [missing] }, description: Chỉ học sinh chưa có đồng ý còn hiệu lực }
+        - { name: archived, in: query, schema: { type: boolean, default: false }, description: true là chỉ học sinh đã ngừng học }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
+      responses:
+        "200":
+          description: Một trang
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentPage" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+    post:
+      operationId: createStudent
+      summary: Thêm học sinh cùng một liên hệ của phụ huynh
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateStudentRequest" }
+      responses:
+        "201":
+          description: Đã thêm
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/students/{studentId}:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getStudent
+      summary: Hồ sơ học sinh
+      responses:
+        "200":
+          description: Hồ sơ
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+    patch:
+      operationId: updateStudent
+      summary: Sửa hồ sơ, ngừng học hoặc học lại
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateStudentRequest" }
+      responses:
+        "200":
+          description: Đã sửa
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/students/{studentId}/guardians:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: addGuardian
+      summary: Thêm liên hệ của phụ huynh
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GuardianInput" }
+      responses:
+        "201":
+          description: Đã thêm
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+  /v1/organizations/{organizationId}/students/{studentId}/guardians/{guardianId}:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: guardianId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateGuardian
+      summary: Sửa liên hệ. Tên, điện thoại và email đổi cho mọi học sinh dùng chung liên hệ này
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GuardianInput" }
+      responses:
+        "200":
+          description: Đã sửa
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+    delete:
+      operationId: removeGuardian
+      summary: Bỏ liên hệ nhập nhầm. Không bỏ được liên hệ cuối cùng hoặc người đã có bản ghi đồng ý
+      responses:
+        "200":
+          description: Đã bỏ
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/students/{studentId}/consents:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: recordConsent
+      summary: Ghi lại câu trả lời của phụ huynh trên giấy hoặc qua tin nhắn. Bản ghi không sửa hay xóa được
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConsentInput" }
+      responses:
+        "201":
+          description: Đã ghi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/student-imports/preview:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: previewImport
+      summary: Đọc thử file Excel. Không lưu gì
+      requestBody:
+        required: true
+        content:
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary, description: Tối đa 2 MB và 1000 học sinh }
+      responses:
+        "200":
+          description: Kết quả đọc
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportPreview" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "413": { $ref: "#/components/responses/E413" }
+        "429": { $ref: "#/components/responses/E429" }
+  /v1/organizations/{organizationId}/student-imports:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: importStudents
+      summary: Nhập file Excel đã xem trước. Đọc và kiểm tra lại từ đầu; bỏ qua dòng lỗi và dòng có thể trùng
+      parameters:
+        - name: add_duplicates
+          in: query
+          style: form
+          explode: false
+          description: Số dòng có thể trùng mà người dùng vẫn muốn thêm
+          schema: { type: array, maxItems: 1000, items: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary, description: Tối đa 2 MB và 1000 học sinh }
+      responses:
+        "201":
+          description: Đã nhập
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportResult" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+        "413": { $ref: "#/components/responses/E413" }
+        "429": { $ref: "#/components/responses/E429" }
   /v1/invitations/lookup:
     post:
       operationId: lookupInvitation
@@ -321,6 +557,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+    E413:
+      description: File quá lớn
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     E429:
       description: Thử quá nhiều lần
       content:
@@ -343,31 +584,48 @@ components:
       type: object
       required: [code]
       properties:
-        code:
-          type: string
-          enum:
-            - invalid_request
-            - invalid_email
-            - weak_password
-            - required
-            - too_long
-            - unauthenticated
-            - wrong_credentials
-            - forbidden
-            - organization_suspended
-            - not_found
-            - link_invalid
-            - email_taken
-            - already_member
-            - login_required
-            - wrong_account
-            - conflict
-            - too_many_attempts
-            - email_unavailable
-            - internal
+        code: { $ref: "#/components/schemas/ErrorCode" }
         field:
           type: string
-          description: Trường bị lỗi trong yêu cầu, nếu có
+          description: Trường bị lỗi trong yêu cầu, nếu có. Tên của phụ huynh là guardian_name; với file Excel là một ImportColumn
+    ErrorCode:
+      type: string
+      enum:
+        - invalid_request
+        - invalid_email
+        - weak_password
+        - required
+        - too_long
+        - unauthenticated
+        - wrong_credentials
+        - forbidden
+        - organization_suspended
+        - not_found
+        - link_invalid
+        - email_taken
+        - already_member
+        - login_required
+        - wrong_account
+        - conflict
+        - too_many_attempts
+        - email_unavailable
+        - invalid_phone
+        - invalid_date
+        - invalid_choice
+        - contact_required
+        - code_taken
+        - possible_duplicate
+        - consent_needs_parent
+        - consent_out_of_order
+        - last_guardian
+        - guardian_has_consent
+        - file_too_large
+        - unreadable_file
+        - missing_columns
+        - too_many_rows
+        - already_imported
+        - nothing_to_import
+        - internal
     Email: { type: string, maxLength: 254 }
     Password:
       type: string
@@ -556,3 +814,178 @@ components:
         token: { $ref: "#/components/schemas/Token" }
         display_name: { $ref: "#/components/schemas/DisplayName" }
         password: { $ref: "#/components/schemas/Password" }
+    PersonName: { type: string, minLength: 1, maxLength: 100 }
+    StudentCode: { type: string, minLength: 1, maxLength: 30 }
+    BirthDate:
+      type: string
+      description: Dạng 2015-09-30. Không bắt buộc, chuỗi rỗng là không có
+    Address: { type: string, maxLength: 300, description: "Không bắt buộc, chuỗi rỗng là không có" }
+    Relation:
+      type: string
+      enum: [MOTHER, FATHER, GUARDIAN, OTHER]
+      description: GUARDIAN là người giám hộ hợp pháp. OTHER là người liên hệ khác, không đồng ý thay cho học sinh được
+    ConsentStatus:
+      type: string
+      enum: [PENDING, GRANTED, DECLINED, WITHDRAWN]
+      description: Theo câu trả lời gần nhất. PENDING là chưa trả lời, không phải đồng ý
+    ConsentMethod:
+      type: string
+      enum: [ACCOUNT, PAPER, MESSAGE]
+    GuardianInput:
+      type: object
+      required: [full_name, relation, phone, email]
+      description: Cần số điện thoại hoặc email; thiếu cái nào thì gửi chuỗi rỗng
+      properties:
+        full_name: { $ref: "#/components/schemas/PersonName" }
+        relation: { $ref: "#/components/schemas/Relation" }
+        phone: { type: string, maxLength: 30 }
+        email: { $ref: "#/components/schemas/Email" }
+    CreateStudentRequest:
+      type: object
+      required: [full_name, guardian]
+      properties:
+        full_name: { $ref: "#/components/schemas/PersonName" }
+        code:
+          type: string
+          maxLength: 30
+          description: Để trống thì hệ thống đặt mã, ví dụ HS0001
+        birth_date: { $ref: "#/components/schemas/BirthDate" }
+        address: { $ref: "#/components/schemas/Address" }
+        guardian: { $ref: "#/components/schemas/GuardianInput" }
+        allow_duplicate:
+          type: boolean
+          description: Vẫn thêm sau khi nhận possible_duplicate
+    UpdateStudentRequest:
+      type: object
+      description: Trường không gửi thì giữ nguyên
+      properties:
+        full_name: { $ref: "#/components/schemas/PersonName" }
+        code: { $ref: "#/components/schemas/StudentCode" }
+        birth_date: { $ref: "#/components/schemas/BirthDate" }
+        address: { $ref: "#/components/schemas/Address" }
+        archived: { type: boolean, description: true là ngừng học }
+    StudentSummary:
+      type: object
+      required: [id, code, full_name, birth_date, archived, consent, guardians]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        full_name: { type: string }
+        birth_date: { $ref: "#/components/schemas/BirthDate" }
+        archived: { type: boolean }
+        consent: { $ref: "#/components/schemas/ConsentStatus" }
+        guardians:
+          type: array
+          items: { $ref: "#/components/schemas/Guardian" }
+    Guardian:
+      type: object
+      required: [id, full_name, relation, phone, email, other_students]
+      properties:
+        id: { type: string, format: uuid }
+        full_name: { type: string }
+        relation: { $ref: "#/components/schemas/Relation" }
+        phone: { type: string }
+        email: { type: string }
+        other_students: { type: integer, description: Số học sinh khác dùng chung liên hệ này }
+    StudentPage:
+      type: object
+      required: [students, total, missing_consent]
+      properties:
+        students:
+          type: array
+          items: { $ref: "#/components/schemas/StudentSummary" }
+        total: { type: integer, description: Số học sinh khớp bộ lọc }
+        missing_consent: { type: integer, description: Số học sinh đang học chưa có đồng ý còn hiệu lực }
+    Student:
+      allOf:
+        - $ref: "#/components/schemas/StudentSummary"
+        - type: object
+          required: [address, consents]
+          properties:
+            address: { $ref: "#/components/schemas/Address" }
+            consents:
+              type: array
+              description: Mới nhất trước
+              items: { $ref: "#/components/schemas/ConsentRecord" }
+    ConsentRecord:
+      type: object
+      required: [id, guardian_name, relation, decision, method, evidence_note, decided_on, recorded_at, recorded_by, form_version]
+      properties:
+        id: { type: string, format: uuid }
+        guardian_name: { type: string, description: Tên lúc trả lời }
+        relation: { $ref: "#/components/schemas/Relation" }
+        decision: { type: string, enum: [GRANTED, DECLINED, WITHDRAWN] }
+        method: { $ref: "#/components/schemas/ConsentMethod" }
+        evidence_note: { type: string }
+        decided_on: { type: string, format: date }
+        recorded_at: { type: string, format: date-time }
+        recorded_by: { type: string, description: Tên nhân viên đã ghi }
+        form_version: { type: integer }
+    ConsentInput:
+      type: object
+      required: [guardian_id, decision, method, decided_on, evidence_note, form_version]
+      properties:
+        guardian_id: { type: string, format: uuid }
+        decision: { type: string, enum: [GRANTED, DECLINED, WITHDRAWN] }
+        method: { type: string, enum: [PAPER, MESSAGE] }
+        decided_on: { type: string, format: date }
+        evidence_note: { type: string, minLength: 1, maxLength: 500, description: "Nơi giữ bản giấy hoặc tin nhắn" }
+        form_version: { type: integer, description: Phiên bản mẫu mà phụ huynh đã trả lời }
+    ConsentForm:
+      type: object
+      required: [version, purpose, body]
+      properties:
+        version: { type: integer }
+        purpose: { type: string }
+        body: { type: string }
+    ImportColumn:
+      type: string
+      enum: [code, full_name, birth_date, address, guardian_name, relation, phone, email, consent, consent_method, consent_date, consent_evidence]
+    ImportRow:
+      type: object
+      required: [row, status, full_name, birth_date, guardian_name, phone, email, consent, errors]
+      properties:
+        row: { type: integer, description: Số dòng trong Excel }
+        status:
+          type: string
+          enum: [READY, DUPLICATE, ERROR]
+          description: DUPLICATE là có thể trùng; mặc định bỏ qua khi nhập
+        full_name: { type: string }
+        birth_date: { type: string }
+        guardian_name: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        consent: { type: boolean, description: Đã có đồng ý }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [column, code]
+            properties:
+              column: { $ref: "#/components/schemas/ImportColumn" }
+              code: { $ref: "#/components/schemas/ErrorCode" }
+        duplicate_of:
+          type: object
+          description: Hồ sơ đã có, hoặc dòng trước đó trong file
+          required: [full_name, certain]
+          properties:
+            certain: { type: boolean, description: "Trùng cả mã học sinh, nên không thêm được" }
+            row: { type: integer }
+            code: { type: string }
+            full_name: { type: string }
+            archived: { type: boolean }
+    ImportPreview:
+      type: object
+      required: [already_imported, rows]
+      properties:
+        already_imported: { type: boolean, description: Đúng file này đã được nhập, không nhập lại được }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/ImportRow" }
+    ImportResult:
+      type: object
+      required: [added, duplicates_skipped, errors_skipped]
+      properties:
+        added: { type: integer }
+        duplicates_skipped: { type: integer }
+        errors_skipped: { type: integer }

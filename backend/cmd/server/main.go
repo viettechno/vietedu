@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/viettechno/vietedu/backend/internal/identity"
+	"github.com/viettechno/vietedu/backend/internal/learning"
 	"github.com/viettechno/vietedu/backend/internal/notify"
 	"github.com/viettechno/vietedu/backend/internal/platform/config"
 	"github.com/viettechno/vietedu/backend/internal/platform/db"
@@ -135,9 +136,11 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		}
 	}()
 
+	classes := learning.New(learning.Options{DB: database, Logger: logger, Accounts: accounts})
+
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.New(logger, database, accounts.Register),
+		Handler:           httpapi.New(logger, database, accounts.Register, classes.Register),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       requestTimeout,
 		WriteTimeout:      requestTimeout,

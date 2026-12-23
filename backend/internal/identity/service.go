@@ -7,12 +7,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"log/slog"
-	"net/mail"
-	"strings"
 	"sync"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -30,9 +26,6 @@ const (
 	fieldKind        = "kind"
 	fieldRole        = "role"
 	fieldStatus      = "status"
-
-	maxEmail = 254
-	maxName  = 100
 
 	taskTimeout  = 2 * time.Minute
 	sendAttempts = 3
@@ -174,38 +167,6 @@ func hashToken(token string) []byte {
 // link puts the token behind #, which browsers never send: it stays out of
 // server logs and Referer headers.
 func (s *Service) link(path, token string) string { return s.PublicURL + path + "#" + token }
-
-func cleanEmail(text string) (string, error) {
-	email := strings.ToLower(strings.TrimSpace(text))
-	if email == "" {
-		return "", httpapi.ErrRequired.On(fieldEmail)
-	}
-
-	parsed, err := mail.ParseAddress(email)
-	ascii := !strings.ContainsFunc(email, func(r rune) bool { return r <= ' ' || r >= utf8.RuneSelf })
-	_, domain, _ := strings.Cut(email, "@")
-
-	if err != nil || parsed.Address != email || !ascii || len(email) > maxEmail || !strings.Contains(domain, ".") {
-		return "", errInvalidEmail
-	}
-
-	return email, nil
-}
-
-func cleanName(field, text string) (string, error) {
-	name := strings.Join(strings.Fields(text), " ")
-
-	switch {
-	case name == "":
-		return "", httpapi.ErrRequired.On(field)
-	case utf8.RuneCountInString(name) > maxName:
-		return "", httpapi.ErrTooLong.On(field)
-	case !utf8.ValidString(name) || strings.ContainsFunc(name, unicode.IsControl):
-		return "", httpapi.ErrInvalidRequest.On(field)
-	default:
-		return name, nil
-	}
-}
 
 // violates reports whether err is the unique constraint called name.
 func violates(err error, name string) bool {

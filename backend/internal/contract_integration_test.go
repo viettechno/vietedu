@@ -1,6 +1,6 @@
 //go:build integration
 
-package identity_test
+package internal_test
 
 import (
 	"log/slog"
@@ -18,6 +18,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/viettechno/vietedu/backend/internal/identity"
+	"github.com/viettechno/vietedu/backend/internal/learning"
 	"github.com/viettechno/vietedu/backend/internal/platform/db/pgtest"
 )
 
@@ -26,7 +27,7 @@ import (
 func TestContract(t *testing.T) {
 	t.Parallel()
 
-	text, err := os.ReadFile("../../../api/openapi.yaml")
+	text, err := os.ReadFile("../../api/openapi.yaml")
 	require.NoError(t, err)
 
 	var contract struct {
@@ -38,11 +39,13 @@ func TestContract(t *testing.T) {
 
 	require.NoError(t, yaml.Unmarshal(text, &contract))
 
-	service, err := identity.New(t.Context(), identity.Options{Logger: slog.New(slog.DiscardHandler)})
+	logger := slog.New(slog.DiscardHandler)
+	accounts, err := identity.New(t.Context(), identity.Options{Logger: logger})
 	require.NoError(t, err)
 
 	mux := http.NewServeMux()
-	service.Register(mux)
+	accounts.Register(mux)
+	learning.New(learning.Options{Logger: logger, Accounts: accounts}).Register(mux)
 
 	parameter := regexp.MustCompile(`\{\w+\}`)
 
