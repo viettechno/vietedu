@@ -93,6 +93,10 @@ SELECT t.eq('doi chieu bat duoc hoan tien lech', (SELECT count(*) FROM finance.p
 SELECT t.must_fail('UPDATE finance.payments SET status=''REFUNDED''','23514');
 SELECT t.must_fail('UPDATE finance.payments SET refunded_amount=200000','23514');
 UPDATE finance.payments SET refunded_amount=200000,status='PARTIALLY_REFUNDED' WHERE id=:A;
+INSERT INTO finance.refunds(organization_id,id,student_id,payment_id,amount,method,reason,approved_by) VALUES (:A,:A,:A,:A,50000,'CASH','nham','00000000-0000-0000-0000-0000000000a1');
+SELECT t.must_fail(format('INSERT INTO finance.refunds(organization_id,student_id,payment_id,amount,method,reason,reverses_id,approved_by) VALUES (%L,%L,%L,%s,''CASH'',''dao'',%L,''00000000-0000-0000-0000-0000000000a1'')',:A,:A,x.payment,x.amount,:A),x.want)
+ FROM (VALUES (:A,-40000,'23503'),(:B,-50000,'23503'),(:A,50000,'23514')) x(payment,amount,want);
+INSERT INTO finance.refunds(organization_id,student_id,payment_id,amount,method,reason,reverses_id,approved_by) VALUES (:A,:A,:A,-50000,'CASH','dao',:A,'00000000-0000-0000-0000-0000000000a1');
 SELECT t.eq('doi chieu hoan tien sach', (SELECT count(*) FROM finance.payment_mismatches), 0::bigint);
 -- ghi danh phai dung hoc sinh
 INSERT INTO learning.students(organization_id,id,home_branch_id,code,full_name) VALUES (:A,'aaaaaaaa-0000-0000-0000-000000000004',:A,'HS2','Em 2');
@@ -108,6 +112,7 @@ SELECT t.must_fail(pg_temp.makeup(11),'23505');
 UPDATE learning.attendance_records SET status='EXCUSED' WHERE makeup_for_session_id IS NOT NULL;
 SELECT pg_temp.makeup(11) \gexec
 SELECT t.must_fail(pg_temp.makeup(12),'23505');
+SELECT t.must_fail('UPDATE learning.attendance_records SET status=''PRESENT'' WHERE session_id=''aaaaaaaa-0000-0000-0000-000000000110''','23505');
 SELECT t.must_fail('UPDATE finance.session_ledger_entries SET delta=5','42501');
 SELECT t.must_fail('DELETE FROM platform.audit_logs','42501');
 SELECT t.must_fail('DELETE FROM finance.payments','42501');

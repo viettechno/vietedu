@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -118,7 +119,9 @@ func TestAbortHandlerPassesThrough(t *testing.T) {
 
 	response := httptest.NewRecorder()
 	handler := httpapi.Observe(slog.New(slog.NewJSONHandler(&logs, nil)),
-		http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+		http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			panic(fmt.Errorf("0900000000: %w", http.ErrAbortHandler))
+		}))
 
 	assert.PanicsWithValue(t, http.ErrAbortHandler, func() {
 		handler.ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))

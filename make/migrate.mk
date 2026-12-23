@@ -16,7 +16,7 @@ migrate-down: docker-up-pgsql ## Lùi N migration ở máy dev, MẤT dữ liệ
 
 migrate-force: docker-up-pgsql ## Đánh dấu VERSION=<n> là đã chạy sạch, không chạy SQL
 	@test -n "$(VERSION)" || { echo "Cách dùng: make migrate-force VERSION=<n>"; exit 1; }
-	$(call run_migrate,force $(VERSION))
+	$(call run_migrate,force -- $(VERSION))
 
 migrate-version: docker-up-pgsql ## Xem phiên bản migration hiện tại
 	$(call run_migrate,version)

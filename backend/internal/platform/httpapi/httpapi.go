@@ -111,7 +111,8 @@ func Observe(logger *slog.Logger, next http.Handler) http.Handler {
 		defer func() {
 			if cause := recover(); cause != nil {
 				if err, ok := cause.(error); ok && errors.Is(err, http.ErrAbortHandler) {
-					panic(cause)
+					// Not cause itself: net/http logs anything but this exact value.
+					panic(http.ErrAbortHandler)
 				}
 
 				logger.ErrorContext(r.Context(), "panic",

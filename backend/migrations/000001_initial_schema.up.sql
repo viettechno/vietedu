@@ -338,6 +338,7 @@ CREATE TABLE learning.attendance_records (
   CHECK (makeup_for_session_id <> session_id)
 );
 -- Mỗi buổi vắng có tối đa một lượt học bù còn hiệu lực. Vắng cả buổi bù, hoặc buổi bù bị hủy (ghi EXCUSED), thì xếp được lượt khác.
+-- Đã xếp lượt khác mà sửa buổi bù cũ về có mặt thì báo trùng: phải chuyển lượt mới sang EXCUSED trước, trong cùng transaction.
 CREATE UNIQUE INDEX one_makeup_per_missed ON learning.attendance_records
   (organization_id, student_id, makeup_for_session_id)
   WHERE makeup_for_session_id IS NOT NULL AND status NOT IN ('ABSENT','EXCUSED');
@@ -547,17 +548,25 @@ CREATE TABLE finance.payments (
 );
 CREATE INDEX ON finance.payments (organization_id, student_id);
 
-CREATE TABLE finance.refunds (              -- chỉ thêm
+CREATE TABLE finance.refunds (              -- chỉ thêm; ghi nhầm thì thêm một dòng âm đảo trọn dòng gốc
   organization_id uuid NOT NULL,
   id uuid NOT NULL DEFAULT uuidv7(),
   student_id uuid NOT NULL,
   payment_id uuid,                          -- NULL = hoàn từ số dư
-  amount bigint NOT NULL CHECK (amount > 0),
+  amount bigint NOT NULL CHECK (amount <> 0),
   method text NOT NULL CHECK (method IN ('CASH','BANK_TRANSFER')),
   reason text NOT NULL,
+  reverses_id uuid,
+  reversed_amount bigint GENERATED ALWAYS AS (CASE WHEN reverses_id IS NOT NULL THEN -amount END) STORED,
+  source_id uuid NOT NULL GENERATED ALWAYS AS (coalesce(payment_id, student_id)) STORED,   -- hoàn từ thanh toán hay từ số dư
   approved_by uuid NOT NULL REFERENCES identity.users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (organization_id, id),
+  UNIQUE (organization_id, reverses_id),
+  UNIQUE (organization_id, id, student_id, source_id, amount),
+  FOREIGN KEY (organization_id, reverses_id, student_id, source_id, reversed_amount)
+    REFERENCES finance.refunds (organization_id, id, student_id, source_id, amount),
+  CHECK ((amount < 0) = (reverses_id IS NOT NULL)),
   FOREIGN KEY (organization_id, student_id) REFERENCES learning.students,
   FOREIGN KEY (organization_id, payment_id) REFERENCES finance.payments
 );
