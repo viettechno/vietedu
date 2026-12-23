@@ -2,9 +2,9 @@
 
 Phần mềm quản lý lớp, điểm danh và học phí cho giáo viên và trung tâm tại Việt Nam.
 
-- [PRD v1.2](https://claude.ai/artifact/XWEj5DE7SkmatLorTJNBFv)
-- [Thiết kế kỹ thuật và kế hoạch 4 tuần](https://claude.ai/artifact/SxTZFB4r3Qqkn8LYrLeUbT)
-- [Phiên bản công nghệ](docs/phien-ban.md)
+- [PRD v1.2](docs/vi/prd-v1.2.md)
+- [Thiết kế kỹ thuật và kế hoạch 4 tuần](docs/vi/thiet-ke-ky-thuat.md)
+- [Phiên bản công nghệ](docs/vi/phien-ban.md)
 - [Quy tắc khi viết code](AGENTS.md), cho cả người và AI agent
 
 ## Chạy ở máy dev
@@ -31,7 +31,7 @@ api/openapi.yaml          hợp đồng API, viết trước code
 backend/cmd/server        chương trình chạy
 backend/internal/         identity, learning, finance, bankfeed, notify (nghiệp vụ), platform (dùng chung)
 backend/migrations/       migration SQL, nhúng vào chương trình
-docs/                     tài liệu kỹ thuật
+docs/vi/                  tài liệu thiết kế
 ```
 
 Phần web, triển khai lên VM và sao lưu chưa có.

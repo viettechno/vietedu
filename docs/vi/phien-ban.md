@@ -20,8 +20,3 @@ Akagi chốt ngày 24/12/2026: bản dùng thử không chạy Redis và Kafka; 
 | --- | --- |
 | Redis | 8 (`redis:8-alpine`) |
 | Kafka | 3.9.2 (`apache/kafka:3.9.2`) |
-
-## Khác với bản thiết kế
-
-- PostgreSQL 19 thay cho 18, theo yêu cầu dùng cùng phiên bản với vietgara.
-- golang-migrate thay cho goose, để dùng cùng công cụ với vietgara.

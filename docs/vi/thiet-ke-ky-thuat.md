@@ -1,0 +1,237 @@
+# Thiết kế kỹ thuật và kế hoạch 4 tuần VietClass
+
+Bản chép ngày 24/12/2026 từ [Claude Docs](https://claude.ai/artifact/SxTZFB4r3Qqkn8LYrLeUbT).
+
+## 1. Tóm tắt
+
+VietClass bắt đầu bằng một ứng dụng Go chia module rõ ràng, một database PostgreSQL và một máy chủ ảo (VM) tại Việt Nam. Cách chia này cho phép tách microservice và lên Kubernetes sau mà không phải viết lại. Yêu cầu nghiệp vụ lấy từ [PRD v1.2](prd-v1.2.md).
+
+**Akagi đã chốt:** Go, PostgreSQL, dữ liệu đặt tại Việt Nam, bắt đầu với 1 VM, và phiên bản công nghệ theo các repo `vietgara`. Ứng dụng web dùng React với Vite, trang giới thiệu dùng Astro, mobile dùng Flutter. Bản dùng thử không chạy Redis hay Kafka, dự kiến khoảng 24/01/2027. Code nằm ở repo `viettechno/vietedu`, nhánh mặc định `master`.
+
+### Cần Akagi duyệt
+
+| Đề xuất | Lý do | Nếu chọn khác |
+| --- | --- | --- |
+| Một ứng dụng Go chia module, chưa tách microservice | 3 người làm trong 4 tuần, xác nhận tiền gọn trong một transaction | Microservice ngay sẽ ăn vào thời gian làm học phí |
+| Bản sao lưu ở nhà cung cấp thứ hai, cũng tại Việt Nam | Mất VM hoặc mất cả tài khoản cloud vẫn còn dữ liệu | Để chung một nơi thì rẻ công hơn nhưng dễ mất hết cùng lúc |
+| Mỗi người giữ trọn một mảng (mục 5) | Cả 3 người đều làm được mọi phần, ít phải chờ nhau | Chia theo backend và frontend sẽ phải bàn giao nhiều hơn |
+
+**Điều kiện trước 24/01:** chỉ nhập dữ liệu học sinh thật khi luật sư đã trả lời các câu hỏi ở PRD mục 9.2. Nếu chưa có câu trả lời, bạn bè dùng thử bằng dữ liệu giả.
+
+## 2. Kiến trúc và công nghệ
+
+Mọi thứ chạy trên một VM, nhưng mỗi module chỉ được nói chuyện với module khác qua interface Go hoặc sự kiện.
+
+```mermaid
+flowchart TB
+  web["Ứng dụng web (React)<br/>cài được lên màn hình chính điện thoại"] --> caddy
+  flutter["App Flutter<br/>sau bản dùng thử, dùng chung API"] -.-> caddy
+  subgraph vm["VM tại Việt Nam"]
+    caddy["Caddy: HTTPS và file tĩnh của ứng dụng web"] --> go
+    subgraph go["Ứng dụng Go: API và tác vụ nền"]
+      identity["Tài khoản<br/>tổ chức, phân quyền"]
+      learning["Lớp học<br/>học sinh, lịch, điểm danh"]
+      finance["Tài chính<br/>học phí, thu tiền, tách sau cùng"]
+      bankfeed["Ngân hàng<br/>giao dịch tiền vào từ mọi nguồn"]
+      notify["Thông báo<br/>email mời, tin nhắc phí"]
+    end
+    go --> pg[("PostgreSQL 19: chia schema theo module,<br/>cô lập dữ liệu theo tổ chức")]
+  end
+  pg -->|"nhật ký thay đổi, tối đa mỗi phút"| backup["Kho sao lưu tại nhà cung cấp thứ hai<br/>tại Việt Nam, mã hóa trước khi gửi"]
+```
+
+### Quy tắc ranh giới
+
+- Mỗi module có một schema PostgreSQL riêng. Không module nào ghi vào bảng của module khác.
+- Đọc dữ liệu của module khác phải qua interface Go của module đó. CI kiểm tra import để chặn vi phạm.
+- Học phí và thu tiền là hai package Go nhưng chung một schema. Xác nhận tiền, phân bổ, công nợ và nhật ký phải cùng thành công hoặc cùng thất bại (PAY-03).
+- Việc phát sinh sau một thay đổi, ví dụ gửi email mời, được ghi vào hàng đợi River trong cùng transaction. Transaction hỏng thì việc đó cũng không chạy. River đảm nhận vai trò của bảng `outbox_events` trong PRD.
+- Công thức học phí là hàm thuần: không đọc database, không đọc đồng hồ. Mỗi khoản phải thu lưu lại đầu vào và từng bước tính.
+
+### Công nghệ
+
+| Phần | Chọn | Ghi chú |
+| --- | --- | --- |
+| Backend | Go 1.27.5, router `net/http` | Ít phụ thuộc, build ra một file chạy |
+| Truy cập dữ liệu | pgx 5.13.0 và sqlc | Viết SQL thật, sinh code Go có kiểu |
+| Migration | golang-migrate 4.20.1 | File SQL, chạy tuần tự |
+| Tác vụ nền | River | Hàng đợi nằm ngay trong PostgreSQL, nên bản dùng thử không cần Redis hay Kafka |
+| Database | PostgreSQL 19.0 | [Ra ngày 19/11/2026](https://postgresql.org/about/news/postgresql-19-released-3449). Cần cập nhật các bản vá 19.x ngay khi có |
+| Máy chủ web | Caddy 2.11 | HTTPS tự động, phục vụ file tĩnh |
+| Hợp đồng API | OpenAPI viết trước | Sinh code cho Go, TypeScript, và Dart khi làm Flutter |
+| Ứng dụng web | React 19.3, Vite 8.4, TypeScript 6.0, Tailwind CSS 4.3, TanStack Query | Đóng gói thành file tĩnh, cài được lên điện thoại |
+| Trang giới thiệu | Astro 7.4 | Làm trước đợt marketing rộng, không thuộc 4 tuần này. Không chứa dữ liệu học sinh |
+| Mobile | Flutter 3.50, Riverpod, go_router | Sau bản dùng thử |
+| Đọc file Excel | excelize | Đọc trên server, giới hạn kích thước file |
+| Mã VietQR | Tự sinh trong Go | Không gửi tên hay số tiền của học sinh sang dịch vụ tạo ảnh QR bên ngoài |
+
+Phiên bản Go, PostgreSQL, pgx, golang-migrate, Caddy, web và Flutter lấy theo `vietgara`. sqlc, River và excelize là đề xuất thêm.
+
+Chỉ thêm Redis khi chạy nhiều bản ứng dụng và cần cache hoặc giới hạn truy cập dùng chung. Chỉ thêm Kafka khi đã tách service và nhiều service cùng đọc một luồng sự kiện.
+
+### Quy ước API
+
+- Đường dẫn bắt đầu bằng `/v1`. Web và Flutter dùng chung API.
+- Web đăng nhập bằng cookie `HttpOnly`. Flutter dùng token. Cả hai trỏ về cùng một bảng phiên đăng nhập, nên khóa tài khoản có hiệu lực ngay.
+- Mọi thao tác tạo tiền, chốt kỳ và điểm danh gửi kèm `Idempotency-Key`. Gửi lại chỉ nhận về kết quả cũ.
+- Điểm danh có số phiên bản từ đầu. Khi làm ngoại tuyến, server phát hiện được hai người sửa cùng một học sinh.
+
+## 3. Database
+
+Bản nháp có 43 bảng và đã chạy được trên PostgreSQL 19.0. Bộ kiểm thử kèm theo đạt các ca ORG-01, PKG-01 đến PKG-04, PAY-05, PAY-07 và phần chống trùng khoản của TUI-01 ở mức dữ liệu. Schema nằm ở [000001_initial_schema.up.sql](../../backend/migrations/000001_initial_schema.up.sql), bộ kiểm thử ở [schema_checks.sql](../../backend/migrations/testdata/schema_checks.sql).
+
+| Schema | Bảng chính | Giữ vai trò |
+| --- | --- | --- |
+| identity | organizations, branches, users, memberships, role_permissions, auth_sessions | Ai được làm gì, ở tổ chức nào |
+| learning | students, guardians, guardian_links, consent_records, classes, enrollments, class_sessions, attendance_records | Lớp học và điểm danh |
+| finance | tuition_policy_versions, session_packages, session_ledger_entries, receivables, adjustments, tuition_statements, payments, payment_allocations, student_credit_entries, refunds | Phải thu, đã thu, số buổi và số dư |
+| bankfeed | bank_transactions | Giao dịch tiền vào từ nhập tay, sao kê hoặc API |
+| platform | audit_logs, idempotency_keys, import_batches, reminder_logs | Nhật ký, chống gửi trùng, nhập file |
+
+### Cô lập dữ liệu giữa các tổ chức
+
+Có ba lớp chặn, nên một lỗi code đơn lẻ không đủ làm lộ dữ liệu.
+
+1. Code kiểm tra quyền và phạm vi ở mỗi API.
+2. PostgreSQL lọc theo tổ chức bằng row-level security. Mỗi transaction khai báo tổ chức đang làm việc; quên khai báo thì không thấy dòng nào.
+3. Khóa ngoại luôn ghép `organization_id`. Không thể gắn lớp của tổ chức A vào chi nhánh của tổ chức B.
+
+Lớp 2 và 3 không phân biệt người dùng trong cùng một tổ chức. Phụ huynh chỉ xem con mình và giáo viên chỉ xem lớp mình vẫn do code đảm nhận, nên cần kiểm thử riêng (PAR-04, PAR-02).
+
+### Tiền và số buổi
+
+- Tiền là số nguyên VND.
+- Sổ buổi, sổ số dư, phân bổ, điều chỉnh và nhật ký chỉ được thêm dòng. Tài khoản database của ứng dụng không có quyền sửa hay xóa các bảng này.
+- Mỗi khoản phải thu có khóa nguồn duy nhất, ví dụ ghi danh cộng tháng. Chốt kỳ hai lần thì database từ chối khoản thứ hai.
+- Số đã đóng được lưu sẵn trên khoản phải thu để đọc nhanh. Một view đối chiếu so số này với các sổ; view có dòng nào là có lỗi và phải cảnh báo.
+- Buổi học vượt gói ghi vào sổ mà không gắn gói. Khi mua gói mới, hai dòng bù trừ chuyển phần nợ sang gói đó.
+
+Khi xác nhận tiền, mọi bước dưới đây nằm trong một transaction:
+
+1. Khóa học sinh, rồi khóa các khoản còn nợ theo thứ tự cố định.
+2. Tạo thanh toán CONFIRMED.
+3. Phân bổ vào khoản cũ nhất trước. Phần dư vào số dư của học sinh.
+4. Cập nhật số đã đóng và trạng thái, rồi ghi nhật ký.
+
+### Chỗ để mở rộng
+
+- **API ngân hàng:** thêm một adapter ghi vào `bank_transactions` với nguồn API. Mã trên phiếu là duy nhất toàn hệ thống. Phần công nợ không phải sửa.
+- **Chuỗi trung tâm:** lớp, buổi học, khoản phải thu và thanh toán đã có `branch_id`. MVP ghi chi nhánh mặc định.
+- **Tính lương:** `session_teachers` lưu vai trò và số phút dạy.
+- **Dữ liệu lớn:** khóa chính bắt đầu bằng `organization_id`, nên có thể chia bảng hoặc chuyển một tổ chức lớn sang database riêng.
+
+Bảng chi phí, gói dịch vụ và đồng bộ ngoại tuyến sẽ thêm sau bản dùng thử.
+
+## 4. Hạ tầng, sao lưu và bảo mật
+
+Hạ tầng bản dùng thử tốn khoảng 1,9 triệu đồng mỗi tháng, chưa tính VAT, tên miền và email. Đây là ước tính từ giá đăng công khai, cần báo giá chính thức trước khi mua.
+
+| Hạng mục | Cấu hình tham khảo | Giá tham khảo mỗi tháng |
+| --- | --- | --- |
+| VM chính | 4 vCPU, 8 GB RAM, 80 GB SSD | [1.200.000đ](https://www.whtop.com/plans/viettelidc.com.vn/147281), Viettel IDC, trang so sánh giá ghi nhận 20/04/2026 |
+| VM thử nghiệm | 2 vCPU, 4 GB RAM | [Từ 614.000đ](https://greennode.ai/blog/cloud-server-bang-gia-thue), Viettel IDC, bài viết 05/2026 |
+| Kho sao lưu | Object storage chuẩn S3 | [864đ/GB, tối thiểu 50.000đ](https://bizflycloud.vn/s3-simple-storage/pricing), Bizfly Cloud |
+
+Các tên trên là ví dụ để tính giá, chưa phải lựa chọn cuối. Trước khi ký, cần nhà cung cấp xác nhận bằng văn bản nơi đặt dữ liệu và bản sao, và kho lưu trữ có giữ được phiên bản cũ hay khóa xóa không.
+
+### Sao lưu
+
+Mục tiêu theo PRD là mất tối đa 5 phút dữ liệu và chạy lại trong 4 giờ.
+
+- pgBackRest đẩy nhật ký thay đổi của PostgreSQL sang kho thứ hai, chậm nhất mỗi phút, và sao lưu đầy đủ mỗi tuần, phần thay đổi mỗi ngày.
+- Bản sao được mã hóa trước khi rời VM. Khóa giải mã cất ngoài cả hai nhà cung cấp, ít nhất hai người giữ.
+- Tài khoản cloud của kho sao lưu tách khỏi tài khoản của VM.
+- Diễn tập khôi phục lên VM trống ở tuần 4, có đo thời gian. Sau đó lặp lại mỗi tháng.
+- Cảnh báo khi 15 phút không có bản lưu mới.
+
+pgBackRest từng có giai đoạn không chắc được duy trì, sau đó [được cộng đồng hỗ trợ trở lại](https://www.percona.com/blog/keeping-pgbackrest-open-healthy-and-community-driven/). Dự án vẫn ra bản mới, [gần nhất là 2.60.2 ngày 21/12/2026](https://github.com/pgbackrest/pgbackrest).
+
+Một VM vẫn là một điểm hỏng: VM chết thì dịch vụ ngừng cho đến khi khôi phục xong. Mức này chấp nhận được cho bạn bè dùng thử, chưa đủ cho mục tiêu 99,9% khi ra mắt rộng.
+
+### Bảo mật
+
+- PostgreSQL không mở ra internet. SSH chỉ dùng khóa, giới hạn địa chỉ IP.
+- Mật khẩu băm bằng argon2id. Token phiên và link mời chỉ lưu dạng băm.
+- Log và báo lỗi không chứa tên, số điện thoại hay số tài khoản.
+- AI agent chỉ làm việc với dữ liệu giả, không có quyền vào VM thật hay bản sao lưu.
+- Email, theo dõi lỗi và CDN cũng có thể đưa dữ liệu ra nước ngoài. Bản dùng thử tự đặt phần theo dõi lỗi, chưa dùng CDN, và chọn dịch vụ email sau khi hỏi luật sư.
+
+## 5. Kế hoạch 4 tuần
+
+Cả 3 người đều làm được backend, frontend, cloud và marketing, nên mỗi người giữ trọn một mảng từ database đến giao diện. Tên A, B, C dưới đây do nhóm tự gán.
+
+| Tuần | A: Tiền | B: Nền tảng và dữ liệu | C: Lớp học và người dùng thử |
+| --- | --- | --- | --- |
+| 1 (24/12–31/12) | Hỏi cách tính của trung tâm thật, viết bộ ca mẫu học phí. Hàm tính theo tháng, gói buổi, khóa | Repo, CI, VM, triển khai tự động. Đăng nhập, phân quyền, cô lập tổ chức. Bật sao lưu | Khung giao diện điện thoại. Học sinh, đồng ý của phụ huynh, lớp, ghi danh, lịch lặp |
+| 2 (01/01–07/01) | Chính sách học phí, gói và sổ buổi, khoản phải thu, chốt kỳ và ca lệch | Nhập Excel có xem trước. Nhật ký, chống gửi trùng, mời nhân viên | Điểm danh, sửa điểm danh, dời và hủy buổi, học bù. Tuyển người dùng thử |
+| 3 (08/01–14/01) | Phiếu, xác nhận tay, phân bổ, số dư, hoàn tiền, hủy xác nhận | VietQR và thử trên app ngân hàng. Báo cáo còn nợ. Kiểm thử phân quyền toàn hệ thống | Màn hình chốt kỳ và công nợ. Tin nhắc phí. Cho 1–2 người bấm thử bằng dữ liệu giả |
+| 4 (15/01–23/01) | Chạy song song với Excel, đối chiếu từng đồng. Sửa lỗi tiền | Tài khoản phụ huynh: mời, xác minh, thu hồi. Diễn tập khôi phục | Màn hình phụ huynh. Hướng dẫn dùng, nhập dữ liệu giúp người thử, kênh nhận lỗi |
+
+### Điều kiện qua mỗi tuần
+
+- [ ] **31/12:** tạo được tổ chức, học sinh, lớp và lịch trên VM thật. Kiểm thử cô lập tổ chức đạt.
+- [ ] **07/01:** điểm danh một tháng giả rồi chốt kỳ, cả ba kiểu học phí đúng bộ ca mẫu.
+- [ ] **14/01:** đi trọn vòng từ điểm danh đến hết nợ trên điện thoại.
+- [ ] **20/01:** khóa tính năng, chỉ sửa lỗi.
+- [ ] **23/01:** mọi tiêu chí mức T trong PRD mục 10 đạt, khôi phục xong trong 4 giờ.
+
+Nếu trễ ở mốc 14/01, cắt theo thứ tự: gợi ý dùng số dư, rồi màn hình tự nhập Excel (nhóm nhập giúp). Nếu vẫn trễ, dời tài khoản phụ huynh, và việc này cần Akagi quyết định.
+
+### Làm việc với AI agent
+
+1. Người giữ mảng viết OpenAPI, migration và ca kiểm thử trước. Agent viết code theo đó.
+2. Mỗi agent làm trên một nhánh riêng, trong một module, với pull request nhỏ.
+3. Chỉ B gộp migration, để tránh hai agent cùng đổi schema.
+4. CI chạy kiểm thử trên PostgreSQL thật, ranh giới module và cô lập tổ chức. Đỏ thì không gộp.
+5. Thay đổi ở tiền, phân quyền và migration phải có một người khác đọc và duyệt: A và B duyệt chéo cho nhau.
+6. Agent không được sửa bộ ca mẫu học phí. Chỉ A đổi, sau khi có lý do nghiệp vụ.
+
+Số agent chạy cùng lúc nên theo tốc độ đọc và duyệt của 3 người, không theo số việc còn lại.
+
+### Cấu trúc repo
+
+Một repo chung để đổi API, backend và web trong cùng một pull request.
+
+```
+api/openapi.yaml        hợp đồng API
+backend/cmd/server      một file chạy, bật API, worker hoặc cả hai
+backend/internal/       identity, learning, finance, bankfeed, notify, platform
+backend/migrations/     file SQL cho golang-migrate
+backend/testdata/       bộ ca mẫu học phí
+web/                    React với Vite
+landing/                Astro, thêm trước đợt marketing rộng
+mobile/                 Flutter, thêm sau bản dùng thử
+deploy/                 Docker Compose, Caddy, sao lưu
+docs/                   tài liệu thiết kế, quyết định kỹ thuật, hướng dẫn khôi phục
+AGENTS.md               quy tắc cho AI agent
+```
+
+## 6. Lộ trình tách service và rủi ro
+
+Tách khi có dấu hiệu cụ thể, không tách theo lịch.
+
+| Bước | Khi nào làm | Việc cần làm |
+| --- | --- | --- |
+| 1. Tách database sang máy riêng | Trước khi có khách trả tiền | Thêm một bản sao dự phòng, chạy hai bản ứng dụng |
+| 2. Tách worker khỏi API | Chốt kỳ hoặc nhập file làm chậm API | Chạy cùng file đó ở chế độ worker, không đổi code |
+| 3. Tách nhận giao dịch ngân hàng và thông báo | Khi nối API ngân hàng hoặc gửi Zalo tự động | Hai phần này ít phụ thuộc nhất và cần chạy độc lập khi bên ngoài lỗi |
+| 4. Lên Kubernetes | Có nhiều service, hoặc cần tự tăng giảm máy | Container đã có sẵn; database vẫn để ngoài cụm |
+| 5. Tách tài khoản và lớp học | Nhiều nhóm phát triển cản nhau khi phát hành | Thay khóa ngoại giữa các schema bằng sự kiện và đối chiếu |
+| 6. Tách tài chính | Sau cùng, và chỉ khi thật cần | Giữ học phí và thu tiền chung một service, để vẫn xác nhận tiền trong một transaction |
+
+### Rủi ro
+
+| Rủi ro | Cách giảm |
+| --- | --- |
+| Công thức học phí khác cách trung tâm thật đang tính | A hỏi ít nhất 2 trung tâm ở tuần 1, trước khi viết phần chốt kỳ |
+| Code do agent viết nhiều hơn sức duyệt | Ưu tiên duyệt tiền và phân quyền, giới hạn số pull request mở |
+| Tết Dương lịch và việc riêng làm hụt ngày công | Mốc 14/01 là lúc quyết định cắt phạm vi |
+| Luật sư chưa trả lời kịp 24/01 | Bạn bè dùng thử bằng dữ liệu giả, dời dữ liệu thật |
+| VM hỏng trong lúc dùng thử | Khôi phục từ kho thứ hai theo hướng dẫn đã diễn tập |
+
+### Còn cần chốt
+
+- [ ] Ai giữ mảng A, B, C?
+- [ ] Nhà cung cấp VM và kho sao lưu nào, và ai đứng tên hợp đồng khi chưa có pháp nhân?
+- [ ] Dịch vụ email nào để phụ huynh xác minh tài khoản?
+- [ ] Tên sản phẩm.
