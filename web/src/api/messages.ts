@@ -34,6 +34,7 @@ const messages: Record<ErrorCode, string> = {
   unreadable_file: 'Không đọc được file. Hãy lưu lại thành file Excel .xlsx, không đặt mật khẩu.',
   missing_columns: 'File thiếu cột bắt buộc.',
   too_many_rows: 'Mỗi file tối đa 1000 học sinh. Hãy chia thành nhiều file.',
+  several_sheets: 'File có nhiều sheet danh sách học sinh. Hãy tách mỗi danh sách thành một file.',
   already_imported: 'Đúng file này đã được nhập rồi.',
   nothing_to_import: 'Không còn học sinh nào để nhập từ file này.',
   internal: 'Máy chủ gặp lỗi. Thử lại sau ít phút.',

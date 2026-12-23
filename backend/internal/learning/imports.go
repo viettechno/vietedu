@@ -5,11 +5,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -24,6 +26,9 @@ const (
 	maxFile        = 2 << 20
 	filesAtOnce    = 2
 	uploadsPerHour = 60
+	// Longer than the server's usual limit: an answer lost after the import was
+	// stored would look like a failure.
+	importTimeout = 2 * time.Minute
 
 	xlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -105,6 +110,11 @@ func (s *Service) readUpload(w http.ResponseWriter, r *http.Request) (upload, er
 
 	if !s.uploads.Allow(identity.CurrentUser(r.Context()).ID.String()) {
 		return upload{}, httpapi.ErrTooManyAttempts
+	}
+
+	deadline, control := time.Now().Add(importTimeout), http.NewResponseController(w)
+	if err := errors.Join(control.SetReadDeadline(deadline), control.SetWriteDeadline(deadline)); err != nil {
+		return upload{}, fmt.Errorf("extend deadline: %w", err)
 	}
 
 	content, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxFile))

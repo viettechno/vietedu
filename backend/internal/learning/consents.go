@@ -146,20 +146,20 @@ func (s *Service) handleRecordConsent(w http.ResponseWriter, r *http.Request) er
 // A refusal only shows on the student so far. Whether it must also stop
 // attendance and invoices (CON-04) is not decided yet.
 func storeConsent(ctx context.Context, tx pgx.Tx, member identity.Member, studentID uuid.UUID, input consentInput) error {
-	var name, relation string
+	var answering guardianInput
 
 	err := tx.QueryRow(ctx, `
 		SELECT g.full_name, l.relation FROM learning.guardian_links l
 		JOIN learning.guardians g ON g.organization_id = l.organization_id AND g.id = l.guardian_id
 		WHERE l.organization_id = $1 AND l.student_id = $2 AND l.guardian_id = $3`,
-		member.OrganizationID, studentID, input.GuardianID).Scan(&name, &relation)
+		member.OrganizationID, studentID, input.GuardianID).Scan(&answering.FullName, &answering.Relation)
 
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return httpapi.ErrInvalidRequest.On("guardian_id")
 	case err != nil:
 		return fmt.Errorf("read guardian: %w", err)
-	case relation == relationOther:
+	case answering.Relation == relationOther:
 		return errConsentParent.On("guardian_id")
 	}
 
@@ -172,6 +172,13 @@ func storeConsent(ctx context.Context, tx pgx.Tx, member identity.Member, studen
 		return err
 	}
 
+	return insertConsent(ctx, tx, member, studentID, form, answering, input)
+}
+
+// insertConsent stores an answer whose guardian and order are known to be right.
+func insertConsent(ctx context.Context, tx pgx.Tx, member identity.Member, studentID, form uuid.UUID,
+	answering guardianInput, input consentInput,
+) error {
 	var id uuid.UUID
 
 	// clock_timestamp: now() is when the transaction began, before it waited for its turn.
@@ -181,7 +188,7 @@ func storeConsent(ctx context.Context, tx pgx.Tx, member identity.Member, studen
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh', $9, clock_timestamp(), $10, $11)
 		RETURNING id`,
 		member.OrganizationID, studentID, input.GuardianID, form, input.Decision, input.Method,
-		input.EvidenceNote, input.DecidedOn, member.UserID, name, relation).Scan(&id); err != nil {
+		input.EvidenceNote, input.DecidedOn, member.UserID, answering.FullName, answering.Relation).Scan(&id); err != nil {
 		return fmt.Errorf("insert consent: %w", err)
 	}
 

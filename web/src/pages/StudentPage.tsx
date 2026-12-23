@@ -204,20 +204,19 @@ function EditStudent({ student, close }: { student: Student; close: () => void }
     (id, body: Parameters<typeof updateStudent>[2]) => updateStudent(id, student.id, body),
     close,
   )
+  const [opened] = useState(student)
   return (
     <Page title="Sửa hồ sơ">
       <form
         className="space-y-4"
-        onSubmit={onSubmit((value) =>
-          save.mutate({
-            full_name: value('full_name'),
-            code: value('code'),
-            birth_date: value('birth_date'),
-            address: value('address'),
-          }),
-        )}
+        onSubmit={onSubmit((value) => {
+          // Only what was changed here, so that a colleague's change to another field stays.
+          const fields = ['full_name', 'code', 'birth_date', 'address'] as const
+          const changed = fields.filter((field) => value(field) !== opened[field])
+          save.mutate(Object.fromEntries(changed.map((field) => [field, value(field)])))
+        })}
       >
-        <StudentFields student={student} error={save.error} />
+        <StudentFields student={opened} error={save.error} />
         <ErrorNote error={save.error} fields={studentFields} />
         <SaveButtons busy={save.isPending} close={close} />
       </form>

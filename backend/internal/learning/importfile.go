@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math/big"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -22,6 +21,8 @@ const (
 	maxImportRows  = 1000
 	maxScannedRows = 20_000 // with blank ones
 	maxHeaderRow   = 20
+	// 1920 in Excel's day count. Smaller numbers are an age, a year or a mistake.
+	firstDay = 7306
 	// Unpacked size. At this limit excelize also never writes parts of the file,
 	// which hold personal data, to a temporary folder.
 	maxUnpacked = 16 << 20
@@ -38,6 +39,7 @@ const (
 var (
 	errUnreadableFile = &httpapi.Error{Status: http.StatusBadRequest, Code: "unreadable_file"}
 	errMissingColumns = &httpapi.Error{Status: http.StatusBadRequest, Code: "missing_columns"}
+	errSeveralSheets  = &httpapi.Error{Status: http.StatusBadRequest, Code: "several_sheets"}
 	errTooManyRows    = &httpapi.Error{Status: http.StatusBadRequest, Code: "too_many_rows"}
 )
 
@@ -153,24 +155,44 @@ func readSheet(file io.Reader) (rows []sheetRow, err error) {
 		dates1904 = *props.Date1904
 	}
 
-	failure := errMissingColumns.On(fieldFullName)
+	return findList(book, dates1904)
+}
+
+// findList returns the rows of the only sheet that lists students. Several such
+// sheets, one per class for example, are refused: reading only the first would
+// drop the others without anyone noticing.
+func findList(book *excelize.File, dates1904 bool) ([]sheetRow, error) {
+	var (
+		list    []sheetRow
+		failure error = errMissingColumns.On(fieldFullName)
+		found   bool
+	)
 
 	for _, sheet := range book.GetSheetList() {
 		rows, err := readRows(book, sheet, dates1904)
 
-		refusal, ok := errors.AsType[*httpapi.Error](err)
-		if !ok || refusal.Code != errMissingColumns.Code {
-			return rows, err
+		refusal, refused := errors.AsType[*httpapi.Error](err)
+		if refused && refusal.Code != errMissingColumns.Code {
+			return nil, err
 		}
 
-		if refusal.Field != fieldFullName {
-			failure = refusal
+		if refused && refusal.Field == fieldFullName {
+			continue // Not a list of students.
+		}
+
+		if len(list) > 0 && len(rows) > 0 {
+			return nil, errSeveralSheets
+		}
+
+		if len(rows) > 0 || !found {
+			list, failure, found = rows, err, true
 		}
 	}
 
-	return nil, failure
+	return list, failure
 }
 
+// readRows returns the rows under the header, also if a column is missing.
 func readRows(book *excelize.File, sheet string, dates1904 bool) ([]sheetRow, error) {
 	cursor, err := book.Rows(sheet)
 	if err != nil {
@@ -278,24 +300,27 @@ func missingColumn(columns []*importColumn) error {
 
 var (
 	nineDigits = regexp.MustCompile(`^[1-9][0-9]{8}$`)
-	textDate   = regexp.MustCompile(`^([0-9]{1,2})[/.-]([0-9]{1,2})[/.-]([0-9]{4})$`)
+	// How some programs write a number as long as a phone number.
+	exponent = regexp.MustCompile(`^[1-9](\.[0-9]{1,12})?[Ee]\+?(8|9|1[0-2])$`)
+	textDate = regexp.MustCompile(`^([0-9]{1,2})[/.-]([0-9]{1,2})[/.-]([0-9]{4})$`)
 )
 
 // cellText undoes what Excel does to what people type: dates become day
 // counts, and phone numbers lose their first zero.
 func cellText(field, text string, dates1904 bool) string {
 	switch field {
-	case fieldPhone, fieldCode:
-		if number, ok := new(big.Float).SetString(text); ok && strings.ContainsAny(text, "Ee") && number.IsInt() {
-			text = number.Text('f', 0)
+	case fieldPhone:
+		if exponent.MatchString(text) {
+			if number, err := strconv.ParseFloat(text, 64); err == nil {
+				text = strconv.FormatFloat(number, 'f', 0, 64)
+			}
 		}
 
-		if field == fieldPhone && nineDigits.MatchString(text) {
+		if nineDigits.MatchString(text) {
 			text = "0" + text
 		}
 	case fieldBirthDate, fieldConsentDate:
-		// A bare year is not a day count, although Excel would show it as 1905.
-		if days, err := strconv.ParseFloat(text, 64); err == nil && (days < 1900 || days > 2100) {
+		if days, err := strconv.ParseFloat(text, 64); err == nil && days >= firstDay {
 			if date, err := excelize.ExcelDateToTime(days, dates1904); err == nil {
 				return date.Format(time.DateOnly)
 			}

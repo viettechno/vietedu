@@ -173,7 +173,7 @@ func (s *Service) handleListStudents(w http.ResponseWriter, r *http.Request) err
 
 func listStudents(ctx context.Context, tx pgx.Tx, member identity.Member, filter studentFilter) (studentPage, error) {
 	const matches = `(archived_at IS NOT NULL) = $3 AND (NOT $4 OR consent <> 'GRANTED')
-		AND ($5 = '' OR strpos(name_key, $5) > 0 OR strpos(lower(code), $5) > 0 OR ($6 <> '' AND EXISTS (
+		AND ($5 = '' OR strpos(name_key, $5) > 0 OR strpos(learning.name_key(code), $5) > 0 OR ($6 <> '' AND EXISTS (
 			SELECT FROM learning.guardian_links l
 			JOIN learning.guardians g ON g.organization_id = l.organization_id AND g.id = l.guardian_id
 			WHERE l.organization_id = v.organization_id AND l.student_id = v.id AND strpos(g.phone, $6) > 0)))`
@@ -432,6 +432,11 @@ func addStudents(ctx context.Context, tx pgx.Tx, member identity.Member, drafts 
 		return nil, err
 	}
 
+	form, err := storedConsentForm(ctx, tx, member.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
+
 	ids := make([]uuid.UUID, 0, len(drafts))
 
 	for _, draft := range drafts {
@@ -461,7 +466,7 @@ func addStudents(ctx context.Context, tx pgx.Tx, member identity.Member, drafts 
 
 		if draft.consent != nil {
 			draft.consent.GuardianID = guardianID
-			if err := storeConsent(ctx, tx, member, id, *draft.consent); err != nil {
+			if err := insertConsent(ctx, tx, member, id, form, draft.guardian, *draft.consent); err != nil {
 				return nil, err
 			}
 		}

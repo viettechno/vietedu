@@ -119,7 +119,7 @@ func linkGuardian(ctx context.Context, tx pgx.Tx, orgID, studentID uuid.UUID, in
 	err := tx.QueryRow(ctx, `
 		SELECT id FROM learning.guardians
 		WHERE organization_id = $1 AND lower(full_name) = lower($2)
-		  AND coalesce(phone, '') = $3 AND coalesce(email, '') = $4
+		  AND (phone = $3 OR ($3 = '' AND phone IS NULL)) AND (email = $4 OR ($4 = '' AND email IS NULL))
 		ORDER BY id LIMIT 1`, orgID, input.FullName, input.Phone, input.Email).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = tx.QueryRow(ctx, `
@@ -193,6 +193,11 @@ func (s *Service) handleUpdateGuardian(w http.ResponseWriter, r *http.Request) e
 	}
 
 	return s.changeStudent(w, r, http.StatusOK, func(tx pgx.Tx, member identity.Member, studentID uuid.UUID) error {
+		// linkGuardian could be giving this contact to a sibling right now.
+		if err := lockStudentList(r.Context(), tx, member.OrganizationID); err != nil {
+			return err
+		}
+
 		tag, err := tx.Exec(r.Context(), `
 			UPDATE learning.guardian_links SET relation = $4
 			WHERE organization_id = $1 AND student_id = $2 AND guardian_id = $3`,

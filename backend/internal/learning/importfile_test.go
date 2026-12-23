@@ -2,6 +2,7 @@ package learning_test
 
 import (
 	"bytes"
+	"strconv"
 	"testing"
 	"time"
 
@@ -56,6 +57,62 @@ func TestReadSheet(t *testing.T) {
 			"consent": "có", "consent_date": "2026-12-20",
 		},
 	}, rows)
+}
+
+func TestReadSheetKeepsWhatIsNotADateOrPhone(t *testing.T) {
+	t.Parallel()
+
+	header := []any{"Họ tên", "Phụ huynh", "Đồng ý", "SĐT", "Ngày sinh", "Mã học sinh"}
+	rows, err := learning.ReadCells(workbook(
+		t, header,
+		[]any{"An", "Hoa", "Chưa", "9.12345678E+8", 8, "6E12"},
+		[]any{"An", "Hoa", "Chưa", "1e40000000", 30.09, "1e40000000"}, // Must not be written out in digits.
+	))
+	require.NoError(t, err)
+	assert.Equal(t, "0912345678", rows[2]["phone"])
+	assert.Equal(t, "8", rows[2]["birth_date"], "an age")
+	assert.Equal(t, "6E12", rows[2]["code"], "class 6E, student 12")
+	assert.Equal(t, "1e40000000", rows[3]["phone"])
+	assert.Equal(t, "30.09", rows[3]["birth_date"])
+}
+
+func TestReadSheetNeverDropsASheet(t *testing.T) {
+	t.Parallel()
+
+	header := []any{"Họ tên", "Phụ huynh", "Đồng ý", "SĐT"}
+	sheets := func(first, second [][]any) *bytes.Buffer {
+		book := excelize.NewFile()
+		defer func() { _ = book.Close() }()
+
+		_, err := book.NewSheet("6B")
+		require.NoError(t, err)
+
+		for sheet, rows := range map[string][][]any{"Sheet1": first, "6B": second} {
+			for i, row := range rows {
+				require.NoError(t, book.SetSheetRow(sheet, "A"+strconv.Itoa(i+1), &row))
+			}
+		}
+
+		file, err := book.WriteToBuffer()
+		require.NoError(t, err)
+
+		return file
+	}
+
+	student := []any{"An", "Hoa", "Chưa", "0912345678"}
+
+	rows, err := learning.ReadCells(sheets([][]any{header}, [][]any{header, student}))
+	require.NoError(t, err)
+	assert.Len(t, rows, 1, "the first sheet is empty")
+
+	rows, err = learning.ReadCells(sheets([][]any{header, student}, [][]any{{"Ghi chú", "Khác"}}))
+	require.NoError(t, err)
+	assert.Len(t, rows, 1)
+
+	for _, second := range [][][]any{{header, student}, {header[:2], student[:2]}} {
+		_, err = learning.ReadCells(sheets([][]any{header, student}, second))
+		require.ErrorContains(t, err, "several_sheets")
+	}
 }
 
 func TestReadSheetRefuses(t *testing.T) {

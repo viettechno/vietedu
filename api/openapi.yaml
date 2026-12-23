@@ -623,6 +623,7 @@ components:
         - unreadable_file
         - missing_columns
         - too_many_rows
+        - several_sheets
         - already_imported
         - nothing_to_import
         - internal

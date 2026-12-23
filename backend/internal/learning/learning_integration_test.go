@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -286,6 +287,11 @@ func TestSearchAndPages(t *testing.T) {
 	assert.Equal(t, []string{"Lê Hoài An"}, p.names("q="+url.QueryEscape("HOÀI")))
 	assert.Equal(t, []string{"Nguyễn An"}, p.names("q=0933+333"))
 	assert.Equal(t, []string{"Trần Đức Bình"}, p.names("q=hs0001"))
+
+	accented := newStudent("Phạm Chi", "0944444444")
+	accented["code"] = "lớp1-Đ"
+	p.add(accented)
+	assert.Equal(t, []string{"Phạm Chi"}, p.names("q="+url.QueryEscape("LỚP1-đ")))
 	assert.Empty(t, p.names("q=%25"), "a wildcard is plain text")
 	assert.Empty(t, p.names("page=2"))
 
@@ -669,6 +675,32 @@ func TestImportRows(t *testing.T) {
 	assert.Equal(t, http.StatusOK, status)
 	assert.Equal(t, "PK", string(template[:2]))
 	assert.NotContains(t, a.logs.String(), "0912345678")
+}
+
+// The largest file must be stored well before the browser gives up.
+func TestLargestImport(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	rows := [][]any{importHeader}
+
+	for i := range 1000 {
+		rows = append(rows, []any{
+			fmt.Sprintf("Học Sinh %d", i), "", fmt.Sprintf("Mẹ %d", i), fmt.Sprintf("09%08d", i), "Mẹ", "Có", "Giấy", "20/12/2026", "Tủ",
+		})
+	}
+
+	file := workbook(t, rows...).Bytes()
+	began := time.Now()
+
+	imported := p.must(http.StatusCreated, http.MethodPost, p.org+"/student-imports", file)
+	assert.InDelta(t, 1000, imported["added"], 0)
+	assert.Less(t, time.Since(began), 20*time.Second)
+	t.Logf("imported in %s", time.Since(began))
+
+	page := p.must(http.StatusOK, http.MethodGet, p.org+"/students?page=20", nil)
+	assert.Len(t, page["students"], 50)
+	assert.InDelta(t, 0, page["missing_consent"], 0)
 }
 
 // Pressing "import" twice at once must not add everyone twice.

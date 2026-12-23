@@ -110,7 +110,7 @@ test('confirming a possible duplicate says so to the server', async () => {
   press('Thêm học sinh')
   fireEvent.click(await screen.findByRole('button', { name: 'Vẫn thêm hồ sơ mới' }))
   await screen.findByRole('heading', { name: 'Nguyễn An' })
-  expect(calls.at(-1)?.body).toMatchObject({ allow_duplicate: true })
+  expect(calls.filter((call) => call.route.startsWith('POST'))[1].body).toMatchObject({ allow_duplicate: true })
 })
 
 test('records what a parent answered', async () => {
@@ -134,7 +134,7 @@ test('records what a parent answered', async () => {
   press('Lưu')
 
   expect(await screen.findByText('Đã đồng ý')).toBeInTheDocument()
-  expect(calls.at(-1)?.body).toEqual({
+  expect(calls.find((call) => call.route.startsWith('POST'))?.body).toEqual({
     guardian_id: 'g1',
     decision: 'GRANTED',
     method: 'MESSAGE',
@@ -142,6 +142,20 @@ test('records what a parent answered', async () => {
     evidence_note: 'Zalo cô Lan',
     form_version: 3,
   })
+})
+
+test('saving a student sends only what was changed', async () => {
+  const calls = serve({
+    ...signedIn,
+    [`GET ${api}/students/s1`]: [[200, an]],
+    [`PATCH ${api}/students/s1`]: [[200, { ...an, address: 'Huế' }]],
+  })
+  open('/noi-day/c1/hoc-sinh/s1')
+  fireEvent.click(await screen.findByRole('button', { name: 'Sửa hồ sơ' }))
+  type('Địa chỉ (không bắt buộc)', 'Huế')
+  press('Lưu')
+  expect(await screen.findByText('Huế')).toBeInTheDocument()
+  expect(calls.find((call) => call.route.startsWith('PATCH'))?.body).toEqual({ address: 'Huế' })
 })
 
 test('editing a shared contact warns about the other students', async () => {
