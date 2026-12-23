@@ -23,6 +23,10 @@ func TestPasswordHash(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, matches)
 
+	matches, err = identity.Matches(t.Context(), "ma\u0323\u0302t kha\u0302\u0309u", first)
+	require.NoError(t, err)
+	assert.True(t, matches, "typed with separate tone marks")
+
 	matches, err = identity.Matches(t.Context(), "mat khau", first)
 	require.NoError(t, err)
 	assert.False(t, matches)

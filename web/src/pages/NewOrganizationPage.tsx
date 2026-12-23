@@ -22,8 +22,8 @@ export function NewOrganizationPage() {
   const store = useStoreMembership()
   const create = useMutation({
     mutationFn: createOrganization,
-    onSuccess: (membership) => {
-      store(membership)
+    onSuccess: async (membership) => {
+      await store(membership)
       void navigate(`/noi-day/${membership.organization_id}`, { replace: true })
     },
   })

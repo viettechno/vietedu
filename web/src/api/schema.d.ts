@@ -132,7 +132,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Xác minh email bằng link */
+        /** Xác minh email bằng link, khi đang đăng nhập đúng tài khoản của link */
         post: operations["verifyEmail"];
         delete?: never;
         options?: never;
@@ -260,7 +260,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mời nhân viên; mời lại cùng email thì link cũ hết tác dụng */
+        /** Mời nhân viên; mời lại cùng email thì link cũ hết tác dụng. Chỉ dành cho trung tâm */
         post: operations["inviteStaff"];
         delete?: never;
         options?: never;
@@ -725,7 +725,9 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
             404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
             429: components["responses"]["E429"];
         };
     };

@@ -433,8 +433,14 @@ func TestForgottenPassword(t *testing.T) {
 	b.refused(http.StatusNotFound, "link_invalid", http.MethodPost, "/v1/auth/password/reset", reset(older, fresh))
 
 	b.refused(http.StatusUnauthorized, "unauthenticated", http.MethodGet, "/v1/me", nil)
-	b.refused(http.StatusUnauthorized, "wrong_credentials", http.MethodPost, "/v1/auth/login",
-		object{"email": "an@example.test", "password": password})
+
+	old := object{"email": "an@example.test", "password": password}
+	for range 10 {
+		b.refused(http.StatusUnauthorized, "wrong_credentials", http.MethodPost, "/v1/auth/login", old)
+	}
+
+	b.refused(http.StatusTooManyRequests, "too_many_attempts", http.MethodPost, "/v1/auth/login", old)
+	b.must(http.StatusNoContent, http.MethodPost, "/v1/auth/password/reset", reset(forgot(), fresh))
 	me := b.must(http.StatusOK, http.MethodPost, "/v1/auth/login", object{"email": "an@example.test", "password": fresh})
 	assert.True(t, at[bool](t, me, "user", "email_verified"), "the link proved the address")
 }
@@ -450,6 +456,8 @@ func TestVerifyEmail(t *testing.T) {
 	b.must(http.StatusAccepted, http.MethodPost, "/v1/auth/email/resend", nil)
 	assert.NotEqual(t, first, a.lastLink("an@example.test"))
 
+	a.browser().refused(http.StatusUnauthorized, "unauthenticated", http.MethodPost, "/v1/auth/email/verify", object{"token": first})
+	a.register("binh").refused(http.StatusConflict, "wrong_account", http.MethodPost, "/v1/auth/email/verify", object{"token": first})
 	b.must(http.StatusNoContent, http.MethodPost, "/v1/auth/email/verify", object{"token": first})
 	assert.True(t, at[bool](t, b.must(http.StatusOK, http.MethodGet, "/v1/me", nil), "user", "email_verified"))
 }
@@ -475,7 +483,11 @@ func TestCreateAndUpdateOrganization(t *testing.T) {
 		`SELECT count(*) FROM identity.branches WHERE is_default AND organization_id = $1`, created["organization_id"]).Scan(&branches))
 	assert.Equal(t, 1, branches, "ORG-02")
 
+	invite := object{"email": "chi@example.test", "role": "TEACHER"}
+	b.refused(http.StatusConflict, "conflict", http.MethodPost, org+"/invitations", invite)
+
 	updated := b.must(http.StatusOK, http.MethodPatch, org, object{"kind": "CENTER"})
+	b.must(http.StatusCreated, http.MethodPost, org+"/invitations", invite)
 	assert.Equal(t, "CENTER", updated["organization_kind"])
 	assert.Equal(t, "Lớp cô An", updated["organization_name"])
 	b.refused(http.StatusConflict, "conflict", http.MethodPatch, org, object{"kind": "INDIVIDUAL"})
@@ -689,6 +701,9 @@ func TestStaffPermissionsCannotGrow(t *testing.T) {
 	admin.must(http.StatusCreated, http.MethodPost, org+"/invitations", object{"email": "kt2@example.test", "role": "TEACHER"})
 
 	owner.refused(http.StatusForbidden, "forbidden", http.MethodPatch, owner.staffPath(org, "an"), object{"status": "REVOKED"})
+
+	owner.must(http.StatusOK, http.MethodPatch, owner.staffPath(org, "ketoan"), object{"status": "REVOKED"})
+	admin.refused(http.StatusForbidden, "forbidden", http.MethodPost, org+"/invitations", object{"email": "ketoan@example.test", "role": "TEACHER"})
 
 	a.exec(`UPDATE identity.memberships m
 		SET extra_permissions = '{payment.confirm,payment.refund,expense.manage,finance.report}' WHERE role = 'ADMIN'`)

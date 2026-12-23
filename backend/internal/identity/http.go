@@ -48,7 +48,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST /v1/auth/logout", s.handleLogout)
 	handle("POST /v1/auth/password/forgot", s.perIP(s.limits.link, s.handleForgotPassword))
 	handle("POST /v1/auth/password/reset", s.perIP(s.limits.link, s.handleResetPassword))
-	handle("POST /v1/auth/email/verify", s.perIP(s.limits.link, s.handleVerifyEmail))
+	handle("POST /v1/auth/email/verify", s.perIP(s.limits.link, s.SignedIn(s.handleVerifyEmail)))
 	handle("POST /v1/auth/email/resend", s.SignedIn(s.handleResendVerification))
 	handle("GET /v1/me", s.SignedIn(s.handleMe))
 	handle("POST /v1/organizations", s.SignedIn(s.handleCreateOrganization))
@@ -199,7 +199,7 @@ func (s *Service) handleResetPassword(w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 
-	if err := s.resetPassword(r.Context(), request.Token, request.Password); err != nil {
+	if err := s.resetPassword(r.Context(), request.Token, request.Password, httpapi.ClientIP(r)); err != nil {
 		return err
 	}
 
@@ -214,7 +214,7 @@ func (s *Service) handleVerifyEmail(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 
-	if err := s.verifyEmail(r.Context(), request.Token); err != nil {
+	if err := s.verifyEmail(r.Context(), CurrentUser(r.Context()), request.Token); err != nil {
 		return err
 	}
 

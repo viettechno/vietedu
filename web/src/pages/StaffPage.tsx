@@ -15,11 +15,25 @@ import { useOrganization } from '../lib/organization'
 import { roleHints, roleNames } from '../lib/roles'
 import { Button, ErrorNote, Field, Loading, LoadError, Notice, Page, Select, TextLink } from '../ui'
 
-const day = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' })
+const moment = new Intl.DateTimeFormat('vi-VN', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'Asia/Ho_Chi_Minh',
+})
 const card = 'space-y-3 rounded-xl border border-slate-300 p-4'
 
 export function StaffPage() {
-  const { organization_id: id } = useOrganization()
+  const { organization_id: id, organization_kind: kind } = useOrganization()
+  if (kind === 'CENTER') return <Staff id={id} />
+  return (
+    <Page title="Nhân viên">
+      <p>Chỉ trung tâm mới có nhân viên. Bạn có thể chuyển thành trung tâm trong phần cài đặt.</p>
+      <TextLink to={`/noi-day/${id}/cai-dat`}>Mở cài đặt</TextLink>
+    </Page>
+  )
+}
+
+function Staff({ id }: { id: string }) {
   const staff = useQuery({ queryKey: ['staff', id], queryFn: ({ signal }) => listStaff(id, signal) })
 
   if (staff.isPending) return <Loading />
@@ -80,7 +94,8 @@ function InviteForm({ organizationId, roles }: { organizationId: string; roles: 
   const refresh = useRefreshStaff(organizationId)
   const invite = useMutation({
     mutationFn: (email: string) => inviteStaff(organizationId, { email, role }),
-    onSuccess: refresh,
+    // Not awaited: the link is shown only once and must not wait for the list.
+    onSuccess: () => void refresh(),
   })
 
   if (invite.data) return <CreatedCard created={invite.data} done={() => invite.reset()} />
@@ -129,9 +144,8 @@ function CreatedCard({ created, done }: { created: CreatedInvitation; done: () =
     <section className={card}>
       <h2 className="text-lg font-semibold">Gửi link này cho {roleNames[role].toLowerCase()}</h2>
       <p>
-        Chỉ <strong className="wrap-anywhere">{email}</strong> dùng được link, đến hết{' '}
-        {day.format(new Date(expires_at))}.
-        {created.email_queued ? ' Hệ thống cũng đang gửi link qua email.' : ' Hãy tự gửi, ví dụ qua Zalo.'} Link chỉ
+        Chỉ <strong className="wrap-anywhere">{email}</strong> dùng được link, đến {moment.format(new Date(expires_at))}
+        .{created.email_queued ? ' Hệ thống cũng đang gửi link qua email.' : ' Hãy tự gửi, ví dụ qua Zalo.'} Link chỉ
         hiện một lần.
       </p>
       <input
@@ -179,7 +193,7 @@ function InvitationCard({
         <p className="font-semibold wrap-anywhere">{invitation.email}</p>
         <p className="text-sm text-slate-600">
           {roleNames[invitation.role]} ·{' '}
-          {invitation.expired ? 'Đã hết hạn, hãy mời lại' : `Hết hạn ${day.format(new Date(invitation.expires_at))}`}
+          {invitation.expired ? 'Đã hết hạn, hãy mời lại' : `Hết hạn ${moment.format(new Date(invitation.expires_at))}`}
         </p>
       </div>
       <ErrorNote error={revoke.error} />

@@ -1,4 +1,4 @@
-import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useLogout, useMe } from './api/session'
 import { AcceptInvitationPage } from './pages/AcceptInvitationPage'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/EmailLinkPages'
@@ -41,6 +41,7 @@ export function App() {
 function Header() {
   const me = useMe()
   const logout = useLogout()
+  const navigate = useNavigate()
   return (
     <header className="flex items-center justify-between bg-brand px-4 pt-[env(safe-area-inset-top)] text-white">
       <Link to="/" className="inline-flex min-h-14 items-center text-lg font-semibold">
@@ -51,7 +52,8 @@ function Header() {
           type="button"
           className="min-h-11 rounded-lg px-3 font-medium hover:bg-brand-dark disabled:opacity-60"
           disabled={logout.isPending}
-          onClick={() => logout.mutate()}
+          // Home, so that the next person on this phone does not land on this one's page.
+          onClick={() => logout.mutate(undefined, { onSuccess: () => void navigate('/', { replace: true }) })}
         >
           {logout.isError ? 'Thử đăng xuất lại' : 'Đăng xuất'}
         </button>

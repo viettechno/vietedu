@@ -16,7 +16,7 @@ const messages: Record<ErrorCode, string> = {
   email_taken: 'Email này đã có tài khoản. Hãy đăng nhập.',
   already_member: 'Người này đang làm việc ở đây rồi.',
   login_required: 'Email này đã có tài khoản. Hãy đăng nhập để nhận lời mời.',
-  wrong_account: 'Lời mời này dành cho email khác.',
+  wrong_account: 'Link này dành cho tài khoản khác. Hãy đăng xuất rồi đăng nhập đúng tài khoản.',
   conflict: 'Không đổi được ở trạng thái hiện tại.',
   too_many_attempts: 'Bạn đã thử quá nhiều lần. Đợi một lúc rồi thử lại.',
   email_unavailable: 'Hệ thống chưa gửi được email. Hãy liên hệ VietEdu để được giúp.',

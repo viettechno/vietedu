@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -145,14 +144,14 @@ func (s *Service) startSession(ctx context.Context, tx pgx.Tx, userID uuid.UUID)
 
 func (s *Service) login(ctx context.Context, email, password, ip string) (User, string, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
-	key := ip + " " + email
+	key := loginKey(ip, email)
 
 	if !s.limits.loginByIP.Allow(ip) {
 		return User{}, "", httpapi.ErrTooManyAttempts
 	}
 
 	// Before the limits below, which keep the email in memory.
-	if len(email) > maxEmail || len(password) > utf8.UTFMax*maxPassword || strings.ContainsRune(email, 0) {
+	if len(email) > maxEmail || len(password) > maxPasswordBytes || strings.ContainsRune(email, 0) {
 		return User{}, "", errWrongCredentials
 	}
 
@@ -192,6 +191,8 @@ func (s *Service) login(ctx context.Context, email, password, ip string) (User, 
 
 	return user, session, nil
 }
+
+func loginKey(ip, email string) string { return ip + " " + email }
 
 // checkCredentials returns the user and the stored hash that password matched.
 func (s *Service) checkCredentials(ctx context.Context, email, password string) (User, string, error) {
@@ -389,7 +390,7 @@ func (s *Service) useEmailToken(ctx context.Context, tx pgx.Tx, token, purpose s
 	return userID, nil
 }
 
-func (s *Service) resetPassword(ctx context.Context, token, password string) error {
+func (s *Service) resetPassword(ctx context.Context, token, password, ip string) error {
 	if err := checkPassword(password); err != nil {
 		return err
 	}
@@ -399,14 +400,15 @@ func (s *Service) resetPassword(ctx context.Context, token, password string) err
 		return err
 	}
 
-	return s.DB.Unscoped(ctx, func(tx pgx.Tx) error {
+	var email string
+
+	err = s.DB.Unscoped(ctx, func(tx pgx.Tx) error {
 		userID, err := s.useEmailToken(ctx, tx, token, purposeReset)
 		if err != nil {
 			return err
 		}
 
 		// The link reached the mailbox, so it proves the address as well.
-		var email string
 		if err := tx.QueryRow(ctx, `
 			UPDATE identity.users SET password_hash = $2, email_verified_at = coalesce(email_verified_at, $3)
 			WHERE id = $1 RETURNING email`, userID, passwordHash, s.Now()).Scan(&email); err != nil {
@@ -432,6 +434,14 @@ func (s *Service) resetPassword(ctx context.Context, token, password string) err
 
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+
+	// Guessing the old password is often what led here.
+	s.limits.login.Reset(loginKey(ip, strings.ToLower(email)))
+
+	return nil
 }
 
 func (s *Service) sendVerification(ctx context.Context, user User) error {
@@ -461,11 +471,18 @@ func (s *Service) resendVerification(ctx context.Context, user User) error {
 	return nil
 }
 
-func (s *Service) verifyEmail(ctx context.Context, token string) error {
+// verifyEmail needs user to be signed in to the account of the link. Otherwise
+// the mailbox's owner could confirm an account that someone else made with their
+// address and still holds the password of.
+func (s *Service) verifyEmail(ctx context.Context, user User, token string) error {
 	return s.DB.Unscoped(ctx, func(tx pgx.Tx) error {
 		userID, err := s.useEmailToken(ctx, tx, token, purposeVerify)
 		if err != nil {
 			return err
+		}
+
+		if userID != user.ID {
+			return errWrongAccount // Rolls back, so the link still works.
 		}
 
 		_, err = tx.Exec(ctx, `

@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
 import { useLocation } from 'react-router-dom'
 import { forgotPassword, resetPassword, verifyEmail } from '../api/client'
-import { useRefreshMe } from '../api/session'
+import { useMe, useRefreshMe } from '../api/session'
 import { onSubmit } from '../lib/forms'
-import { Button, ErrorNote, Field, LinkButton, Notice, Page, TextLink } from '../ui'
+import { Button, ErrorNote, Field, LinkButton, Loading, LoadError, Notice, Page, TextLink } from '../ui'
 
 export function ForgotPasswordPage() {
   const request = useMutation({ mutationFn: forgotPassword })
@@ -71,7 +71,21 @@ export function ResetPasswordPage() {
 export function VerifyEmailPage() {
   const token = useLocation().hash.slice(1)
   const refreshMe = useRefreshMe()
+  const me = useMe()
   const verify = useMutation({ mutationFn: verifyEmail, onSuccess: refreshMe })
+
+  if (me.isPending) return <Loading />
+  if (me.data === undefined) return <LoadError error={me.error!} retry={() => void me.refetch()} />
+  if (me.data === null) {
+    return (
+      <Page title="Xác minh email">
+        <p>Hãy đăng nhập vào tài khoản cần xác minh. Nếu bạn không tạo tài khoản này, hãy bỏ qua email.</p>
+        <LinkButton to="/dang-nhap" state={{ from: `/xac-minh-email#${token}` }} className="w-full">
+          Đăng nhập
+        </LinkButton>
+      </Page>
+    )
+  }
 
   return (
     <Page title="Xác minh email">

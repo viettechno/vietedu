@@ -315,6 +315,16 @@ func (s *Service) storeInvitation(ctx context.Context, tx pgx.Tx, orgID, userID 
 		return err
 	}
 
+	// A teacher working alone has no staff screen, so nobody could be managed there.
+	var kind string
+	if err := tx.QueryRow(ctx, `SELECT kind FROM identity.organizations WHERE id = $1`, orgID).Scan(&kind); err != nil {
+		return fmt.Errorf("read organization: %w", err)
+	}
+
+	if kind != kindCenter {
+		return httpapi.ErrConflict
+	}
+
 	if err := checkAssignable(ctx, tx, actor, created.Role); err != nil {
 		return err
 	}
@@ -339,16 +349,8 @@ func (s *Service) storeInvitation(ctx context.Context, tx pgx.Tx, orgID, userID 
 // checkInvitee refuses someone who already works here, and makes room for a new
 // invitation by revoking the open one.
 func (s *Service) checkInvitee(ctx context.Context, tx pgx.Tx, actor Member, email string) error {
-	var already bool
-	if err := tx.QueryRow(ctx, `
-		SELECT EXISTS (SELECT FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id
-			WHERE m.organization_id = $1 AND m.status = 'ACTIVE' AND lower(u.email) = $2)`,
-		actor.OrganizationID, email).Scan(&already); err != nil {
-		return fmt.Errorf("look for the member: %w", err)
-	}
-
-	if already {
-		return errAlreadyMember
+	if err := checkReturning(ctx, tx, actor, email); err != nil {
+		return err
 	}
 
 	var open uuid.UUID
@@ -366,6 +368,36 @@ func (s *Service) checkInvitee(ctx context.Context, tx pgx.Tx, actor Member, ema
 	}
 
 	return s.withdraw(ctx, tx, actor, open)
+}
+
+// checkReturning refuses a current member, and a former one whom the actor could
+// not bring back from the staff list either.
+func checkReturning(ctx context.Context, tx pgx.Tx, actor Member, email string) error {
+	var id uuid.UUID
+
+	err := tx.QueryRow(ctx, `
+		SELECT m.id FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id
+		WHERE m.organization_id = $1 AND lower(u.email) = $2`, actor.OrganizationID, email).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("look for the member: %w", err)
+	}
+
+	member, err := findStaff(ctx, tx, actor, id)
+
+	switch {
+	case err != nil:
+		return err
+	case member.Status == statusActive:
+		return errAlreadyMember
+	case !member.Editable:
+		return httpapi.ErrForbidden
+	default:
+		return nil
+	}
 }
 
 func (s *Service) revokeInvitation(ctx context.Context, user User, orgID, id uuid.UUID) error {

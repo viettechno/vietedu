@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
 )
@@ -29,6 +30,8 @@ const (
 
 	minPassword = 8
 	maxPassword = 128
+	// Well above maxPassword accented letters typed with separate tone marks.
+	maxPasswordBytes = 2 << 10
 )
 
 var (
@@ -44,7 +47,12 @@ var commonPasswords = []string{
 	"matkhau123", "matkhau1", "anhyeuem", "emyeuanh", "yeuemnhieu", "vietnam123", "giaovien", "giaovien123",
 }
 
+// normalize gives an accented letter one encoding. Keyboards differ: some send
+// it whole, others as a letter followed by its marks.
+func normalize(password string) string { return norm.NFC.String(password) }
+
 func checkPassword(password string) error {
+	password = normalize(password)
 	length := utf8.RuneCountInString(password)
 
 	switch {
@@ -77,7 +85,7 @@ func (h hasher) derive(ctx context.Context, password string, salt []byte, memory
 
 	defer func() { <-h.slots }()
 
-	return argon2.IDKey([]byte(password), salt, iterations, memory, threads, argonKey), nil
+	return argon2.IDKey([]byte(normalize(password)), salt, iterations, memory, threads, argonKey), nil
 }
 
 func (h hasher) hash(ctx context.Context, password string) (string, error) {

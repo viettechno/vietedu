@@ -36,7 +36,8 @@ export function useLogout() {
 /** Puts a new or changed organization into the list of the signed-in user. */
 export function useStoreMembership() {
   const client = useQueryClient()
-  return (membership: Membership) =>
+  return async (membership: Membership) => {
+    await client.cancelQueries({ queryKey: meKey })
     client.setQueryData<Me | null>(
       meKey,
       (me) =>
@@ -48,6 +49,7 @@ export function useStoreMembership() {
           ].sort((a, b) => a.organization_name.localeCompare(b.organization_name, 'vi')),
         },
     )
+  }
 }
 
 export function useRefreshMe() {

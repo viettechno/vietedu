@@ -139,10 +139,10 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 
 Đã có trong module `identity` và migration `000003_accounts`. Các điểm dưới đây là đề xuất, trừ mô hình quyền đã chốt.
 
-- **Đăng nhập** bằng email và mật khẩu. Phiên kéo dài 30 ngày và tự gia hạn khi còn dùng. Đặt lại mật khẩu thì mọi thiết bị bị đăng xuất.
+- **Đăng nhập** bằng email và mật khẩu. Phiên kéo dài 30 ngày và tự gia hạn khi còn dùng. Đặt lại mật khẩu thì mọi thiết bị bị đăng xuất. Muốn xác minh email phải đang đăng nhập đúng tài khoản đó, để chủ hộp thư không vô tình xác nhận tài khoản do người khác lập bằng email của mình.
 - **Quyền** của từng vai trò nằm trong `identity.role_permissions`, theo bảng ở PRD mục 4. Mỗi transaction của tổ chức gọi `identity.Authorize` trước tiên, nên thu hồi nhân viên, đổi vai trò hoặc tạm khóa trung tâm có hiệu lực ngay ở yêu cầu kế tiếp.
 - **Không cấp quyền cao hơn quyền của mình.** Quản trị chưa được ủy quyền tài chính thì không mời, đổi hay ngừng được kế toán; việc đó do chủ làm. Không ai tự đổi quyền của mình, và không ai đổi được chủ. Chưa có màn hình ủy quyền và chuyển quyền sở hữu.
-- **Lời mời** là link dùng một lần, hạn 7 ngày, gắn với một email. Người mời thấy link một lần để tự gửi qua Zalo; hệ thống chỉ gửi kèm email khi người mời đã xác minh email của mình. Ngừng hoặc đổi vai trò một người thì lời mời họ đã tạo, và lời mời đang chờ gửi cho họ, hết tác dụng.
+- **Lời mời** là link dùng một lần, hạn 7 ngày, gắn với một email, và chỉ trung tâm mới mời được. Người mời thấy link một lần để tự gửi qua Zalo; hệ thống chỉ gửi kèm email khi người mời đã xác minh email của mình. Ngừng hoặc đổi vai trò một người thì lời mời họ đã tạo, và lời mời đang chờ gửi cho họ, hết tác dụng.
 - **Token** trong link nằm sau dấu `#`, nên không vào log máy chủ. Database chỉ lưu dạng băm.
 - **Gửi email** đi qua interface `notify.Mailer`, hiện có bản SMTP. Khi chọn nhà cung cấp chỉ cần đổi cấu hình hoặc thêm một bản khác. Email được gửi ngay sau transaction, chưa qua River: nếu backend tắt đúng lúc thì email có thể mất và người dùng bấm gửi lại. Đưa River vào khi có việc nền không được phép mất.
 - **Giới hạn số lần thử** đếm trong bộ nhớ của một tiến trình. Chạy nhiều bản backend thì phải chuyển sang nơi dùng chung.

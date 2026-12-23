@@ -108,7 +108,7 @@ paths:
   /v1/auth/email/verify:
     post:
       operationId: verifyEmail
-      summary: Xác minh email bằng link
+      summary: Xác minh email bằng link, khi đang đăng nhập đúng tài khoản của link
       requestBody:
         required: true
         content:
@@ -118,7 +118,9 @@ paths:
         "204":
           description: Đã xác minh
         "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
         "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
         "429": { $ref: "#/components/responses/E429" }
   /v1/auth/email/resend:
     post:
@@ -223,7 +225,7 @@ paths:
       - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
     post:
       operationId: inviteStaff
-      summary: Mời nhân viên; mời lại cùng email thì link cũ hết tác dụng
+      summary: Mời nhân viên; mời lại cùng email thì link cũ hết tác dụng. Chỉ dành cho trung tâm
       requestBody:
         required: true
         content:

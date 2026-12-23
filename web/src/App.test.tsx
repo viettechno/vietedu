@@ -171,7 +171,7 @@ test('inviting shows the link once', async () => {
   press('Tạo lời mời')
 
   expect(await screen.findByLabelText('Link lời mời')).toHaveValue(link)
-  expect(screen.getByText(/đến hết 9\/1\/27/)).toBeInTheDocument() // Vietnam's date, not UTC's.
+  expect(screen.getByText(/đến 01:00 9\/1\/27/)).toBeInTheDocument() // Vietnam's date, not UTC's.
   expect(calls.find((call) => call.route.startsWith('POST'))?.body).toEqual({
     email: 'chi@example.test',
     role: 'RECEPTIONIST',
@@ -192,6 +192,23 @@ test('stopping someone asks first', async () => {
   await waitFor(() =>
     expect(calls).toContainEqual({ route: 'PATCH /v1/organizations/c1/staff/m2', body: { status: 'REVOKED' } }),
   )
+})
+
+test('the next person on a shared phone starts from home', async () => {
+  serve({
+    'GET /v1/me': [[200, me(center)]],
+    'POST /v1/auth/logout': [[204]],
+    'POST /v1/auth/login': [[200, me({ ...center, organization_id: 'c2', organization_name: 'Trung tâm khác' })]],
+  })
+  open('/noi-day/c1')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }))
+  await screen.findByRole('heading', { name: 'Đăng nhập' })
+  type('Email', 'binh@example.test')
+  type('Mật khẩu', 'mat khau')
+  press('Đăng nhập')
+
+  expect(await screen.findByText('Trung tâm khác')).toBeInTheDocument()
 })
 
 test('losing the role leaves the page', async () => {
