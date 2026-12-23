@@ -133,6 +133,9 @@ func TestEnsureAppLogin(t *testing.T) {
 
 	require.ErrorIs(t, db.EnsureAppLogin(ctx, deployer, "too_strong", "x"), db.ErrUnsafeLogin)
 	require.ErrorIs(t, db.EnsureAppLogin(ctx, deployer, "deployer", "x"), db.ErrUnsafeLogin, "the schema owner")
+	_, err = pg.Owner(t).Exec(ctx, `CREATE ROLE admin_site LOGIN IN ROLE vietedu_ops`)
+	require.NoError(t, err)
+	require.ErrorIs(t, db.EnsureAppLogin(ctx, deployer, "admin_site", "x"), db.ErrUnsafeLogin, "the internal admin site")
 	require.ErrorIs(t, db.EnsureAppLogin(ctx, deployer, "app", "mật khẩu"), db.ErrPasswordCharacters)
 }
 

@@ -11,8 +11,9 @@
 
 - Mọi truy vấn dữ liệu của tổ chức chạy trong `db.InOrg`. Không tự gọi `set_config`.
 - Migration đã vào `master` thì không sửa; thêm file mới, có cả `.up.sql` và `.down.sql`.
-- Bảng mới của tổ chức cần đủ: khóa chính `(organization_id, id)`, khóa ngoại ghép `organization_id`, `ENABLE` và `FORCE ROW LEVEL SECURITY`, policy theo `platform.current_org()`, và `GRANT` cho `vietedu_app`. Quyền không tự cấp cho bảng mới.
+- Bảng mới của tổ chức cần đủ: khóa chính `(organization_id, id)`, khóa ngoại ghép `organization_id`, `ENABLE` và `FORCE ROW LEVEL SECURITY`, policy `TO vietedu_app` theo `platform.current_org()`, và `GRANT` cho `vietedu_app`. Quyền không tự cấp cho bảng mới.
 - RLS không phân biệt người dùng trong cùng tổ chức. Phụ huynh chỉ xem con mình, giáo viên chỉ xem lớp mình là việc của code, và phải có kiểm thử.
+- Trang quản trị nội bộ kết nối bằng tài khoản thuộc `vietedu_ops`, không bao giờ thuộc `vietedu_app`. Bảng mới không cấp cho `vietedu_ops`, trừ khi nhân viên VietClass cần xem qua phiên hỗ trợ.
 
 ## Tiền và số buổi
 
