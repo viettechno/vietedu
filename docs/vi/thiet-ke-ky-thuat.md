@@ -154,7 +154,7 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 
 - **Bắt buộc** tên học sinh và một liên hệ phụ huynh có số điện thoại hoặc email. Mã học sinh để trống thì hệ thống đặt `HS0001`, `HS0002`…
 - **Ai thấy ai:** người có `student.view` thấy mọi học sinh. Người chỉ có `student.view_own` (giáo viên) thấy học sinh đang ghi danh ở lớp mình dạy, kể cả liên hệ phụ huynh. Mọi truy vấn đi qua `visibleStudents`.
-- **Hồ sơ có thể trùng** là cùng tên không dấu, và cùng ngày sinh hoặc cùng liên hệ. Hai ngày sinh khác nhau là hai em. Hệ thống chỉ cảnh báo, người dùng quyết định.
+- **Hồ sơ có thể trùng** là cùng tên không dấu, và cùng ngày sinh hoặc cùng liên hệ. Hai ngày sinh khác nhau và tên khác dấu (An, Ân) thì tính là hai em. Hệ thống chỉ cảnh báo, người dùng quyết định.
 - **Phụ huynh có nhiều con:** nhập cùng tên, số điện thoại và email thì các em dùng chung một liên hệ. Sửa liên hệ sẽ đổi cho mọi em, màn hình có báo trước.
 - **Đồng ý** chỉ thêm dòng, giữ tên và quan hệ của người trả lời lúc đó, và trỏ tới đúng phiên bản mẫu. Câu trả lời gần nhất là trạng thái hiện tại. Chỉ cha, mẹ hoặc người giám hộ đồng ý được. Nội dung mẫu ở `backend/internal/learning/consent_form_v1.txt` là **bản nháp, cần luật sư xem**; đổi nội dung thì thêm phiên bản mới.
 - **Từ chối hoặc rút đồng ý** hiện chỉ được ghi lại và cảnh báo. Có tự ngừng điểm danh và phiếu mới hay không (CON-04) thì còn chờ Akagi chốt; cột `processing_stopped_at` chưa dùng.

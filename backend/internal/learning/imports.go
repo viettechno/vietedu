@@ -133,7 +133,7 @@ func (s *Service) readUpload(w http.ResponseWriter, r *http.Request) (upload, er
 		return upload{}, r.Context().Err()
 	}
 
-	sheet, err := readSheet(bytes.NewReader(content))
+	sheet, err := readSheet(r.Context(), bytes.NewReader(content))
 	if err != nil {
 		return upload{}, err
 	}

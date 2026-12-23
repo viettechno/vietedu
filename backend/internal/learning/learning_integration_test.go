@@ -314,9 +314,17 @@ func TestPossibleDuplicate(t *testing.T) {
 	again["allow_duplicate"] = true
 	p.add(again)
 
+	corrected := newStudent("Nguyễn Hòa", "0912345678")
+	corrected["birth_date"] = "2015-02-01"
+	p.refused(http.StatusConflict, "possible_duplicate", "", http.MethodPost, p.org+"/students", corrected)
+
 	p.add(newStudent("Nguyễn Hòa", "0999999999"))
 
-	sibling := newStudent("Nguyễn Hoa", "0977777777")
+	sibling := newStudent("Nguyễn Hoa", "0999999998")
+	sibling["birth_date"] = "2016-01-02"
+	p.add(sibling)
+
+	sibling = newStudent("Nguyễn Hoá", "0999999998")
 	sibling["birth_date"] = "2017-01-02"
 	p.add(sibling)
 }

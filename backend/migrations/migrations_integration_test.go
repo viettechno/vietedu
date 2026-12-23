@@ -12,6 +12,7 @@ import (
 
 	"github.com/viettechno/vietedu/backend/internal/platform/db"
 	"github.com/viettechno/vietedu/backend/internal/platform/db/pgtest"
+	"github.com/viettechno/vietedu/backend/migrations"
 )
 
 //go:embed testdata/schema_checks.sql

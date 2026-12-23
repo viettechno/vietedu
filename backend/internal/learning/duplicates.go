@@ -3,6 +3,7 @@ package learning
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -92,15 +93,17 @@ func (k *knownStudents) addDraft(row int, draft studentDraft) {
 func (k *knownStudents) withCode(code string) *knownStudent { return k.byCode[code] }
 
 // like returns a student who may be the same person as draft: the same name
-// without accents, and the same birth date or contact. Two different birth
-// dates mean two people, such as siblings whose names differ only by accents.
+// without accents, and the same birth date or contact. With two different birth
+// dates, a contact counts only if the accents are equal too: An and Ân may be
+// siblings, but An twice is more likely one child whose birth date was corrected.
 func (k *knownStudents) like(draft studentDraft) *knownStudent {
 	for _, other := range k.byName[textinput.Key(draft.FullName)] {
-		if draft.BirthDate != "" && other.birthDate != "" {
-			if draft.BirthDate == other.birthDate {
-				return other
-			}
+		bothDates := draft.BirthDate != "" && other.birthDate != ""
+		if bothDates && draft.BirthDate == other.birthDate {
+			return other
+		}
 
+		if bothDates && !strings.EqualFold(draft.FullName, other.fullName) {
 			continue
 		}
 

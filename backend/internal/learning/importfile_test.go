@@ -3,6 +3,7 @@ package learning_test
 import (
 	"bytes"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,6 +77,57 @@ func TestReadSheetKeepsWhatIsNotADateOrPhone(t *testing.T) {
 	assert.Equal(t, "1e40000000", rows[4]["phone"])
 	assert.Equal(t, "02812345678", rows[3]["phone"], "a landline")
 	assert.Equal(t, "30.09", rows[3]["birth_date"])
+}
+
+func TestReadSheetFindsTheHeaderBelowALetterhead(t *testing.T) {
+	t.Parallel()
+
+	rows, err := learning.ReadCells(workbook(t,
+		[]any{"Địa chỉ:", "12 Lê Lợi", "Điện thoại:", "02812345678"},
+		[]any{"Họ tên", "Phụ huynh", "SĐT", "Đồng ý"},
+		[]any{"An", "Hoa", "0912345678", "Chưa"},
+	))
+	require.NoError(t, err)
+	assert.Equal(t, "An", rows[3]["full_name"])
+}
+
+func TestReadSheetKeepsCodesAsShown(t *testing.T) {
+	t.Parallel()
+
+	book := excelize.NewFile()
+	defer func() { _ = book.Close() }()
+
+	format := "000"
+	style, err := book.NewStyle(&excelize.Style{CustomNumFmt: &format})
+	require.NoError(t, err)
+	require.NoError(t, book.SetSheetRow("Sheet1", "A1", &[]any{"Mã học sinh", "Họ tên", "Phụ huynh", "SĐT", "Đồng ý"}))
+	require.NoError(t, book.SetSheetRow("Sheet1", "A2", &[]any{1, "An", "Hoa", "0912345678", "Chưa"}))
+	require.NoError(t, book.SetSheetRow("Sheet1", "A3", &[]any{202600000012, "Bình", "Hoa", "0912345678", "Chưa"}))
+	require.NoError(t, book.SetCellStyle("Sheet1", "A2", "A2", style))
+
+	file, err := book.WriteToBuffer()
+	require.NoError(t, err)
+
+	rows, err := learning.ReadCells(file)
+	require.NoError(t, err)
+	assert.Equal(t, "001", rows[2]["code"])
+	assert.Equal(t, "202600000012", rows[3]["code"])
+}
+
+// Many wide rows of long text must not keep the server busy.
+func TestReadSheetIsQuickToRefuse(t *testing.T) {
+	t.Parallel()
+
+	wide := make([]any, 16_384)
+	for i := range wide {
+		wide[i] = strings.Repeat("ế", 1000)
+	}
+
+	file := workbook(t, wide, wide, wide)
+	began := time.Now()
+	_, err := learning.ReadCells(file)
+	require.ErrorContains(t, err, "missing_columns")
+	assert.Less(t, time.Since(began), 5*time.Second)
 }
 
 func TestReadSheetNeverDropsASheet(t *testing.T) {

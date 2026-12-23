@@ -1,6 +1,9 @@
 package learning
 
-import "io"
+import (
+	"context"
+	"io"
+)
 
 // WriteTemplate exposes the import template to tests.
 var WriteTemplate = writeTemplate
@@ -10,7 +13,7 @@ const MaxFile = maxFile
 
 // ReadCells returns what an import reads from a file: row numbers and cells.
 func ReadCells(file io.Reader) (map[int]map[string]string, error) {
-	rows, err := readSheet(file)
+	rows, err := readSheet(context.Background(), file)
 	cells := map[int]map[string]string{}
 
 	for _, row := range rows {

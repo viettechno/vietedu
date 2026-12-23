@@ -1,11 +1,13 @@
 package learning
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,6 +23,10 @@ const (
 	maxImportRows  = 1000
 	maxScannedRows = 20_000 // with blank ones
 	maxHeaderRow   = 20
+	maxColumns     = 200
+	maxTitle       = 200 // bytes
+	maxSheets      = 50
+	maxReading     = 20 * time.Second
 	maxCell        = 4 * (maxEvidence + 1) // bytes, more than the longest field can take
 	// 1920 in Excel's day count. Smaller numbers are an age, a year or a mistake.
 	firstDay = 7306
@@ -132,15 +138,21 @@ func columnOf(header string) *importColumn {
 }
 
 func columnNamed(key string) *importColumn {
-	key = strings.Join(strings.Fields(headerMarks.ReplaceAllString(key, " ")), " ")
+	return columnsByName[strings.Join(strings.Fields(headerMarks.ReplaceAllString(key, " ")), " ")]
+}
+
+var columnsByName = func() map[string]*importColumn {
+	names := map[string]*importColumn{}
+
 	for i, column := range importColumns {
-		if key == textinput.Key(column.title) || contains(column.aliases, key) {
-			return &importColumns[i]
+		names[textinput.Key(column.title)] = &importColumns[i]
+		for _, alias := range column.aliases {
+			names[alias] = &importColumns[i]
 		}
 	}
 
-	return nil
-}
+	return names
+}()
 
 // sheetRow is one filled row: its number in Excel and its text by field.
 type sheetRow struct {
@@ -149,13 +161,16 @@ type sheetRow struct {
 }
 
 // readSheet reads the first sheet that has the template's columns.
-func readSheet(file io.Reader) (rows []sheetRow, err error) {
+func readSheet(ctx context.Context, file io.Reader) (rows []sheetRow, err error) {
 	// The file comes from outside, and a parser of this size may have gaps.
 	defer func() {
 		if recover() != nil {
 			rows, err = nil, errUnreadableFile
 		}
 	}()
+
+	ctx, cancel := context.WithTimeout(ctx, maxReading)
+	defer cancel()
 
 	book, err := excelize.OpenReader(file, excelize.Options{
 		RawCellValue: true, UnzipSizeLimit: maxUnpacked, UnzipXMLSizeLimit: maxUnpacked,
@@ -171,21 +186,26 @@ func readSheet(file io.Reader) (rows []sheetRow, err error) {
 		dates1904 = *props.Date1904
 	}
 
-	return findList(book, dates1904)
+	return findList(ctx, book, dates1904)
 }
 
 // findList returns the rows of the only sheet that lists students. Several such
 // sheets, one per class for example, are refused: reading only the first would
 // drop the others without anyone noticing.
-func findList(book *excelize.File, dates1904 bool) ([]sheetRow, error) {
+func findList(ctx context.Context, book *excelize.File, dates1904 bool) ([]sheetRow, error) {
 	var (
 		list    []sheetRow
 		failure error = errMissingColumns.On(fieldFullName)
 		found   bool
 	)
 
-	for _, sheet := range book.GetSheetList() {
-		rows, err := readRows(book, sheet, dates1904)
+	sheets := book.GetSheetList()
+	if len(sheets) > maxSheets {
+		return nil, errSeveralSheets
+	}
+
+	for _, sheet := range sheets {
+		rows, err := readRows(ctx, book, sheet, dates1904)
 
 		refusal, refused := errors.AsType[*httpapi.Error](err)
 		if refused && refusal.Code != errMissingColumns.Code {
@@ -209,7 +229,7 @@ func findList(book *excelize.File, dates1904 bool) ([]sheetRow, error) {
 }
 
 // readRows returns the rows under the header, also if a column is missing.
-func readRows(book *excelize.File, sheet string, dates1904 bool) ([]sheetRow, error) {
+func readRows(ctx context.Context, book *excelize.File, sheet string, dates1904 bool) ([]sheetRow, error) {
 	cursor, err := book.Rows(sheet)
 	if err != nil {
 		return nil, errMissingColumns.On(fieldFullName) // A chart sheet, for example.
@@ -223,7 +243,7 @@ func readRows(book *excelize.File, sheet string, dates1904 bool) ([]sheetRow, er
 	)
 
 	for number := 1; cursor.Next(); number++ {
-		if number > maxScannedRows {
+		if number > maxScannedRows || ctx.Err() != nil {
 			return nil, errTooManyRows
 		}
 
@@ -253,6 +273,7 @@ func readRows(book *excelize.File, sheet string, dates1904 bool) ([]sheetRow, er
 			return nil, errTooManyRows
 		}
 
+		restoreCode(book, sheet, row, columns)
 		rows = append(rows, row)
 	}
 
@@ -261,6 +282,28 @@ func readRows(book *excelize.File, sheet string, dates1904 bool) ([]sheetRow, er
 	}
 
 	return rows, missingColumn(columns)
+}
+
+// restoreCode turns a code that is stored as a number into what Excel shows: 1
+// with the format 000 is the code 001.
+func restoreCode(book *excelize.File, sheet string, row sheetRow, columns []*importColumn) {
+	if !digits.MatchString(row.cells[fieldCode]) {
+		return
+	}
+
+	at := slices.IndexFunc(columns, func(c *importColumn) bool { return c != nil && c.field == fieldCode })
+
+	cell, err := excelize.CoordinatesToCellName(at+1, row.number)
+	if err != nil {
+		return
+	}
+
+	shown, err := book.GetCellValue(sheet, cell, excelize.Options{RawCellValue: false})
+	if err != nil || strings.TrimSpace(shown) == "" || strings.ContainsAny(shown, ",.+") {
+		return // Shown as 1,000 or 1.2E+11, which nobody means as a code.
+	}
+
+	row.cells[fieldCode] = strings.TrimSpace(shown)
 }
 
 // readCells returns the filled cells that stand under a known column.
@@ -292,8 +335,12 @@ func cut(text string) string {
 func findHeader(cells []string) ([]*importColumn, error) {
 	columns, seen, repeated := make([]*importColumn, len(cells)), map[string]bool{}, ""
 
-	for i, cell := range cells {
-		if column := columnOf(cut(cell)); column != nil {
+	for i, cell := range cells[:min(len(cells), maxColumns)] {
+		if len(cell) > maxTitle {
+			continue
+		}
+
+		if column := columnOf(cell); column != nil {
 			if seen[column.field] {
 				repeated = column.field
 			}
@@ -302,12 +349,12 @@ func findHeader(cells []string) ([]*importColumn, error) {
 		}
 	}
 
-	// A title above the table can hold one of the names by chance.
-	if len(seen) < 2 {
+	// Lines above the table can hold some of the names: "Địa chỉ", "Điện thoại".
+	if len(seen) < 2 || !seen[fieldFullName] {
 		return nil, nil
 	}
 
-	if repeated != "" && seen[fieldFullName] {
+	if repeated != "" {
 		return nil, errRepeatedColumn.On(repeated)
 	}
 
@@ -339,6 +386,7 @@ func missingColumn(columns []*importColumn) error {
 }
 
 var (
+	digits   = regexp.MustCompile(`^[0-9]+$`)
 	lostZero = regexp.MustCompile(`^([1-9][0-9]{8}|2[0-9]{9})$`) // 10 digits for a landline
 	// How some programs write a number as long as a phone number.
 	exponent = regexp.MustCompile(`^[1-9](\.[0-9]{1,12})?[Ee]\+?(8|9|1[0-2])$`)
