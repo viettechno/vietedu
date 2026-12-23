@@ -30,5 +30,5 @@
 
 - Viết `api/openapi.yaml` và kiểm thử trước, rồi mới viết code. API nghiệp vụ nằm dưới `/v1`.
 - Pull request nhỏ, trong một module, vào `master`. Thay đổi ở tiền, phân quyền và migration cần một người khác duyệt.
-- Trước khi mở pull request: `make lint test-integration`.
+- Trước khi mở pull request: `make check` (mọi kiểm tra mà CI chạy).
 - Comment trong code Go viết bằng tiếng Anh; tài liệu và comment SQL viết bằng tiếng Việt.

@@ -12,10 +12,7 @@ concurrency:
 permissions:
   contents: read
 
-defaults:
-  run:
-    working-directory: backend
-
+# Mỗi job gọi đúng lệnh make mà `make check` chạy ở máy dev.
 jobs:
   test:
     name: Tests on PostgreSQL
@@ -26,8 +23,8 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
-      - run: go mod tidy -diff
-      - run: go test -race -tags=integration ./...
+      - run: make tidy-check
+      - run: make test-integration
 
   lint:
     name: Lint
@@ -38,10 +35,7 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
-      - uses: golangci/golangci-lint-action@v9
-        with:
-          version: v2.15.0
-          working-directory: backend
+      - run: make lint
 
   vulncheck:
     name: Vulnerability scan
@@ -52,17 +46,11 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
-      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - run: make vulncheck
 
   stack:
     name: Docker stack starts
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: .
     steps:
       - uses: actions/checkout@v7
-      - run: make up
-      - run: curl --fail --silent --show-error http://127.0.0.1:8090/readyz
-      - if: failure()
-        run: docker compose logs
+      - run: make smoke

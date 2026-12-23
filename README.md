@@ -12,17 +12,21 @@ Phần mềm quản lý lớp, điểm danh và học phí cho giáo viên và t
 Cần Docker. Muốn chạy hoặc kiểm thử backend ngoài Docker thì cần thêm Go 1.27.
 
 ```sh
-make up                                  # tạo .env, chạy PostgreSQL và backend
+make docker-up                           # tạo .env, chạy PostgreSQL và backend
 curl http://127.0.0.1:8090/readyz        # {"status":"ok"}
 ```
 
 | Lệnh | Việc |
 | --- | --- |
-| `make run` | Chạy backend ngoài Docker (dừng container backend trước: `docker compose stop backend`) |
-| `make test` | Kiểm thử nhanh, không cần Docker |
+| `make check` | Mọi kiểm tra mà CI chạy. Chạy trước khi mở pull request |
+| `make run` | Chạy backend ngoài Docker (dừng container backend trước: `make docker-down-backend`) |
+| `make test-unit` | Kiểm thử nhanh, không cần Docker |
 | `make test-integration` | Mọi kiểm thử, kể cả trên PostgreSQL thật |
-| `make lint` | golangci-lint |
-| `make reset` | Xóa database ở máy dev |
+| `make lint` | golangci-lint đúng phiên bản của CI, tự cài vào `./bin` ở lần đầu |
+| `make smoke` | Build image và chạy thử cả hệ thống trên database trống, không đụng dữ liệu dev |
+| `make docker-clean` | Xóa database ở máy dev |
+
+`make help` liệt kê mọi lệnh.
 
 ## Cấu trúc
 
