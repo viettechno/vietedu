@@ -1,0 +1,30 @@
+# Phục vụ file tĩnh và chuyển API sang backend, nên trình duyệt chỉ gọi một địa chỉ.
+# HTTPS và tên miền được cấu hình khi triển khai lên VM.
+:80 {
+	encode zstd gzip
+
+	header {
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	@api path /v1/* /readyz
+	handle @api {
+		reverse_proxy {$BACKEND_ADDR:backend:8080}
+	}
+
+	# Tên file có mã băm nên cache được lâu; file thiếu phải trả 404, không trả index.html.
+	handle /assets/* {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		root * /srv
+		header Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}

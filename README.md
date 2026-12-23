@@ -9,19 +9,23 @@ Phần mềm quản lý lớp, điểm danh và học phí cho giáo viên và t
 
 ## Chạy ở máy dev
 
-Cần Docker. Muốn chạy hoặc kiểm thử backend ngoài Docker thì cần thêm Go 1.27.
+Cần Docker. Muốn chạy hoặc kiểm thử ngoài Docker thì cần thêm Go 1.27 và Node 26.
 
 ```sh
-make docker-up                           # tạo .env, chạy PostgreSQL và backend
-curl http://127.0.0.1:8090/readyz        # {"status":"ok"}
+make docker-up    # tạo .env, chạy PostgreSQL, backend và web
 ```
+
+Rồi mở http://127.0.0.1:8091.
 
 | Lệnh | Việc |
 | --- | --- |
 | `make check` | Mọi kiểm tra mà CI chạy. Chạy trước khi mở pull request |
 | `make run` | Chạy backend ngoài Docker (dừng container backend trước: `make docker-down-backend`) |
+| `make run-web` | Chạy web có tự tải lại khi sửa code |
+| `make api` | Sinh lại kiểu TypeScript sau khi sửa `api/openapi.yaml` |
 | `make test-unit` | Kiểm thử nhanh, không cần Docker |
 | `make test-integration` | Mọi kiểm thử, kể cả trên PostgreSQL thật |
+| `make test-web`, `make lint-web` | Kiểm thử và kiểm tra code web |
 | `make lint` | golangci-lint đúng phiên bản của CI, tự cài vào `./bin` ở lần đầu |
 | `make smoke` | Build image và chạy thử cả hệ thống trên database trống, không đụng dữ liệu dev |
 | `make docker-clean` | Xóa database ở máy dev |
@@ -35,10 +39,11 @@ api/openapi.yaml          hợp đồng API, viết trước code
 backend/cmd/server        chương trình chạy
 backend/internal/         identity, learning, finance, bankfeed, notify (nghiệp vụ), platform (dùng chung)
 backend/migrations/       migration SQL, nhúng vào chương trình
+web/                      ứng dụng web: React, Vite, Tailwind; Caddy phục vụ
 docs/vi/                  tài liệu thiết kế
 ```
 
-Phần web, triển khai lên VM và sao lưu chưa có.
+Trang giới thiệu (Astro), triển khai lên VM và sao lưu chưa có.
 
 ## Database
 

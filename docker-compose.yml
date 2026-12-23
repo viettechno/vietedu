@@ -1,4 +1,4 @@
-# Môi trường máy dev: PostgreSQL và backend. Chép .env.example thành .env trước khi chạy.
+# Môi trường máy dev: PostgreSQL, backend và ứng dụng web. Chép .env.example thành .env trước khi chạy.
 # Cổng mặc định khác vietgara-backend để chạy được cả hai cùng lúc.
 name: vietedu
 
@@ -37,6 +37,15 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8090}:8080"
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8091}:80"
 
 volumes:
   pgdata:
