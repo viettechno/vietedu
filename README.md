@@ -1,1 +1,47 @@
-# vietedu
+# VietEdu
+
+Phần mềm quản lý lớp, điểm danh và học phí cho giáo viên và trung tâm tại Việt Nam.
+
+- [PRD v1.2](docs/vi/prd-v1.2.md)
+- [Thiết kế kỹ thuật và kế hoạch 4 tuần](docs/vi/thiet-ke-ky-thuat.md)
+- [Phiên bản công nghệ](docs/vi/phien-ban.md)
+- [Quy tắc khi viết code](AGENTS.md), cho cả người và AI agent
+
+## Chạy ở máy dev
+
+Cần Docker. Muốn chạy hoặc kiểm thử backend ngoài Docker thì cần thêm Go 1.27.
+
+```sh
+make docker-up                           # tạo .env, chạy PostgreSQL và backend
+curl http://127.0.0.1:8090/readyz        # {"status":"ok"}
+```
+
+| Lệnh | Việc |
+| --- | --- |
+| `make check` | Mọi kiểm tra mà CI chạy. Chạy trước khi mở pull request |
+| `make run` | Chạy backend ngoài Docker (dừng container backend trước: `make docker-down-backend`) |
+| `make test-unit` | Kiểm thử nhanh, không cần Docker |
+| `make test-integration` | Mọi kiểm thử, kể cả trên PostgreSQL thật |
+| `make lint` | golangci-lint đúng phiên bản của CI, tự cài vào `./bin` ở lần đầu |
+| `make smoke` | Build image và chạy thử cả hệ thống trên database trống, không đụng dữ liệu dev |
+| `make docker-clean` | Xóa database ở máy dev |
+
+`make help` liệt kê mọi lệnh.
+
+## Cấu trúc
+
+```
+api/openapi.yaml          hợp đồng API, viết trước code
+backend/cmd/server        chương trình chạy
+backend/internal/         identity, learning, finance, bankfeed, notify (nghiệp vụ), platform (dùng chung)
+backend/migrations/       migration SQL, nhúng vào chương trình
+docs/vi/                  tài liệu thiết kế
+```
+
+Phần web, triển khai lên VM và sao lưu chưa có.
+
+## Database
+
+Migration chạy bằng tài khoản chủ schema. Backend kết nối bằng tài khoản khác, thuộc role `vietedu_app`, nên luôn chịu row-level security: transaction không khai báo tổ chức thì không thấy dữ liệu của tổ chức nào.
+
+Nếu backend bị tắt ngang lúc đang chạy migration, lần chạy sau sẽ dừng với lỗi `Dirty database version N`. PostgreSQL đã tự hủy phần dở dang của migration đó, trừ khi file có lệnh `COMMIT` hoặc `CONCURRENTLY`. Kiểm tra lại, chạy `make migrate-force VERSION=<N-1>`, rồi khởi động lại backend. Nếu `N` là 1 thì dùng `VERSION=-1`.

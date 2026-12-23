@@ -1,0 +1,29 @@
+.DEFAULT_GOAL := help
+
+# Tên lệnh theo vietgara-backend. Chạy từ thư mục gốc của repo.
+include make/install.mk
+include make/test.mk
+include make/lint.mk
+include make/docker.mk
+include make/migrate.mk
+include make/build.mk
+
+.PHONY: help run check
+
+.env:
+	cp .env.example .env
+
+help: ## Liệt kê các lệnh
+	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-24s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+run: docker-up-pgsql ## Chạy backend ngoài Docker, dùng .env
+	set -a; . ./.env; set +a; cd backend && go run ./cmd/server
+
+# Chạy lần lượt, kể cả khi gọi make -j: các bước cùng dùng Docker.
+check: ## Mọi kiểm tra mà CI chạy (cần Docker và Go)
+	@$(MAKE) --no-print-directory tidy-check
+	@$(MAKE) --no-print-directory lint
+	@$(MAKE) --no-print-directory test-integration
+	@$(MAKE) --no-print-directory vulncheck
+	@$(MAKE) --no-print-directory smoke
+	@echo "✓ Đạt mọi kiểm tra của CI"

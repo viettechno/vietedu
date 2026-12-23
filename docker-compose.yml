@@ -1,0 +1,42 @@
+# Môi trường máy dev: PostgreSQL và backend. Chép .env.example thành .env trước khi chạy.
+# Cổng mặc định khác vietgara-backend để chạy được cả hai cùng lúc.
+name: vietedu
+
+services:
+  pgsql:
+    image: postgres:19.0
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5442}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # -h: máy chủ tạm lúc khởi tạo chỉ nghe socket, nên không bị báo sẵn sàng sớm.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    stop_grace_period: 45s   # dài hơn shutdownTimeout của backend, để request đang chạy kịp xong
+    depends_on:
+      pgsql:
+        condition: service_healthy
+    environment:
+      RUN_MIGRATIONS: "true"
+      MIGRATION_DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@pgsql:5432/${POSTGRES_DB}?sslmode=disable
+      APP_DB_USER: ${APP_DB_USER}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      DATABASE_URL: postgres://${APP_DB_USER}:${APP_DB_PASSWORD}@pgsql:5432/${POSTGRES_DB}?sslmode=disable
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8090}:8080"
+
+volumes:
+  pgdata:

@@ -1,0 +1,128 @@
+// Command server runs the VietEdu backend.
+//
+//	server           serve the API (applies migrations first when RUN_MIGRATIONS=true)
+//	server migrate   apply migrations, then exit
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/viettechno/vietedu/backend/internal/platform/config"
+	"github.com/viettechno/vietedu/backend/internal/platform/db"
+	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+)
+
+const (
+	readHeaderTimeout = 5 * time.Second
+	requestTimeout    = 30 * time.Second
+	idleTimeout       = 2 * time.Minute
+	shutdownTimeout   = requestTimeout + 5*time.Second // docker-compose.yml waits longer than this.
+)
+
+var errUsage = errors.New("usage: server [migrate]")
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err := run(ctx, os.Args[1:])
+
+	stop()
+
+	if err != nil {
+		slog.Error("server stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, args []string) error {
+	migrateOnly := len(args) == 1 && args[0] == "migrate"
+	if len(args) > 0 && !migrateOnly {
+		return errUsage
+	}
+
+	cfg, err := config.Load(func(key string) string {
+		if key == "RUN_MIGRATIONS" && migrateOnly {
+			return "true"
+		}
+
+		return os.Getenv(key)
+	})
+	if err != nil {
+		return err
+	}
+
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	slog.SetDefault(logger)
+
+	if cfg.RunMigrations {
+		if err := migrate(ctx, cfg); err != nil {
+			return err
+		}
+
+		logger.InfoContext(ctx, "migrations applied")
+	}
+
+	if migrateOnly {
+		return nil
+	}
+
+	return serve(ctx, cfg, logger)
+}
+
+func migrate(ctx context.Context, cfg config.Config) error {
+	if err := db.MigrateUp(cfg.MigrationDatabaseURL); err != nil {
+		return err
+	}
+
+	if cfg.AppDBUser == "" {
+		return nil
+	}
+
+	return db.EnsureAppLogin(ctx, cfg.MigrationDatabaseURL, cfg.AppDBUser, cfg.AppDBPassword)
+}
+
+func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
+	database, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+
+	server := &http.Server{
+		Addr:              cfg.HTTPAddr,
+		Handler:           httpapi.New(logger, database),
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       requestTimeout,
+		WriteTimeout:      requestTimeout,
+		IdleTimeout:       idleTimeout,
+	}
+
+	failed := make(chan error, 1)
+
+	go func() { failed <- server.ListenAndServe() }()
+
+	logger.InfoContext(ctx, "listening", "addr", cfg.HTTPAddr)
+
+	select {
+	case err := <-failed:
+		return fmt.Errorf("listen: %w", err)
+	case <-ctx.Done():
+	}
+
+	// The signal already cancelled ctx; requests in flight get their own deadline.
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	defer cancel()
+
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shut down: %w", err)
+	}
+
+	return nil
+}

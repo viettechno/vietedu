@@ -1,0 +1,41 @@
+openapi: 3.1.0
+info:
+  title: VietEdu API
+  version: 0.1.0
+  description: >
+    Hợp đồng API, viết trước khi viết code. API nghiệp vụ nằm dưới /v1.
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Tiến trình đang chạy
+      responses:
+        "200":
+          description: Đang chạy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+  /readyz:
+    get:
+      operationId: getReadiness
+      summary: Sẵn sàng nhận yêu cầu, kể cả kết nối database
+      responses:
+        "200":
+          description: Sẵn sàng
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+        "503":
+          description: Chưa kết nối được database
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+components:
+  schemas:
+    Status:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, unavailable]
