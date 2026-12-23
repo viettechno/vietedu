@@ -36,8 +36,11 @@ services:
       DATABASE_URL: postgres://${APP_DB_USER}:${APP_DB_PASSWORD}@pgsql:5432/${POSTGRES_DB}?sslmode=disable
       LOG_LEVEL: ${LOG_LEVEL:-info}
       PUBLIC_URL: http://127.0.0.1:${WEB_PORT:-8091}
-      SMTP_ADDR: mailpit:1025
-      MAIL_FROM: VietEdu <no-reply@vietedu.test>
+      MAIL_PROVIDER: smtp
+      MAIL_FROM_ADDRESS: no-reply@vietedu.test
+      MAIL_FROM_NAME: VietEdu
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8090}:8080"
 

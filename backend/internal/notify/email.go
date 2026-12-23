@@ -27,8 +27,7 @@ type Email struct {
 	Text    string
 }
 
-// Mailer sends emails. The provider is not chosen yet, so callers must not
-// depend on more than this.
+// Mailer sends emails: SMTP or Mailjet.
 type Mailer interface {
 	Send(ctx context.Context, email Email) error
 }
@@ -38,7 +37,7 @@ type SMTP struct {
 	Addr     string // host:port, plain or STARTTLS
 	Username string // empty = no login
 	Password string
-	From     string // "Name <address>"
+	From     mail.Address
 }
 
 // Send delivers one email. A login needs STARTTLS unless the server is local.
@@ -59,11 +58,6 @@ func (s SMTP) Send(ctx context.Context, email Email) error {
 }
 
 func (s SMTP) send(ctx context.Context, email Email) error {
-	from, err := mail.ParseAddress(s.From)
-	if err != nil {
-		return err
-	}
-
 	host, _, err := net.SplitHostPort(s.Addr)
 	if err != nil {
 		return err
@@ -88,7 +82,7 @@ func (s SMTP) send(ctx context.Context, email Email) error {
 		return err
 	}
 
-	if err := client.Mail(from.Address); err != nil {
+	if err := client.Mail(s.From.Address); err != nil {
 		return err
 	}
 
@@ -101,7 +95,7 @@ func (s SMTP) send(ctx context.Context, email Email) error {
 		return err
 	}
 
-	if _, err := body.Write(message(from, email)); err != nil {
+	if _, err := body.Write(message(s.From, email)); err != nil {
 		return err
 	}
 
@@ -129,12 +123,12 @@ func (s SMTP) signIn(client *smtp.Client, host string) error {
 	return client.Auth(smtp.PlainAuth("", s.Username, s.Password, host))
 }
 
-func message(from *mail.Address, email Email) []byte {
+func message(from mail.Address, email Email) []byte {
 	var out bytes.Buffer
 
 	// Encoding the subject also keeps a line break in it from adding a header.
 	fmt.Fprintf(&out, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\n",
-		from, (&mail.Address{Address: email.To}).String(),
+		from.String(), (&mail.Address{Address: email.To}).String(),
 		mime.QEncoding.Encode("utf-8", email.Subject), time.Now().Format(time.RFC1123Z))
 	out.WriteString("MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n" +
 		"Content-Transfer-Encoding: quoted-printable\r\n\r\n")

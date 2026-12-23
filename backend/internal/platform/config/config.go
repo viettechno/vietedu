@@ -13,6 +13,15 @@ import (
 // ErrPublicURL reports a PUBLIC_URL that links and cookies cannot be built on.
 var ErrPublicURL = errors.New("PUBLIC_URL must look like https://app.example.vn, without a path")
 
+// ErrMailProvider reports a MAIL_PROVIDER the server does not know.
+var ErrMailProvider = errors.New("MAIL_PROVIDER must be smtp, mailjet or empty")
+
+// The values of MAIL_PROVIDER.
+const (
+	MailSMTP    = "smtp"
+	MailMailjet = "mailjet"
+)
+
 // ErrMissing reports a required variable that is not set.
 var ErrMissing = errors.New("missing environment variable")
 
@@ -38,12 +47,17 @@ type Config struct {
 	// cookies are HTTPS-only. It has no trailing slash.
 	PublicURL string
 
-	// SMTPAddr (host:port) is empty while there is no email provider: the server
-	// then sends no email.
-	SMTPAddr     string
-	SMTPUsername string
-	SMTPPassword string
-	MailFrom     string
+	// MailProvider is MailSMTP (Mailpit on a developer's machine), MailMailjet
+	// (real delivery), or empty: the server then sends no email.
+	MailProvider     string
+	MailFromAddress  string
+	MailFromName     string
+	SMTPHost         string
+	SMTPPort         string
+	SMTPUsername     string
+	SMTPPassword     string
+	MailjetAPIKey    string
+	MailjetSecretKey string
 }
 
 // Load reads the configuration through getenv (os.Getenv in production).
@@ -55,10 +69,15 @@ func Load(getenv func(string) string) (Config, error) {
 		AppDBUser:            getenv("APP_DB_USER"),
 		AppDBPassword:        getenv("APP_DB_PASSWORD"),
 		PublicURL:            strings.TrimSuffix(getenv("PUBLIC_URL"), "/"),
-		SMTPAddr:             getenv("SMTP_ADDR"),
+		MailProvider:         getenv("MAIL_PROVIDER"),
+		MailFromAddress:      getenv("MAIL_FROM_ADDRESS"),
+		MailFromName:         getenv("MAIL_FROM_NAME"),
+		SMTPHost:             getenv("SMTP_HOST"),
+		SMTPPort:             getenv("SMTP_PORT"),
 		SMTPUsername:         getenv("SMTP_USERNAME"),
 		SMTPPassword:         getenv("SMTP_PASSWORD"),
-		MailFrom:             getenv("MAIL_FROM"),
+		MailjetAPIKey:        getenv("MAILJET_API_KEY"),
+		MailjetSecretKey:     getenv("MAILJET_SECRET_KEY"),
 	}
 
 	if cfg.HTTPAddr == "" {
@@ -83,17 +102,24 @@ func Load(getenv func(string) string) (Config, error) {
 	return cfg, cfg.check()
 }
 
+// setting is a required variable and whether it is missing.
+type setting struct {
+	name    string
+	missing bool
+}
+
 func (cfg Config) check() error {
-	for _, required := range []struct {
-		name    string
-		missing bool
-	}{
+	mail, err := cfg.mailSettings()
+	if err != nil {
+		return err
+	}
+
+	for _, required := range append([]setting{
 		{"DATABASE_URL", cfg.DatabaseURL == ""},
 		{"MIGRATION_DATABASE_URL", cfg.RunMigrations && cfg.MigrationDatabaseURL == ""},
 		{"APP_DB_PASSWORD", cfg.AppDBUser != "" && cfg.AppDBPassword == ""},
 		{"PUBLIC_URL", cfg.PublicURL == ""},
-		{"MAIL_FROM", cfg.SMTPAddr != "" && cfg.MailFrom == ""},
-	} {
+	}, mail...) {
 		if required.missing {
 			return fmt.Errorf("%w: %s", ErrMissing, required.name)
 		}
@@ -106,4 +132,23 @@ func (cfg Config) check() error {
 	}
 
 	return nil
+}
+
+func (cfg Config) mailSettings() ([]setting, error) {
+	from := setting{"MAIL_FROM_ADDRESS", cfg.MailFromAddress == ""}
+
+	switch cfg.MailProvider {
+	case "":
+		return nil, nil
+	case MailSMTP:
+		return []setting{from, {"SMTP_HOST", cfg.SMTPHost == ""}, {"SMTP_PORT", cfg.SMTPPort == ""}}, nil
+	case MailMailjet:
+		return []setting{
+			from,
+			{"MAILJET_API_KEY", cfg.MailjetAPIKey == ""},
+			{"MAILJET_SECRET_KEY", cfg.MailjetSecretKey == ""},
+		}, nil
+	default:
+		return nil, ErrMailProvider
+	}
 }

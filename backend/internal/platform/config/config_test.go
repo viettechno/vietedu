@@ -32,7 +32,9 @@ func TestLoadRejectsIncompleteSettings(t *testing.T) {
 		"migrations without owner": {"DATABASE_URL": "x", "RUN_MIGRATIONS": "true"},
 		"login without password":   {"DATABASE_URL": "x", "APP_DB_USER": "app"},
 		"no public address":        {"DATABASE_URL": "x"},
-		"mail without a sender":    {"DATABASE_URL": "x", "PUBLIC_URL": "http://localhost", "SMTP_ADDR": "mail:25"},
+		"mail without a sender":    {"DATABASE_URL": "x", "PUBLIC_URL": "http://localhost", "MAIL_PROVIDER": "smtp", "SMTP_HOST": "mail", "SMTP_PORT": "25"},
+		"SMTP without a server":    {"DATABASE_URL": "x", "PUBLIC_URL": "http://localhost", "MAIL_PROVIDER": "smtp", "MAIL_FROM_ADDRESS": "a@example.test"},
+		"Mailjet without a secret": {"DATABASE_URL": "x", "PUBLIC_URL": "http://localhost", "MAIL_PROVIDER": "mailjet", "MAIL_FROM_ADDRESS": "a@example.test", "MAILJET_API_KEY": "key"},
 	} {
 		_, err := load(env)
 		require.ErrorIs(t, err, config.ErrMissing, name)
@@ -42,6 +44,9 @@ func TestLoadRejectsIncompleteSettings(t *testing.T) {
 		_, err := load(map[string]string{"DATABASE_URL": "x", key: "nonsense"})
 		require.ErrorContains(t, err, key)
 	}
+
+	_, err := load(map[string]string{"DATABASE_URL": "x", "PUBLIC_URL": "http://localhost", "MAIL_PROVIDER": "pigeon"})
+	require.ErrorIs(t, err, config.ErrMailProvider)
 
 	for _, address := range []string{"app.example.test", "ftp://app.example.test", "https://app.example.test/app"} {
 		_, err := load(map[string]string{"DATABASE_URL": "x", "PUBLIC_URL": address})

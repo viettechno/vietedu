@@ -141,10 +141,10 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 
 - **Đăng nhập** bằng email và mật khẩu. Phiên kéo dài 30 ngày và tự gia hạn khi còn dùng. Đặt lại mật khẩu thì mọi thiết bị bị đăng xuất. Muốn xác minh email phải đang đăng nhập đúng tài khoản đó, để chủ hộp thư không vô tình xác nhận tài khoản do người khác lập bằng email của mình.
 - **Quyền** của từng vai trò nằm trong `identity.role_permissions`, theo bảng ở PRD mục 4. Mỗi transaction của tổ chức gọi `identity.Authorize` trước tiên, nên thu hồi nhân viên, đổi vai trò hoặc tạm khóa trung tâm có hiệu lực ngay ở yêu cầu kế tiếp.
-- **Không cấp quyền cao hơn quyền của mình.** Quản trị chưa được ủy quyền tài chính thì không mời, đổi hay ngừng được kế toán; việc đó do chủ làm. Không ai tự đổi quyền của mình, và không ai đổi được chủ. Chưa có màn hình ủy quyền và chuyển quyền sở hữu.
+- **Không cấp quyền cao hơn quyền của mình.** Quản trị chưa được ủy quyền tài chính thì không mời, đổi hay ngừng được kế toán; việc đó do chủ làm (đã duyệt 2026-12-24). Không ai tự đổi quyền của mình, và không ai đổi được chủ. Chưa có màn hình ủy quyền và chuyển quyền sở hữu.
 - **Lời mời** là link dùng một lần, hạn 7 ngày, gắn với một email, và chỉ trung tâm mới mời được. Người mời thấy link một lần để tự gửi qua Zalo; hệ thống chỉ gửi kèm email khi người mời đã xác minh email của mình. Ngừng hoặc đổi vai trò một người thì lời mời họ đã tạo, và lời mời đang chờ gửi cho họ, hết tác dụng.
 - **Token** trong link nằm sau dấu `#`, nên không vào log máy chủ. Database chỉ lưu dạng băm.
-- **Gửi email** đi qua interface `notify.Mailer`, hiện có bản SMTP. Khi chọn nhà cung cấp chỉ cần đổi cấu hình hoặc thêm một bản khác. Email được gửi ngay sau transaction, chưa qua River: nếu backend tắt đúng lúc thì email có thể mất và người dùng bấm gửi lại. Đưa River vào khi có việc nền không được phép mất.
+- **Gửi email** đi qua interface `notify.Mailer`, chọn bằng `MAIL_PROVIDER` như VietGara: `smtp` cho hộp thư giả ở máy dev, `mailjet` để gửi thật. Tắt theo dõi mở thư và bấm link của Mailjet, vì link chứa token dùng một lần. Email được gửi ngay sau transaction, chưa qua River: nếu backend tắt đúng lúc thì email có thể mất và người dùng bấm gửi lại. Đưa River vào khi có việc nền không được phép mất.
 - **Giới hạn số lần thử** đếm trong bộ nhớ của một tiến trình. Chạy nhiều bản backend thì phải chuyển sang nơi dùng chung.
 - Truy vấn viết trực tiếp bằng pgx, chưa dùng sqlc.
 
@@ -206,7 +206,7 @@ Một VM vẫn là một điểm hỏng: VM chết thì dịch vụ ngừng cho 
 - Mật khẩu băm bằng argon2id. Token phiên và link mời chỉ lưu dạng băm.
 - Log và báo lỗi không chứa tên, số điện thoại hay số tài khoản.
 - AI agent chỉ làm việc với dữ liệu giả, không có quyền vào VM thật hay bản sao lưu.
-- Email, theo dõi lỗi và CDN cũng có thể đưa dữ liệu ra nước ngoài. Bản dùng thử tự đặt phần theo dõi lỗi, chưa dùng CDN, và chọn dịch vụ email sau khi hỏi luật sư.
+- Email, theo dõi lỗi và CDN cũng có thể đưa dữ liệu ra nước ngoài. Bản dùng thử tự đặt phần theo dõi lỗi, chưa dùng CDN. Email gửi qua Mailjet, lưu ở Đức và Bỉ; cần hỏi luật sư về chuyển dữ liệu ra nước ngoài trước khi gửi cho người dùng thật.
 
 ## 5. Kế hoạch 4 tuần
 
@@ -287,5 +287,5 @@ Tách khi có dấu hiệu cụ thể, không tách theo lịch.
 
 - [ ] Ai giữ mảng A, B, C?
 - [ ] Nhà cung cấp VM và kho sao lưu nào, và ai đứng tên hợp đồng khi chưa có pháp nhân?
-- [ ] Dịch vụ email nào để xác minh tài khoản và đặt lại mật khẩu, cho nhân viên và phụ huynh?
+- [x] Dịch vụ email: Mailjet, như VietGara (2026-12-24). Còn cần tên miền gửi, khóa API và ý kiến luật sư.
 - [ ] Tên sản phẩm.

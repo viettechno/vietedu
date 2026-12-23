@@ -77,7 +77,7 @@ func TestSMTP(t *testing.T) {
 	t.Parallel()
 
 	addr, received := server(t, false)
-	mailer := notify.SMTP{Addr: addr, From: "VietEdu <no-reply@example.test>"}
+	mailer := notify.SMTP{Addr: addr, From: mail.Address{Name: "VietEdu", Address: "no-reply@example.test"}}
 	require.NoError(t, mailer.Send(t.Context(), notify.Email{
 		To: "nguoi@example.test", Subject: "Lời mời\r\nBcc: x@example.test", Text: "Chào bạn\n",
 	}))
@@ -99,7 +99,7 @@ func TestSMTPErrorsLeaveOutTheAddress(t *testing.T) {
 	t.Parallel()
 
 	addr, _ := server(t, true)
-	err := notify.SMTP{Addr: addr, From: "a@example.test"}.Send(t.Context(), notify.Email{To: "nguoi@example.test"})
+	err := notify.SMTP{Addr: addr, From: mail.Address{Address: "a@example.test"}}.Send(t.Context(), notify.Email{To: "nguoi@example.test"})
 	require.ErrorIs(t, err, notify.ErrSend)
 	assert.Contains(t, err.Error(), "550")
 	assert.NotContains(t, err.Error(), "nguoi")

@@ -17,7 +17,7 @@ make docker-up    # tạo .env, chạy PostgreSQL, backend, web và hộp thư g
 
 Rồi mở http://127.0.0.1:8091. Email hệ thống gửi (xác minh, đặt lại mật khẩu, lời mời) nằm trong hộp thư giả ở http://127.0.0.1:8092, không gửi ra ngoài.
 
-Backend cần `PUBLIC_URL` để tạo link. Khi `SMTP_ADDR` để trống, hệ thống không gửi email: lời mời vẫn dùng được bằng cách tự gửi link, còn quên mật khẩu thì chưa lấy lại được.
+Backend cần `PUBLIC_URL` để tạo link. Khi `MAIL_PROVIDER` để trống, hệ thống không gửi email: lời mời vẫn dùng được bằng cách tự gửi link, còn quên mật khẩu thì chưa lấy lại được.
 
 | Lệnh | Việc |
 | --- | --- |
@@ -33,6 +33,14 @@ Backend cần `PUBLIC_URL` để tạo link. Khi `SMTP_ADDR` để trống, hệ
 | `make docker-clean` | Xóa database ở máy dev |
 
 `make help` liệt kê mọi lệnh.
+
+### Gửi email thật bằng Mailjet
+
+Máy dev luôn dùng `MAIL_PROVIDER=smtp` với hộp thư giả. Trên máy chủ:
+
+1. Trong Mailjet, thêm tên miền gửi ở **Senders & domains**, rồi tạo bản ghi DNS SPF và DKIM mà Mailjet đưa ra, cùng một bản ghi DMARC. Mỗi tên miền chỉ được có một bản ghi SPF.
+2. Tạo cặp khóa API riêng cho từng môi trường, không dùng chung với VietGara.
+3. Đặt `MAIL_PROVIDER=mailjet`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `MAILJET_API_KEY` và `MAILJET_SECRET_KEY`. Không đưa khóa vào repo.
 
 ## Cấu trúc
 

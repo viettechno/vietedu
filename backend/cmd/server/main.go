@@ -9,7 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/mail"
 	"os"
 	"os/signal"
 	"syscall"
@@ -93,13 +95,21 @@ func migrate(ctx context.Context, cfg config.Config) error {
 }
 
 func mailer(ctx context.Context, cfg config.Config, logger *slog.Logger) notify.Mailer {
-	if cfg.SMTPAddr == "" {
-		logger.WarnContext(ctx, "SMTP_ADDR is not set: no email will be sent, and passwords cannot be reset")
+	from := mail.Address{Name: cfg.MailFromName, Address: cfg.MailFromAddress}
+
+	switch cfg.MailProvider {
+	case config.MailSMTP:
+		return notify.SMTP{
+			Addr:     net.JoinHostPort(cfg.SMTPHost, cfg.SMTPPort),
+			Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: from,
+		}
+	case config.MailMailjet:
+		return notify.Mailjet{APIKey: cfg.MailjetAPIKey, SecretKey: cfg.MailjetSecretKey, From: from}
+	default:
+		logger.WarnContext(ctx, "MAIL_PROVIDER is not set: no email will be sent, and passwords cannot be reset")
 
 		return nil
 	}
-
-	return notify.SMTP{Addr: cfg.SMTPAddr, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.MailFrom}
 }
 
 func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
