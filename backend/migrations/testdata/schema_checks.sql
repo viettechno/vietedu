@@ -1,0 +1,87 @@
+\set ON_ERROR_STOP 1
+\set QUIET 1
+CREATE SCHEMA t;
+-- helper: chạy một câu lệnh phải lỗi
+CREATE FUNCTION t.must_fail(q text, want text) RETURNS text LANGUAGE plpgsql AS $$
+BEGIN EXECUTE q; RAISE EXCEPTION 'KHONG LOI: %', q USING ERRCODE='XX999';
+EXCEPTION WHEN SQLSTATE 'XX999' THEN RAISE;
+WHEN OTHERS THEN IF SQLSTATE <> want THEN RAISE EXCEPTION 'loi khac % %: %', SQLSTATE, SQLERRM, q; END IF; RETURN 'ok '||want; END $$;
+CREATE FUNCTION t.eq(name text, a anyelement, b anyelement) RETURNS text LANGUAGE plpgsql AS $$
+BEGIN IF a IS DISTINCT FROM b THEN RAISE EXCEPTION '% : % <> %', name, a, b; END IF; RETURN 'ok '||name; END $$;
+GRANT USAGE ON SCHEMA t TO PUBLIC;
+INSERT INTO identity.users(id,email,display_name) VALUES ('00000000-0000-0000-0000-0000000000a1','a@x','A'),('00000000-0000-0000-0000-0000000000b1','b@x','B'),('00000000-0000-0000-0000-0000000000c1','p@x','PH');
+CREATE FUNCTION t.seed(o uuid, u uuid) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+ PERFORM set_config('app.org_id', o::text, false);
+ INSERT INTO identity.organizations(id,kind,name) VALUES (o,'CENTER','T');
+ INSERT INTO identity.branches VALUES (o,o,'MD',true);
+ INSERT INTO identity.memberships(organization_id,id,user_id,role) VALUES (o,o,u,'OWNER');
+ INSERT INTO learning.students(organization_id,id,home_branch_id,code,full_name) VALUES (o,o,o,'HS1','Em');
+ INSERT INTO learning.guardians(organization_id,id,full_name,phone) VALUES (o,o,'PH','09');
+ INSERT INTO learning.guardian_links(organization_id,student_id,guardian_id,relation,user_id,access_status) VALUES (o,o,o,'me','00000000-0000-0000-0000-0000000000c1','ACTIVE');
+ INSERT INTO learning.subjects VALUES (o,o,'Toan'); INSERT INTO learning.courses VALUES (o,o,o,'T6',24);
+ INSERT INTO finance.tuition_policies VALUES (o,o,'goi');
+ INSERT INTO finance.tuition_policy_versions(organization_id,id,policy_id,version,method,effective_from,amount,package_sessions) VALUES (o,o,o,1,'PACKAGE','2027-01-01',150000,12);
+ INSERT INTO learning.classes(organization_id,id,branch_id,course_id,name) VALUES (o,o,o,o,'6A');
+ INSERT INTO learning.enrollments(organization_id,id,class_id,student_id,status,starts_on) VALUES (o,o,o,o,'ACTIVE','2027-01-01');
+END $$;
+GRANT ALL ON ALL FUNCTIONS IN SCHEMA t TO PUBLIC;
+SET ROLE vietedu_app;
+\set A '''aaaaaaaa-0000-0000-0000-000000000000'''
+\set B '''bbbbbbbb-0000-0000-0000-000000000000'''
+SELECT t.seed(:B,'00000000-0000-0000-0000-0000000000b1');
+SELECT t.seed(:A,'00000000-0000-0000-0000-0000000000a1');
+-- ORG-01
+SELECT t.eq('ORG-01 chi thay 1 hoc sinh', (SELECT count(*) FROM learning.students), 1::bigint);
+SELECT t.must_fail('INSERT INTO identity.branches(organization_id,name) VALUES ('||quote_literal(:B)||',''x'')','42501');
+SELECT t.must_fail('INSERT INTO learning.classes(organization_id,branch_id,course_id,name) VALUES ('||quote_literal(:A)||','||quote_literal(:B)||','||quote_literal(:A)||',''x'')','23503');
+UPDATE learning.students SET full_name='hack' WHERE organization_id=:B;
+SET app.org_id='';
+SELECT t.eq('khong dat to chuc thi khong thay gi', (SELECT count(*) FROM learning.students), 0::bigint);
+SET app.user_id='00000000-0000-0000-0000-0000000000c1';
+SELECT t.eq('PAR-02 phu huynh thay hai to chuc', (SELECT count(*) FROM identity.organizations), 2::bigint);
+SET app.user_id=''; SET app.org_id='bbbbbbbb-0000-0000-0000-000000000000';
+SELECT t.eq('B khong bi sua', (SELECT full_name FROM learning.students), 'Em');
+SET app.org_id='aaaaaaaa-0000-0000-0000-000000000000';
+-- PKG: goi 12, 5 co mat 1 muon 1 phep 1 khong phep
+INSERT INTO finance.session_packages(organization_id,id,enrollment_id,seq,policy_version_id,sessions,unit_price) VALUES (:A,:A,:A,1,:A,12,150000);
+INSERT INTO finance.receivables(organization_id,branch_id,student_id,enrollment_id,package_id,kind,source_key,original_amount,calculation,status) VALUES (:A,:A,:A,:A,:A,'PACKAGE','package:1',12*150000,'{}','OPEN');
+SELECT t.must_fail('INSERT INTO finance.receivables(organization_id,branch_id,student_id,kind,source_key,original_amount,calculation) VALUES ('||quote_literal(:A)||','||quote_literal(:A)||','||quote_literal(:A)||',''PACKAGE'',''package:1'',1,''{}'')','23505');
+INSERT INTO finance.session_ledger_entries(organization_id,enrollment_id,package_id,delta,kind,source_key) VALUES (:A,:A,:A,12,'PURCHASE','purchase:1');
+INSERT INTO learning.class_sessions(organization_id,branch_id,class_id,planned_date,starts_at,ends_at) SELECT :A,:A,:A,d,d,d+interval '90 min' FROM generate_series('2027-01-01'::timestamptz,'2027-01-08','1 day') d;
+INSERT INTO learning.attendance_records(organization_id,session_id,student_id,enrollment_id,status)
+ SELECT :A,id,:A,:A,(ARRAY['PRESENT','PRESENT','PRESENT','PRESENT','PRESENT','LATE','EXCUSED','ABSENT'])[row_number() over (order by starts_at)] FROM learning.class_sessions;
+INSERT INTO finance.session_ledger_entries(organization_id,enrollment_id,package_id,delta,kind,attendance_id,source_key) SELECT :A,:A,:A,-1,'ATTEND',id,'attend:'||id||':v1' FROM learning.attendance_records WHERE status IN ('PRESENT','LATE');
+SELECT t.eq('PKG-01', (SELECT sum(delta) FROM finance.session_ledger_entries), 6::bigint);
+INSERT INTO finance.session_ledger_entries(organization_id,enrollment_id,package_id,delta,kind,attendance_id,source_key) SELECT :A,:A,:A,1,'REVERSE',id,'reverse:'||id||':v2' FROM learning.attendance_records WHERE status='LATE' ON CONFLICT DO NOTHING;
+INSERT INTO finance.session_ledger_entries(organization_id,enrollment_id,package_id,delta,kind,attendance_id,source_key) SELECT :A,:A,:A,1,'REVERSE',id,'reverse:'||id||':v2' FROM learning.attendance_records WHERE status='LATE' ON CONFLICT DO NOTHING;
+SELECT t.eq('PKG-02', (SELECT sum(delta) FROM finance.session_ledger_entries), 7::bigint);
+SELECT t.eq('PKG-03', (SELECT sum(l.delta)*max(p.unit_price) FROM finance.session_ledger_entries l JOIN finance.session_packages p ON p.id=l.package_id), 1050000::bigint);
+-- PKG-04: rut het roi vuot 1, mua goi moi, bu no
+INSERT INTO finance.session_ledger_entries(organization_id,enrollment_id,package_id,delta,kind,source_key) VALUES (:A,:A,:A,-7,'TRANSFER','x'),(:A,:A,NULL,-1,'TRANSFER','vuot');
+INSERT INTO finance.session_packages(organization_id,id,enrollment_id,seq,policy_version_id,sessions,unit_price) VALUES (:A,'aaaaaaaa-0000-0000-0000-000000000002',:A,2,:A,12,150000);
+INSERT INTO finance.session_ledger_entries(organization_id,enrollment_id,package_id,delta,kind,source_key) VALUES (:A,:A,'aaaaaaaa-0000-0000-0000-000000000002',12,'PURCHASE','p2'),(:A,:A,NULL,1,'SETTLE_DEBT','s2a'),(:A,:A,'aaaaaaaa-0000-0000-0000-000000000002',-1,'SETTLE_DEBT','s2b');
+SELECT t.eq('PKG-04 theo goi', (SELECT sum(delta) FROM finance.session_ledger_entries WHERE package_id='aaaaaaaa-0000-0000-0000-000000000002'), 11::bigint);
+SELECT t.eq('PKG-04 theo ghi danh', (SELECT sum(delta) FROM finance.session_ledger_entries), 11::bigint);
+-- PAY-05/07
+INSERT INTO finance.receivables(organization_id,id,branch_id,student_id,kind,source_key,original_amount,calculation,status) VALUES (:A,:A,:A,:A,'OTHER','k',500000,'{}','OPEN');
+BEGIN;
+INSERT INTO finance.payments(organization_id,id,branch_id,student_id,method,amount,status,recorded_by,confirmed_by,confirmed_at) VALUES (:A,:A,:A,:A,'BANK_TRANSFER',600000,'CONFIRMED','00000000-0000-0000-0000-0000000000a1','00000000-0000-0000-0000-0000000000a1',now());
+INSERT INTO finance.payment_allocations(organization_id,id,receivable_id,payment_id,amount,created_by) VALUES (:A,:A,:A,:A,500000,'00000000-0000-0000-0000-0000000000a1');
+INSERT INTO finance.student_credit_entries(organization_id,student_id,delta,kind,payment_id,source_key) VALUES (:A,:A,100000,'OVERPAYMENT',:A,'over');
+UPDATE finance.receivables SET paid_amount=500000,status='PAID' WHERE id=:A;
+COMMIT;
+SELECT t.eq('PAY-05 con no 0', (SELECT balance FROM finance.receivables WHERE id=:A), 0::bigint);
+SELECT t.must_fail('UPDATE finance.receivables SET paid_amount=600000','23514');
+INSERT INTO finance.payment_allocations(organization_id,receivable_id,payment_id,amount,reverses_id,created_by) VALUES (:A,:A,:A,-500000,:A,'00000000-0000-0000-0000-0000000000a1');
+SELECT t.eq('doi chieu bat duoc lech', (SELECT count(*) FROM finance.receivable_mismatches), 1::bigint);
+UPDATE finance.receivables SET paid_amount=0,status='OPEN' WHERE id=:A;
+SELECT t.eq('PAY-07 mo lai no', (SELECT balance FROM finance.receivables WHERE id=:A), 500000::bigint);
+SELECT t.eq('doi chieu sach', (SELECT count(*) FROM finance.receivable_mismatches), 0::bigint);
+SELECT t.must_fail('INSERT INTO finance.payment_allocations(organization_id,receivable_id,payment_id,amount,reverses_id,created_by) SELECT organization_id,receivable_id,payment_id,amount,reverses_id,created_by FROM finance.payment_allocations WHERE amount<0','23505');
+SELECT t.must_fail('UPDATE finance.session_ledger_entries SET delta=5','42501');
+SELECT t.must_fail('DELETE FROM platform.audit_logs','42501');
+SELECT t.must_fail('DELETE FROM finance.payments','42501');
+SELECT count(*) AS so_bang FROM information_schema.tables WHERE table_type='BASE TABLE' AND table_schema IN ('identity','learning','finance','bankfeed','platform');
+RESET ROLE;
+SELECT 'thieu RLS: '||string_agg(relnamespace::regnamespace||'.'||relname,', ') FROM pg_class WHERE relkind='r' AND NOT relrowsecurity AND relnamespace::regnamespace::text IN ('identity','learning','finance','bankfeed','platform');
