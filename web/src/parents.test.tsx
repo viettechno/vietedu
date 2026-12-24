@@ -231,14 +231,44 @@ test('withdrawing a link that was just accepted says so', async () => {
     [`GET ${api}`]: [
       [200, student({ access: 'INVITED', invite_expires_at: '2027-01-08T18:00:00Z' })],
       [200, student({ access: 'ACTIVE', account_name: 'Hoa Lê' })],
+      [200, student({ access: 'REVOKED' })],
     ],
     [`DELETE ${api}/guardians/g1/invitation`]: [[409, { code: 'invitation_accepted' }]],
+    [`DELETE ${api}/guardians/g1/access`]: [[200, student({ access: 'REVOKED' })]],
   })
   open('/noi-day/c1/hoc-sinh/s1')
 
   fireEvent.click(await screen.findByRole('button', { name: 'Hủy link mời' }))
   expect(await screen.findByText(/Đã có người nhận link này/)).toBeInTheDocument()
-  expect(await screen.findByText('Đang xem bằng tài khoản Hoa Lê')).toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: 'Thu hồi quyền xem' }))
+  press('Thu hồi')
+  expect(await screen.findByText('Đã thu hồi quyền xem')).toBeInTheDocument()
+  expect(screen.queryByText(/Đã có người nhận link này/)).not.toBeInTheDocument()
+})
+
+test('a link that archiving the student ended is no longer offered', async () => {
+  const waiting = student({ access: 'INVITED', invite_expires_at: '2027-01-08T18:00:00Z' })
+  serve({
+    'GET /v1/me': [[200, me(staff)]],
+    [`GET ${api}`]: [
+      [200, student({})],
+      [200, waiting],
+      [200, { ...student({}), archived: true }],
+    ],
+    [`POST ${api}/guardians/g1/invitation`]: [
+      [201, { link: 'http://app.test/x#abc', expires_at: '2027-01-08T18:00:00Z', students: ['An'] }],
+    ],
+    [`PATCH ${api}`]: [[200, { ...student({}), archived: true }]],
+  })
+  open('/noi-day/c1/hoc-sinh/s1')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Mời xem bằng tài khoản' }))
+  await screen.findByLabelText('Link mời phụ huynh')
+  await screen.findByRole('button', { name: 'Hủy link mời' })
+  press('Ngừng học')
+  press('Xác nhận ngừng học')
+  await waitFor(() => expect(screen.queryByLabelText('Link mời phụ huynh')).not.toBeInTheDocument())
+  expect(screen.getByRole('button', { name: 'Mời xem bằng tài khoản' })).toBeInTheDocument()
 })
 
 test('someone who accepted in another tab is not sent away', async () => {

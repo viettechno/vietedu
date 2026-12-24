@@ -37,13 +37,14 @@ export function GuardianAccount({
   // Siblings can share the contact, and so the link.
   const refresh = () => client.invalidateQueries({ queryKey: ['student', id] })
   const invite = useMutation({
-    mutationFn: () => inviteGuardian(id, studentId, guardian.id),
+    mutationFn: (shown: Guardian) => inviteGuardian(id, studentId, shown.id),
     // Not awaited: the link is shown only once and must not wait for the student.
     onSettled: () => void refresh(),
   })
   const done = async () => {
     await refresh()
     invite.reset()
+    withdraw.reset()
     setConfirming(false)
   }
   // When it fails, someone may have just accepted the link: show the page as it is now.
@@ -59,25 +60,28 @@ export function GuardianAccount({
   })
   const invited = guardian.access === 'INVITED'
   const active = guardian.access === 'ACTIVE'
+  // Until the student is read again the page shows them as before. After that the
+  // link counts only while it waits: archiving the student, for one, ends it.
+  const created = invited || guardian === invite.variables ? invite.data : undefined
 
   return (
     <div className="space-y-3 rounded-lg bg-slate-100 p-3">
       <p className="text-sm break-words">{describe(guardian)}</p>
-      {canManage && invite.data && !active && (
+      {canManage && created && (
         <>
           <p>
             Gửi link này cho {guardian.full_name}, ví dụ qua Zalo. Link cho xem lịch, điểm danh và học phí của{' '}
-            <strong>{invite.data.students.join(', ')}</strong>, dùng một lần và chỉ hiện một lần. Khi mở, phụ huynh nhập
-            số điện thoại hoặc email đang ghi ở đây.
+            <strong>{created.students.join(', ')}</strong>, dùng một lần và chỉ hiện một lần. Khi mở, phụ huynh nhập số
+            điện thoại hoặc email đang ghi ở đây.
           </p>
-          <ShareLink label="Link mời phụ huynh" link={invite.data.link} />
+          <ShareLink label="Link mời phụ huynh" link={created.link} />
         </>
       )}
       <ErrorNote error={invite.error ?? withdraw.error ?? revoke.error} />
       {canManage && !confirming && (
         <div className="flex flex-wrap gap-3">
-          {!active && !invite.data && (
-            <Button look="plain" busy={invite.isPending} onClick={() => invite.mutate()}>
+          {!active && !created && (
+            <Button look="plain" busy={invite.isPending} onClick={() => invite.mutate(guardian)}>
               {guardian.access === 'NONE' ? 'Mời xem bằng tài khoản' : 'Tạo link mời mới'}
             </Button>
           )}

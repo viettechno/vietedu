@@ -90,12 +90,13 @@ func TestParentsSurviveARollback(t *testing.T) {
 
 	conn := rollBackAndForth(t, parentsRollbackSeed, "000009_parents")
 
-	rows, err := conn.Query(t.Context(), `SELECT access_status FROM learning.guardian_links ORDER BY id`)
+	rows, err := conn.Query(t.Context(),
+		`SELECT access_status || CASE WHEN access_revoked_at IS NULL THEN '' ELSE ' at' END FROM learning.guardian_links ORDER BY id`)
 	require.NoError(t, err)
 
 	access, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	require.NoError(t, err)
-	assert.Equal(t, []string{"NONE", "NONE", "ACTIVE"}, access)
+	assert.Equal(t, []string{"NONE", "REVOKED at", "ACTIVE"}, access)
 }
 
 // A policy open to every role would also apply to vietedu_ops, which could then

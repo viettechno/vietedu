@@ -1,4 +1,4 @@
--- Một link mời chung cho hai anh em và một quyền xem đang có, để thử lùi rồi chạy lại migration 9.
+-- Một link mời chung cho hai anh em (một em từng bị thu hồi quyền xem) và một quyền xem đang có, để thử lùi rồi chạy lại migration 9.
 DO $$ DECLARE i uuid := '00000000-0000-0000-0000-000000000001'; s uuid; BEGIN
   INSERT INTO identity.organizations (id, kind, name) VALUES (i, 'CENTER', 'A');
   INSERT INTO identity.branches (organization_id, id, name) VALUES (i, i, 'A');
@@ -11,6 +11,8 @@ DO $$ DECLARE i uuid := '00000000-0000-0000-0000-000000000001'; s uuid; BEGIN
   END LOOP;
   UPDATE learning.guardian_links SET access_status = 'ACTIVE', user_id = i, invite_token_hash = NULL, invite_expires_at = NULL
   WHERE student_id = s;
+  UPDATE learning.guardian_links SET access_revoked_at = now()
+  WHERE student_id = (SELECT id FROM learning.students WHERE code = '2');
 END $$;
 
 -- Trên máy chủ, chủ schema không phải superuser nên cũng chịu RLS.
