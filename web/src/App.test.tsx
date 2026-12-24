@@ -187,7 +187,11 @@ test('an invited newcomer joins with a new account', async () => {
   press('Tạo tài khoản và tham gia')
 
   expect(await screen.findByText('Nơi bạn làm việc')).toBeInTheDocument()
-  expect(calls.at(-1)?.body).toEqual({ token: 'abc', display_name: 'Chi', password: 'mat khau' })
+  expect(calls.find((call) => call.route.endsWith('/accept'))?.body).toEqual({
+    token: 'abc',
+    display_name: 'Chi',
+    password: 'mat khau',
+  })
 })
 
 test('someone with an account signs in, then returns to the invitation', async () => {

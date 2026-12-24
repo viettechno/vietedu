@@ -316,6 +316,21 @@ type reminder struct {
 	QRImage   []byte        `json:"qr_png"` // JSON holds it as base64
 }
 
+// transferCode returns the VietQR code that pays what is left of a statement, as
+// text and as a PNG image.
+func transferCode(account bankAccount, of openStatement) (string, []byte, error) {
+	content := vietqr.Transfer{
+		BankBIN: account.BankBIN, Account: account.Number, Amount: of.Owed, Message: of.RefCode,
+	}.Content()
+
+	code, err := qr.Encode(content, qr.M)
+	if err != nil {
+		return "", nil, fmt.Errorf("encode QR code: %w", err)
+	}
+
+	return content, code.PNG(), nil
+}
+
 // draft writes the message and the code for what is owed right now (REM-01).
 func (s *Service) draft(of openStatement, center string, account *bankAccount) (reminder, error) {
 	found := reminder{Statement: of, Account: account, QRImage: []byte{}}
@@ -334,16 +349,10 @@ func (s *Service) draft(of openStatement, center string, account *bankAccount) (
 
 	if account != nil {
 		message.To = &notify.BankAccount{Bank: account.BankName, Number: account.Number, Holder: account.Holder}
-		found.QRContent = vietqr.Transfer{
-			BankBIN: account.BankBIN, Account: account.Number, Amount: of.Owed, Message: of.RefCode,
-		}.Content()
 
-		code, err := qr.Encode(found.QRContent, qr.M)
-		if err != nil {
-			return found, fmt.Errorf("encode QR code: %w", err)
+		if found.QRContent, found.QRImage, err = transferCode(*account, of); err != nil {
+			return found, err
 		}
-
-		found.QRImage = code.PNG()
 	}
 
 	found.Text = message.Text()

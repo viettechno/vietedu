@@ -242,7 +242,7 @@ func (s *Service) findSession(ctx context.Context, token string) (User, bool, er
 			SELECT u.id, coalesce(u.email, ''), u.display_name, u.email_verified_at IS NOT NULL, a.expires_at
 			FROM identity.auth_sessions a JOIN identity.users u ON u.id = a.user_id
 			WHERE a.token_hash = $1 AND a.revoked_at IS NULL AND a.expires_at > $2 AND u.disabled_at IS NULL`,
-			hashToken(token), s.Now()).
+			HashToken(token), s.Now()).
 			Scan(&user.ID, &user.Email, &user.DisplayName, &user.EmailVerified, &expires); err != nil {
 			return err
 		}
@@ -253,7 +253,7 @@ func (s *Service) findSession(ctx context.Context, token string) (User, bool, er
 
 		renewed = true
 		_, err := tx.Exec(ctx, `UPDATE identity.auth_sessions SET expires_at = $2 WHERE token_hash = $1`,
-			hashToken(token), s.Now().Add(sessionLife))
+			HashToken(token), s.Now().Add(sessionLife))
 
 		return err
 	})
@@ -272,7 +272,7 @@ func (s *Service) logout(ctx context.Context, token string) error {
 	return s.DB.Unscoped(ctx, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx,
 			`UPDATE identity.auth_sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL`,
-			hashToken(token))
+			HashToken(token))
 
 		return err
 	})
@@ -378,7 +378,7 @@ func (s *Service) useEmailToken(ctx context.Context, tx pgx.Tx, token, purpose s
 	err := tx.QueryRow(ctx, `
 		UPDATE identity.email_tokens SET used_at = $3
 		WHERE token_hash = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > $3 RETURNING user_id`,
-		hashToken(token), purpose, s.Now()).Scan(&userID)
+		HashToken(token), purpose, s.Now()).Scan(&userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, errLinkInvalid
 	}

@@ -407,6 +407,52 @@ export interface paths {
         patch: operations["updateGuardian"];
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/students/{studentId}/guardians/{guardianId}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+                guardianId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tạo link mời phụ huynh mở tài khoản, dùng một lần trong 7 ngày. Link cũ của liên hệ này hết tác dụng
+         * @description Link dùng cho em này và các em khác dùng chung liên hệ mà chưa có tài khoản xem, trừ em đã ngừng học hoặc từng bị thu hồi quyền xem.
+         */
+        post: operations["inviteGuardian"];
+        /** Hủy link mời đang chờ của liên hệ này, cho mọi em trên link */
+        delete: operations["withdrawGuardianInvitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/students/{studentId}/guardians/{guardianId}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+                guardianId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Thu hồi quyền xem em này của tài khoản phụ huynh. Có hiệu lực từ yêu cầu kế tiếp của họ */
+        delete: operations["revokeGuardianAccess"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/students/{studentId}/consents": {
         parameters: {
             query?: never;
@@ -1201,6 +1247,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/guardian-invitations/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Xem link mời phụ huynh còn dùng được không. Không trả về tên học sinh, vì chưa biết ai đang mở link */
+        post: operations["lookupGuardianInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guardian-invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gắn tài khoản đang đăng nhập với các em trong link mời */
+        post: operations["acceptGuardianInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Các con mà người đang đăng nhập được xem, ở mọi trung tâm */
+        get: operations["listChildren"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/children/{studentId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        /** Lịch học và điểm danh của con, tối đa 42 ngày */
+        get: operations["listChildSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/children/{studentId}/tuition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        /** Học phí của con, gồm phiếu còn phải đóng kèm mã QR, số buổi còn lại và các lần đã đóng */
+        get: operations["getChildTuition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1215,7 +1352,7 @@ export interface components {
             field?: string;
         };
         /** @enum {string} */
-        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "policy_name_taken" | "policy_in_use" | "invalid_amount" | "installments_mismatch" | "tuition_changed" | "invalid_account_number" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "internal";
+        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "policy_name_taken" | "policy_in_use" | "invalid_amount" | "installments_mismatch" | "tuition_changed" | "invalid_account_number" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "contact_mismatch" | "invitation_accepted" | "internal";
         Email: string;
         /** @description Không nhận mật khẩu quá phổ biến hoặc trùng email */
         Password: string;
@@ -1410,6 +1547,49 @@ export interface components {
             email: string;
             /** @description Số học sinh khác dùng chung liên hệ này. Luôn là 0 với người chỉ xem lớp mình dạy */
             other_students: number;
+            access: components["schemas"]["GuardianAccess"];
+            /** @description Hạn của link mời khi access là INVITED, rỗng ở trạng thái khác */
+            invite_expires_at: string;
+            /** @description Tên trên tài khoản đang được xem em này, rỗng khi access khác ACTIVE */
+            account_name: string;
+            /** @description Liên hệ này đang có tài khoản xem được một em khác. Luôn là false với người chỉ xem lớp mình dạy */
+            sibling_access: boolean;
+        };
+        /**
+         * @description Quyền xem một học sinh của tài khoản phụ huynh. EXPIRED là link mời hết hạn. Chỉ ACTIVE mới xem được
+         * @enum {string}
+         */
+        GuardianAccess: "NONE" | "INVITED" | "EXPIRED" | "ACTIVE" | "REVOKED";
+        CreatedGuardianInvitation: {
+            link: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** @description Tên các em mà link này cho xem */
+            students: string[];
+        };
+        GuardianInvitationPreview: {
+            organization_name: string;
+        };
+        AcceptGuardianInvitationRequest: {
+            token: components["schemas"]["Token"];
+            /** @description Số điện thoại hoặc email của phụ huynh mà trung tâm đang lưu. Không khớp thì trả contact_mismatch */
+            contact: string;
+        };
+        Child: {
+            /** Format: uuid */
+            student_id: string;
+            full_name: string;
+        };
+        ChildPlace: {
+            /** Format: uuid */
+            organization_id: string;
+            organization_name: string;
+            /** @description Trung tâm đang bị tạm khóa nên không xem được, students rỗng */
+            suspended: boolean;
+            students: components["schemas"]["Child"][];
+        };
+        ChildList: {
+            places: components["schemas"]["ChildPlace"][];
         };
         StudentPage: {
             students: components["schemas"]["StudentSummary"][];
@@ -1738,6 +1918,29 @@ export interface components {
             date: components["schemas"]["Date"];
             start_time: components["schemas"]["TimeOfDay"];
             status: components["schemas"]["AttendanceStatus"];
+        };
+        /** @description Buổi học như phụ huynh thấy. Không có lý do hủy, người điểm danh hay học sinh khác */
+        ChildSession: {
+            /** Format: uuid */
+            id: string;
+            class_name: string;
+            date: components["schemas"]["Date"];
+            start_time: components["schemas"]["TimeOfDay"];
+            duration_minutes: number;
+            /**
+             * Format: date
+             * @description Ngày gốc theo lịch. Khác date là buổi đã dời sang ngày khác
+             */
+            planned_date: string;
+            canceled: boolean;
+            attendance: components["schemas"]["AttendanceStatus"];
+            /** @description Buổi em học bù cho buổi này */
+            makeup: components["schemas"]["Makeup"] | null;
+            /** @description Buổi này là buổi học bù cho buổi nêu ở đây */
+            makeup_for: components["schemas"]["MissedLesson"] | null;
+        };
+        ChildSessionList: {
+            sessions: components["schemas"]["ChildSession"][];
         };
         BookMakeupRequest: {
             /**
@@ -2287,6 +2490,53 @@ export interface components {
         };
         UseCreditRequest: {
             revision: string;
+        };
+        ChildStatement: {
+            /** Format: uuid */
+            id: string;
+            /** @description Nội dung chuyển khoản */
+            ref_code: string;
+            due_on: components["schemas"]["Date"];
+            /** @description Phần đã quá hạn */
+            overdue: number;
+            /** @description Còn phải đóng của phiếu lúc này, cũng là số tiền trong mã QR */
+            owed: number;
+            items: {
+                name: string;
+                amount: number;
+            }[];
+            /** @description Rỗng khi trung tâm chưa có tài khoản nhận tiền */
+            qr_png: string;
+        };
+        ChildPayment: {
+            /** Format: uuid */
+            id: string;
+            amount: number;
+            method: components["schemas"]["PaymentMethod"];
+            status: components["schemas"]["PaymentStatus"];
+            received_on: components["schemas"]["Date"];
+            ref_code: string;
+        };
+        /** @description Học phí như phụ huynh thấy. Không có lý do điều chỉnh, tên nhân viên hay ghi chú của trung tâm */
+        ChildTuition: {
+            /** @description Tổng còn phải đóng của các phiếu bên dưới */
+            owed: number;
+            overdue: number;
+            /** @description Số dư của em ở trung tâm */
+            credit: number;
+            /** @description Tiền đã ghi, đang chờ trung tâm xác nhận nên chưa trừ vào owed */
+            pending: number;
+            account: components["schemas"]["PaymentAccount"] | null;
+            /** @description Phiếu còn phải đóng, đến hạn sớm nhất trước */
+            statements: components["schemas"]["ChildStatement"][];
+            /** @description Gói buổi trả trước của các lớp em đang học */
+            packages: {
+                class_name: string;
+                /** @description Số âm là đã học vượt gói */
+                sessions_left: number;
+            }[];
+            /** @description Mới nhất trước, không gồm khoản trung tâm ghi nhầm rồi bỏ */
+            payments: components["schemas"]["ChildPayment"][];
         };
     };
     responses: {
@@ -3038,6 +3288,90 @@ export interface operations {
             401: components["responses"]["E401"];
             403: components["responses"]["E403"];
             404: components["responses"]["E404"];
+        };
+    };
+    inviteGuardian: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+                guardianId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã tạo. Link chỉ trả về một lần, để người mời tự gửi */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedGuardianInvitation"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    withdrawGuardianInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+                guardianId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã hủy, kể cả khi trước đó không có link nào chờ */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Student"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    revokeGuardianAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+                guardianId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã thu hồi, kể cả khi trước đó không có quyền */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Student"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
         };
     };
     recordConsent: {
@@ -4446,6 +4780,138 @@ export interface operations {
             404: components["responses"]["E404"];
             409: components["responses"]["E409"];
             429: components["responses"]["E429"];
+        };
+    };
+    lookupGuardianInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Link còn dùng được */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardianInvitationPreview"];
+                };
+            };
+            400: components["responses"]["E400"];
+            404: components["responses"]["E404"];
+            429: components["responses"]["E429"];
+        };
+    };
+    acceptGuardianInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptGuardianInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description Đã gắn */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+            429: components["responses"]["E429"];
+        };
+    };
+    listChildren: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Theo tên trung tâm. Rỗng khi không phải phụ huynh */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildList"];
+                };
+            };
+            401: components["responses"]["E401"];
+        };
+    };
+    listChildSessions: {
+        parameters: {
+            query: {
+                from: string;
+                /** @description Tính cả ngày này. Không quá một năm kể từ hôm nay */
+                to: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Các buổi của em, theo giờ học */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildSessionList"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    getChildTuition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Số liệu lúc này */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildTuition"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
         };
     };
 }

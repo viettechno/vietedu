@@ -23,7 +23,9 @@ export const me = (...memberships: Membership[]): Me => ({
 export type Answer = [status: number, body?: unknown] | Error
 
 /** Answers requests by "METHOD /path". A list is used up in order, and its last answer repeats. */
-export function serve(routes: Record<string, Answer[]>) {
+export function serve(asked: Record<string, Answer[]>) {
+  // Home always asks for it, and most people here are not parents.
+  const routes = { 'GET /v1/children': [[200, { places: [] }]] satisfies Answer[], ...asked } as typeof asked
   const calls: { route: string; body: unknown }[] = []
   vi.stubGlobal(
     'fetch',

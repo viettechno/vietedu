@@ -14,7 +14,11 @@ export const paymentStatusNames: Record<PaymentStatus, string> = {
   REVERSED: 'Đã hủy xác nhận',
 }
 
-export const describePayment = ({ method, received_on, ref_code }: Payment) =>
+export const describePayment = ({
+  method,
+  received_on,
+  ref_code,
+}: Pick<Payment, 'method' | 'received_on' | 'ref_code'>) =>
   `${paymentMethodNames[method]}, nhận ngày ${showDate(received_on)}${ref_code && `, phiếu ${ref_code}`}`
 
 /** Whether what someone records counts at once, or waits for a colleague. */

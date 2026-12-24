@@ -24,3 +24,10 @@ export function showTime(start: string, minutes: number) {
   const two = (value: number) => String(value).padStart(2, '0')
   return `${start}–${two(Math.floor(end / 60) % 24)}:${two(end % 60)}`
 }
+
+/** A moment as its date and time in Vietnam. */
+export const moment = new Intl.DateTimeFormat('vi-VN', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'Asia/Ho_Chi_Minh',
+})

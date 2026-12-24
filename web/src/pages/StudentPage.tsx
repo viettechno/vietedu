@@ -39,6 +39,7 @@ import {
   Select,
   TextLink,
 } from '../ui'
+import { GuardianAccount } from '../ui/GuardianAccount'
 import { StudentFields } from '../ui/StudentFields'
 import { ConsentBadge, GuardianFields } from '../ui/students'
 
@@ -118,6 +119,7 @@ export function StudentPage() {
                 </a>
               )}
               {guardian.email && <p className="wrap-anywhere">{guardian.email}</p>}
+              <GuardianAccount studentId={student.id} guardian={guardian} canManage={canManage} />
               {canManage && (
                 <Button look="plain" onClick={() => setEditing(guardian)}>
                   Sửa liên hệ
@@ -288,6 +290,12 @@ function EditGuardian({ student, guardian, close }: { student: Student; guardian
         <p className="rounded-lg bg-amber-50 p-3 text-amber-950">
           Liên hệ này dùng chung với {guardian.other_students} học sinh khác. Tên, số điện thoại và email sẽ đổi cho cả
           các em đó.
+        </p>
+      )}
+      {guardian && (guardian.access === 'ACTIVE' || guardian.sibling_access) && (
+        <p className="rounded-lg bg-amber-50 p-3 text-amber-950">
+          Liên hệ này đang có tài khoản xem được {guardian.access === 'ACTIVE' ? 'em này' : 'một em khác'}, và vẫn xem
+          được sau khi bạn sửa. Nếu đổi sang người khác, hãy thu hồi quyền xem ở hồ sơ từng em rồi mời lại.
         </p>
       )}
       <form className="space-y-4" onSubmit={onSubmit((value) => save.mutate(readGuardian(value)))}>

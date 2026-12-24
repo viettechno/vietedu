@@ -159,26 +159,34 @@ func readSession(ctx context.Context, tx pgx.Tx, member identity.Member, id uuid
 	return found[0], nil
 }
 
-func (s *Service) readSessionFilter(r *http.Request) (sessionFilter, error) {
+// readDays reads the days of a calendar, both included.
+func (s *Service) readDays(r *http.Request) (from, to time.Time, err error) {
 	query := r.URL.Query()
 
-	from, err := s.nearDate(fieldFrom, query.Get(fieldFrom))
-	if err != nil {
-		return sessionFilter{}, err
+	if from, err = s.nearDate(fieldFrom, query.Get(fieldFrom)); err != nil {
+		return from, to, err
 	}
 
-	to, err := s.nearDate(fieldTo, query.Get(fieldTo))
-	if err != nil {
-		return sessionFilter{}, err
+	if to, err = s.nearDate(fieldTo, query.Get(fieldTo)); err != nil {
+		return from, to, err
 	}
 
 	if to.Before(from) || to.Sub(from) >= maxCalendar {
-		return sessionFilter{}, errInvalidDate.On(fieldTo)
+		return from, to, errInvalidDate.On(fieldTo)
+	}
+
+	return from, to, nil
+}
+
+func (s *Service) readSessionFilter(r *http.Request) (sessionFilter, error) {
+	from, to, err := s.readDays(r)
+	if err != nil {
+		return sessionFilter{}, err
 	}
 
 	filter := sessionFilter{from: from, to: to}
 
-	if value := query.Get("class_id"); value != "" {
+	if value := r.URL.Query().Get("class_id"); value != "" {
 		id, err := uuid.Parse(value)
 		if err != nil {
 			return sessionFilter{}, httpapi.ErrInvalidRequest.On("class_id")

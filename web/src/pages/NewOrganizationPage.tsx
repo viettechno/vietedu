@@ -30,6 +30,7 @@ export function NewOrganizationPage() {
 
   return (
     <Page title="Bạn dạy theo cách nào?">
+      <p>Bạn là phụ huynh? Hãy mở link mời mà trung tâm gửi cho bạn để xem lịch học và học phí của con.</p>
       <form className="space-y-5" onSubmit={onSubmit((value) => create.mutate({ kind, name: value('name') }))}>
         <fieldset className="space-y-3">
           <legend className="sr-only">Loại nơi dạy</legend>
