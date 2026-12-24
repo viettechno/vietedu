@@ -1391,6 +1391,41 @@ paths:
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
         "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/sessions/{sessionId}/attendance/{studentId}/dropped-makeup:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid }, description: Buổi em đã vắng hoặc bị trung tâm hủy }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: dismissDroppedMakeup
+      summary: Đã báo phụ huynh về lượt học bù tự bị bỏ, nên thôi hiện thông báo. Buổi còn nợ thì vẫn nợ
+      parameters:
+        - { name: session_id, in: query, required: true, schema: { type: string, format: uuid }, description: Buổi bù đã bị bỏ }
+      responses:
+        "200":
+          description: Danh sách của buổi vắng, kể cả khi thông báo đã được tắt trước đó
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttendanceSheet" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+  /v1/organizations/{organizationId}/owed-makeups:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listOwedMakeups
+      summary: Các em còn nợ buổi bù và các lượt bù tự bị bỏ. Giáo viên chỉ thấy lớp mình dạy
+      responses:
+        "200":
+          description: Em có lượt bù bị bỏ đứng trước, rồi theo tên
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OwedMakeups" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
   /v1/invitations/lookup:
     post:
       operationId: lookupInvitation
@@ -2332,6 +2367,51 @@ components:
       required: [sessions]
       properties:
         sessions: { type: array, items: { $ref: "#/components/schemas/ChildSession" } }
+    DroppedMakeup:
+      type: object
+      description: Lượt học bù tự bị bỏ, không phải do nhân viên bấm bỏ
+      required: [session_id, class_name, date, start_time, canceled]
+      properties:
+        session_id: { type: string, format: uuid }
+        class_name: { type: string }
+        date: { $ref: "#/components/schemas/Date" }
+        start_time: { $ref: "#/components/schemas/TimeOfDay" }
+        canceled: { type: boolean, description: "true là buổi bù đã hủy. false là em đã ghi danh vào lớp đó nên buổi ấy thành buổi học của em" }
+    OwedLesson:
+      type: object
+      required: [session_id, class_name, date, canceled, status, makeup, dropped]
+      properties:
+        session_id: { type: string, format: uuid }
+        class_name: { type: string }
+        date: { $ref: "#/components/schemas/Date" }
+        canceled: { type: boolean, description: Trung tâm hủy buổi này }
+        status: { $ref: "#/components/schemas/AttendanceStatus" }
+        makeup:
+          description: Buổi bù gần nhất, em cũng đã vắng
+          oneOf: [{ $ref: "#/components/schemas/Makeup" }, { type: "null" }]
+        dropped:
+          description: Lượt bù tự bị bỏ mà chưa ai xếp lại hay bấm đã báo
+          oneOf: [{ $ref: "#/components/schemas/DroppedMakeup" }, { type: "null" }]
+    OwedMakeups:
+      type: object
+      description: >
+        Còn nợ là buổi trung tâm hủy hoặc em vắng có phép mà chưa học bù, trừ gói buổi, tháng đã giảm tiền buổi có phép,
+        và buổi hủy mà lớp đã có buổi thêm lẻ thay cho. Buổi có lượt bù bị bỏ thì luôn có trong danh sách.
+      required: [since, dropped, students]
+      properties:
+        since: { type: string, format: date, description: Chỉ tính các buổi từ ngày này }
+        dropped: { type: integer, description: Số lượt bù bị bỏ }
+        students:
+          type: array
+          items:
+            type: object
+            required: [student_id, code, full_name, consent, lessons]
+            properties:
+              student_id: { type: string, format: uuid }
+              code: { type: string }
+              full_name: { type: string }
+              consent: { $ref: "#/components/schemas/ConsentStatus" }
+              lessons: { type: array, items: { $ref: "#/components/schemas/OwedLesson" } }
     BookMakeupRequest:
       type: object
       required: [session_id, replaces]

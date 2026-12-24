@@ -21,6 +21,7 @@ import {
   TextLink,
 } from '../ui'
 import { SessionTimeFields } from '../ui/classes'
+import { DroppedNotice } from '../ui/makeups'
 import { WeekPicker } from '../ui/WeekPicker'
 
 export function CalendarPage() {
@@ -53,6 +54,7 @@ export function CalendarPage() {
   const days = [...new Set(sessions.data?.map((session) => session.date))]
   return (
     <Page title="Lịch học">
+      <DroppedNotice />
       <div className="space-y-3">
         <WeekPicker monday={monday} go={(week) => go(week, classId)} />
         <Select label="Lớp" id="class" value={classId} onChange={(event) => go(monday, event.target.value)}>

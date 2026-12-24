@@ -686,6 +686,12 @@ func TestCorrections(t *testing.T) {
 	assert.Equal(t, []int64{0, 100_000}, numbers(of, "owed", "credit"))
 	assert.Empty(t, p.tasks()["changed"])
 
+	// So that lesson is owed instead, and the one that was taken off is not.
+	owing := items(p.get("/owed-makeups")["students"])
+	require.Len(t, owing, 1)
+	require.Len(t, items(owing[0]["lessons"]), 1)
+	assert.Equal(t, sessions[1], items(owing[0]["lessons"])[0]["session_id"])
+
 	// Back again: they came both times. What was kept does not add up to more than the fee.
 	p.mark(sessions[0], an, "PRESENT")
 	p.mark(sessions[1], an, "PRESENT")
@@ -1182,6 +1188,47 @@ func TestMakeups(t *testing.T) {
 	assert.EqualValues(t, 11, number(items(p.tuition(binh)["enrollments"])[0]["sessions_left"]))
 	assert.Empty(t, p.tuition(an)["enrollments"])
 	a.sound()
+}
+
+// A missed lesson is either made up for or taken off, and a package keeps it.
+func TestOwedMakeups(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	an := p.student("An")
+	classes := map[string]object{
+		"giảm": p.class("giảm", p.monthly(800_000, "excused_absence_reduces")), "không giảm": p.class("không giảm", p.monthly(800_000)),
+		"gói": p.class("gói", p.packages(100_000, 12)), "chưa có": p.class("chưa có", nil),
+	}
+
+	for _, class := range classes {
+		sessions := p.lessons(class, lastMonth(1), lastMonth(2))
+		p.enroll(class, day(lastMonth(1)), an)
+		p.mark(sessions[0], an, "EXCUSED")
+		p.cancel(sessions[1])
+	}
+
+	owed := map[string]int{}
+
+	for _, student := range items(p.get("/owed-makeups")["students"]) {
+		for _, lesson := range items(student["lessons"]) {
+			owed[text(lesson["class_name"])]++
+		}
+	}
+
+	assert.Equal(t, map[string]int{"giảm": 1, "không giảm": 2, "chưa có": 2}, owed)
+
+	// What was taken off stays so when the class is charged in another way later.
+	p.issue(monthOf(lastMonth(1)))
+	p.put(fmt.Sprintf("/classes/%v/tuition", classes["giảm"]["id"]), object{"policy_id": p.monthly(700_000)["id"], "period_day": 1})
+
+	lessons := 0
+	for _, student := range items(p.get("/owed-makeups")["students"]) {
+		lessons += len(items(student["lessons"]))
+	}
+
+	assert.Equal(t, 5, lessons)
 }
 
 // Leaving gives back the sessions not used, at the price paid for them.

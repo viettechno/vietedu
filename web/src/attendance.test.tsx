@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Attendance, AttendanceSheet, Session } from './api/client'
+import type { Attendance, AttendanceSheet, OwedLesson, OwedMakeups, Session } from './api/client'
 import { center, me, open, press, serve, type } from './test/app'
 
 const permissions = ['student.view_own', 'class.view_own', 'attendance.mark_own'] as typeof center.permissions
@@ -308,4 +308,80 @@ test('a makeup booked by a colleague meanwhile is shown before it can be replace
   choose('Nguyễn An', 'Có mặt')
   await screen.findByRole('button', { name: 'Lưu điểm danh 1 em' })
   expect(screen.getByRole('button', { name: 'Bỏ học bù: Nguyễn An' })).toBeInTheDocument()
+})
+
+const dropped = { session_id: 'b7', class_name: 'Toán 6B', date: '2026-12-26', start_time: '18:00', canceled: true }
+const owing = (...lessons: Partial<OwedLesson>[]): OwedMakeups => ({
+  since: '2026-06-27',
+  dropped: lessons.filter((lesson) => lesson.dropped).length,
+  students: [
+    {
+      student_id: 's1',
+      code: 'HS-s1',
+      full_name: 'Nguyễn An',
+      consent: 'GRANTED',
+      lessons: lessons.map((lesson) => ({
+        session_id: 'b1',
+        class_name: 'Toán 6A',
+        date: '2026-12-24',
+        canceled: false,
+        status: 'EXCUSED',
+        makeup: null,
+        dropped: null,
+        ...lesson,
+      })),
+    },
+  ],
+})
+
+test('a dropped makeup is announced until the parent has been told', async () => {
+  const calls = serve({
+    ...signedIn,
+    [`GET ${api}/owed-makeups`]: [
+      [200, owing({ dropped }, { session_id: 'b2', date: '2026-12-22', canceled: true, status: 'NOT_MARKED' })],
+      [200, owing({})],
+    ],
+    [`DELETE ${url}/s1/dropped-makeup?session_id=b7`]: [[200, sheet([an])]],
+  })
+  open('/noi-day/c1')
+  expect(await screen.findByText(/^1 lượt học bù đã bị bỏ/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('link', { name: 'Xem các em bị bỏ lượt bù' }))
+  expect(await screen.findByText(/lớp Toán 6B, 26\/12\/2026 lúc 18:00 đã bị bỏ vì buổi đó bị hủy/)).toBeInTheDocument()
+  expect(screen.getByText('22/12/2026, lớp Toán 6A: trung tâm hủy buổi')).toBeInTheDocument()
+
+  press('Đã báo phụ huynh: Nguyễn An, 24/12/2026')
+  await waitFor(() => expect(screen.queryByText(/đã bị bỏ vì/)).not.toBeInTheDocument())
+  expect(screen.getByText('24/12/2026, lớp Toán 6A: có phép')).toBeInTheDocument()
+  expect(calls.filter((c) => c.route.startsWith('DELETE'))).toHaveLength(1)
+})
+
+test('books a makeup from the list of who is owed one, and comes back to it', async () => {
+  const absent = { ...an, status: 'EXCUSED', version: 1, missed: true } as Attendance
+  const there = { ...session, id: 'b2', class_id: 'k2', class_name: 'Toán 6B' }
+  serve({
+    ...signedIn,
+    [`GET ${api}/owed-makeups`]: [
+      [200, owing({})],
+      [200, { ...owing(), students: [] }],
+    ],
+    [`GET ${url}`]: [[200, sheet([absent])]],
+    [`GET ${api}/sessions?from=2026-12-24&to=2026-12-30`]: [[200, { sessions: [there] }]],
+    [`PUT ${url}/s1/makeup`]: [[200, sheet([absent])]],
+  })
+  open('/noi-day/c1/hoc-bu')
+  fireEvent.click(await screen.findByRole('link', { name: 'Xếp học bù: Nguyễn An, 24/12/2026' }))
+  fireEvent.click(await screen.findByRole('button', { name: /Toán 6B/ }))
+  expect(await screen.findByText('Không em nào còn nợ buổi bù.')).toBeInTheDocument()
+})
+
+test('who only views attendance cannot book makeups', async () => {
+  const views = { ...center, permissions: ['class.view_own', 'attendance.view'] as typeof center.permissions }
+  serve({
+    'GET /v1/me': [[200, me(views)]],
+    [`GET ${api}/owed-makeups`]: [[200, owing({ dropped })]],
+  })
+  open('/noi-day/c1/hoc-bu')
+  await screen.findByText(/đã bị bỏ vì/)
+  expect(screen.queryByRole('link', { name: /Xếp học bù/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Đã báo/ })).not.toBeInTheDocument()
 })

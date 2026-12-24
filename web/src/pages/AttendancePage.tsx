@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, type Attendance, type AttendanceSheet, type AttendanceStatus, type Session } from '../api/client'
 import { choices, statusNames, useAttendance, useMakeup } from '../lib/attendance'
 import { mondayOf, showTime, weekdayNames, weekdayOf } from '../lib/dates'
@@ -21,7 +21,10 @@ export function AttendancePage() {
   const { organization_id: id } = useOrganization()
   const { sessionId = '' } = useParams()
   const { sheet, save, mark, changed, statusOf, needsReason } = useAttendance(sessionId)
-  const [booking, setBooking] = useState('')
+  const navigate = useNavigate()
+  // From the list of who is owed a makeup, straight to choosing one and back.
+  const asked = useSearchParams()[0].get('bu') ?? ''
+  const [booking, setBooking] = useState(asked)
   const unsaved = changed.length > 0
 
   useEffect(() => {
@@ -36,7 +39,8 @@ export function AttendancePage() {
 
   const { session, students, can_mark: canMark, can_make_up: canMakeUp, corrections } = sheet.data
   const chosen = students.find((student) => student.student_id === booking)
-  if (chosen) return <MakeupPicker missed={session} student={chosen} close={() => setBooking('')} />
+  const close = () => (asked ? void navigate(`/noi-day/${id}/hoc-bu`, { replace: true }) : setBooking(''))
+  if (chosen) return <MakeupPicker missed={session} student={chosen} close={close} />
 
   const canceled = session.status === 'CANCELLED'
   const unmarked = students.filter((student) => student.markable && statusOf(student) === 'NOT_MARKED')

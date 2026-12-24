@@ -37,6 +37,8 @@ export type SessionTime = Schemas['SessionTime']
 export type Attendance = Schemas['Attendance']
 export type AttendanceStatus = Schemas['AttendanceStatus']
 export type AttendanceSheet = Schemas['AttendanceSheet']
+export type OwedMakeups = Schemas['OwedMakeups']
+export type OwedLesson = Schemas['OwedLesson']
 export type ImportColumn = Schemas['ImportColumn']
 export type ImportRow = Schemas['ImportRow']
 export type ImportPreview = Schemas['ImportPreview']
@@ -257,6 +259,13 @@ export const cancelMakeup = (id: string, missedId: string, studentId: string, se
   send<AttendanceSheet>(
     'DELETE',
     `${sessionUrl(id, missedId)}/attendance/${studentId}/makeup?${new URLSearchParams({ session_id: sessionId })}`,
+  )
+export const listOwedMakeups = (id: string, signal?: AbortSignal) =>
+  send<OwedMakeups>('GET', `${organization(id)}/owed-makeups`, undefined, signal)
+export const dismissDroppedMakeup = (id: string, missedId: string, studentId: string, sessionId: string) =>
+  send<AttendanceSheet>(
+    'DELETE',
+    `${sessionUrl(id, missedId)}/attendance/${studentId}/dropped-makeup?${new URLSearchParams({ session_id: sessionId })}`,
   )
 export const markAttendance = (id: string, sessionId: string, body: Body<'markAttendance'>) =>
   send<AttendanceSheet>('POST', `${sessionUrl(id, sessionId)}/attendance`, body)
