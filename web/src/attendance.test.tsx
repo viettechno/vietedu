@@ -22,6 +22,7 @@ const session: Session = {
   status: 'SCHEDULED',
   cancel_reason: '',
   unmarked: 2,
+  retired: false,
 }
 const student = (id: string, name: string, extra: Partial<Attendance> = {}): Attendance => ({
   student_id: id,
@@ -32,6 +33,9 @@ const student = (id: string, name: string, extra: Partial<Attendance> = {}): Att
   version: 0,
   markable: true,
   marked_by: '',
+  missed: false,
+  makeup: null,
+  makeup_for: null,
   ...extra,
 })
 const an = student('s1', 'Nguyễn An', { consent: 'PENDING' })
@@ -40,6 +44,7 @@ const chi = student('s3', 'Lê Chi', { consent: 'WITHDRAWN', markable: false })
 const sheet = (students: Attendance[], extra: Partial<AttendanceSheet> = {}): AttendanceSheet => ({
   session,
   can_mark: true,
+  can_make_up: true,
   ended: false,
   students,
   corrections: [],
@@ -193,9 +198,114 @@ test('what someone else changed meanwhile is shown, not overwritten', async () =
 test('an accountant only looks', async () => {
   serve({
     'GET /v1/me': [[200, me({ ...center, role: 'ACCOUNTANT', permissions: ['class.view_own', 'attendance.view'] })]],
-    [`GET ${url}`]: [[200, sheet([an], { can_mark: false })]],
+    [`GET ${url}`]: [[200, sheet([an], { can_mark: false, can_make_up: false })]],
   })
   open('/noi-day/c1/lich/b1/diem-danh')
   expect(await screen.findByText('Chưa điểm danh')).toBeInTheDocument()
   expect(screen.queryByRole('group')).not.toBeInTheDocument()
+})
+
+test('books a makeup for an absent student in another class, then calls it off', async () => {
+  const absent = { ...an, status: 'ABSENT', version: 1, missed: true } as Attendance
+  const there = { ...session, id: 'b2', class_id: 'k2', class_name: 'Toán 6B', date: '2026-12-26' }
+  const booked = {
+    ...absent,
+    makeup: { session_id: 'b2', class_name: 'Toán 6B', date: '2026-12-26', start_time: '08:00', status: 'NOT_MARKED' },
+  } as Attendance
+  const calls = serve({
+    ...signedIn,
+    [`GET ${url}`]: [
+      [200, sheet([absent, binh])],
+      [200, sheet([absent, binh])], // After the refusal.
+      [200, sheet([booked, binh])],
+      [200, sheet([absent, binh])],
+    ],
+    [`GET ${api}/sessions?from=2026-12-24&to=2026-12-30`]: [
+      [200, { sessions: [session, there, { ...there, id: 'b3', class_name: 'Toán 6C', status: 'CANCELLED' }] }],
+    ],
+    [`PUT ${url}/s1/makeup`]: [
+      [409, { code: 'already_in_session' }],
+      [200, sheet([booked, binh])],
+    ],
+    [`DELETE ${url}/s1/makeup?session_id=b2`]: [[200, sheet([absent, binh])]],
+  })
+  open('/noi-day/c1/lich/b1/diem-danh')
+  fireEvent.click(await screen.findByRole('button', { name: 'Xếp học bù: Nguyễn An' }))
+  expect(await screen.findByRole('button', { name: /Toán 6B/ })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Toán 6[AC]/ })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Toán 6B/ }))
+  expect(await screen.findByText(/Em đã có trong danh sách của buổi đó/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Toán 6B/ }))
+  expect(await screen.findByText('Học bù ở lớp Toán 6B, 26/12/2026 lúc 08:00')).toBeInTheDocument()
+  expect(calls.find((c) => c.route === `PUT ${url}/s1/makeup`)?.body).toEqual({ session_id: 'b2', replaces: null })
+
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ học bù: Nguyễn An' }))
+  expect(await screen.findByRole('button', { name: 'Xếp học bù: Nguyễn An' })).toBeInTheDocument()
+})
+
+test('a canceled lesson offers makeups, but not where the parent refused', async () => {
+  const canceled = sheet(
+    [
+      { ...an, missed: true },
+      { ...chi, missed: true },
+    ],
+    { session: { ...session, status: 'CANCELLED' }, can_mark: false },
+  )
+  serve({
+    ...signedIn,
+    [`GET ${url}`]: [
+      [200, sheet([an, chi])],
+      [200, canceled],
+    ],
+    [`POST ${url}`]: [[409, { code: 'conflict' }]],
+  })
+  open('/noi-day/c1/lich/b1/diem-danh')
+  // Tapped, but someone else canceled the lesson before it was saved.
+  await screen.findByRole('group', { name: 'Nguyễn An' })
+  choose('Nguyễn An', 'Vắng')
+  fireEvent.click(await screen.findByRole('button', { name: 'Lưu điểm danh 1 em' }))
+  expect(await screen.findByRole('button', { name: 'Xếp học bù: Nguyễn An' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Xếp học bù: Lê Chi' })).not.toBeInTheDocument()
+  expect(screen.queryByText('Chưa điểm danh')).not.toBeInTheDocument()
+})
+
+test('a guest is shown with the lesson they make up for', async () => {
+  const guest = { ...an, makeup_for: { session_id: 'b0', class_name: 'Toán 6B', date: '2026-12-20' } }
+  serve({ ...signedIn, [`GET ${url}`]: [[200, sheet([guest])]] })
+  open('/noi-day/c1/lich/b1/diem-danh')
+  expect(await screen.findByText('Học bù cho buổi 20/12/2026 của lớp Toán 6B')).toBeInTheDocument()
+})
+
+test('a makeup booked by a colleague meanwhile is shown before it can be replaced', async () => {
+  const absent = { ...an, status: 'ABSENT', version: 1, missed: true } as Attendance
+  const makeup = { session_id: 'b9', class_name: 'Toán 6C', date: '2027-01-08', start_time: '18:00' }
+  const theirs = { ...absent, makeup: { ...makeup, status: 'NOT_MARKED' } } as Attendance
+  const there = { ...session, id: 'b2', class_id: 'k2', class_name: 'Toán 6B' }
+  const calls = serve({
+    ...signedIn,
+    [`GET ${url}`]: [
+      [200, sheet([absent])],
+      [200, sheet([theirs])],
+    ],
+    [`GET ${api}/sessions?from=2026-12-24&to=2026-12-30`]: [[200, { sessions: [there] }]],
+    [`PUT ${url}/s1/makeup`]: [
+      [409, { code: 'attendance_changed' }],
+      [200, sheet([theirs])],
+    ],
+  })
+  open('/noi-day/c1/lich/b1/diem-danh')
+  fireEvent.click(await screen.findByRole('button', { name: 'Xếp học bù: Nguyễn An' }))
+  fireEvent.click(await screen.findByRole('button', { name: /Toán 6B/ }))
+  expect(await screen.findByText(/người khác xếp học bù ở lớp Toán 6C, 08\/01\/2027 lúc 18:00/)).toBeInTheDocument()
+  press('Vẫn chọn buổi khác')
+  fireEvent.click(await screen.findByRole('button', { name: /Toán 6B/ }))
+  await screen.findByRole('button', { name: 'Bỏ học bù: Nguyễn An' })
+  expect(calls.filter((c) => c.route === `PUT ${url}/s1/makeup`).map((c) => c.body)).toEqual([
+    { session_id: 'b2', replaces: null },
+    { session_id: 'b2', replaces: 'b9' },
+  ])
+  // Correcting the absence needs the makeup called off, so that stays in reach.
+  choose('Nguyễn An', 'Có mặt')
+  await screen.findByRole('button', { name: 'Lưu điểm danh 1 em' })
+  expect(screen.getByRole('button', { name: 'Bỏ học bù: Nguyễn An' })).toBeInTheDocument()
 })

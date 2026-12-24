@@ -213,7 +213,7 @@ func enroll(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, students [
 		}
 	}
 
-	return nil
+	return freeMootMakeups(ctx, tx, orgID)
 }
 
 func checkEnrollable(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, students []uuid.UUID, starts time.Time) error {
@@ -332,7 +332,11 @@ func (s *Service) handleChangeEnrollment(w http.ResponseWriter, r *http.Request)
 
 	return s.changeClass(w, r, identity.StudentManage, http.StatusOK,
 		func(tx pgx.Tx, member identity.Member, classID uuid.UUID) error {
-			return changeEnrollment(r.Context(), tx, member.OrganizationID, classID, id, change)
+			if err := changeEnrollment(r.Context(), tx, member.OrganizationID, classID, id, change); err != nil {
+				return err
+			}
+
+			return freeMootMakeups(r.Context(), tx, member.OrganizationID)
 		}, with...)
 }
 

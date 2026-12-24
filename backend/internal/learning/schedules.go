@@ -186,9 +186,10 @@ const notMarked = `NOT EXISTS (SELECT FROM learning.attendance_records a
 	WHERE a.organization_id = s.organization_id AND a.session_id = s.id)`
 
 // retired cancels a planned session that would be deleted, but whose attendance
-// was taken and taken back: that history stays. Without a slot and a time of
-// its own, it does not stand for a lesson of the next schedule.
-const retired = `status = 'CANCELLED', cancel_reason = 'Lịch học đã đổi', schedule_id = NULL, planned_time = NULL`
+// was taken back or in which someone was to make up for another: that history
+// stays. Without a slot and a time of its own, it does not stand for a lesson of
+// the next schedule. Nobody missed it: the schedule has others instead.
+const retired = `status = 'CANCELLED', retired = true, cancel_reason = 'Lịch học đã đổi', schedule_id = NULL, planned_time = NULL`
 
 // dropping deletes the sessions s that condition selects, with who was to teach them.
 func dropping(condition string) string {
@@ -335,5 +336,5 @@ func dropUntouched(ctx context.Context, tx pgx.Tx, orgID, slotID uuid.UUID, last
 		return fmt.Errorf("cancel planned sessions: %w", err)
 	}
 
-	return nil
+	return freeMootMakeups(ctx, tx, orgID)
 }

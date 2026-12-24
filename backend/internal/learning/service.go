@@ -124,6 +124,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST "+session+"/cancel", s.handleCancelSession)
 	handle("GET "+session+"/attendance", s.handleGetAttendance)
 	handle("POST "+session+"/attendance", s.handleMarkAttendance)
+	handle("PUT "+session+"/attendance/{studentId}/makeup", s.handleBookMakeup)
+	handle("DELETE "+session+"/attendance/{studentId}/makeup", s.handleCancelMakeup)
 }
 
 // inOrg runs fn in a transaction of the organization in the path, if the

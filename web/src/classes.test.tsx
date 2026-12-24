@@ -58,6 +58,7 @@ const buoi: Session = {
   status: 'SCHEDULED',
   cancel_reason: '',
   unmarked: 0,
+  retired: false,
 }
 
 beforeEach(() => {

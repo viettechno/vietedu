@@ -214,5 +214,12 @@ export const cancelSession = (id: string, sessionId: string, body: Body<'cancelS
   send<Session>('POST', `${sessionUrl(id, sessionId)}/cancel`, body)
 export const getAttendance = (id: string, sessionId: string, signal?: AbortSignal) =>
   send<AttendanceSheet>('GET', `${sessionUrl(id, sessionId)}/attendance`, undefined, signal)
+export const bookMakeup = (id: string, missedId: string, studentId: string, body: Body<'bookMakeup'>) =>
+  send<AttendanceSheet>('PUT', `${sessionUrl(id, missedId)}/attendance/${studentId}/makeup`, body)
+export const cancelMakeup = (id: string, missedId: string, studentId: string, sessionId: string) =>
+  send<AttendanceSheet>(
+    'DELETE',
+    `${sessionUrl(id, missedId)}/attendance/${studentId}/makeup?${new URLSearchParams({ session_id: sessionId })}`,
+  )
 export const markAttendance = (id: string, sessionId: string, body: Body<'markAttendance'>) =>
   send<AttendanceSheet>('POST', `${sessionUrl(id, sessionId)}/attendance`, body)
