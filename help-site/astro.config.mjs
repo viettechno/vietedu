@@ -36,7 +36,13 @@ export default defineConfig({
         },
         {
           label: 'Học sinh',
-          items: ['hoc-sinh/them-hoc-sinh', 'hoc-sinh/nhap-excel', 'hoc-sinh/dong-y-phu-huynh', 'hoc-sinh/ho-so'],
+          items: [
+            'hoc-sinh/them-hoc-sinh',
+            'hoc-sinh/nhap-excel',
+            'hoc-sinh/dong-y-phu-huynh',
+            'hoc-sinh/ho-so',
+            'hoc-sinh/moi-phu-huynh',
+          ],
         },
         {
           label: 'Lớp và lịch học',
@@ -57,6 +63,7 @@ export default defineConfig({
             'hoc-phi/nghi-giua-chung',
           ],
         },
+        { label: 'Dành cho phụ huynh', items: ['phu-huynh/nhan-link', 'phu-huynh/xem-lich-va-hoc-phi'] },
         { label: 'Trợ giúp', items: ['tro-giup/cau-hoi-thuong-gap', 'tro-giup/thong-bao-loi'] },
       ],
     }),

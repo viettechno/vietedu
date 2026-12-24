@@ -71,6 +71,27 @@ async function shot(page, path, { from, height = 780 } = {}) {
   console.log(path)
 }
 
+/** Covers the middle of a payment code: one that works must not be on a public page. */
+async function spoilCode(page) {
+  await page
+    .getByRole('img', { name: /^Mã VietQR/ })
+    .first()
+    .evaluate(async (code) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 512
+      const draw = canvas.getContext('2d')
+      draw.drawImage(code, 0, 0, 512, 512)
+      draw.fillStyle = '#fff'
+      draw.fillRect(0, 176, 512, 160)
+      draw.fillStyle = '#0f766e'
+      draw.font = '600 60px sans-serif'
+      draw.textAlign = 'center'
+      draw.fillText('Mã QR mẫu', 256, 276)
+      code.src = canvas.toDataURL()
+      await code.decode()
+    })
+}
+
 const button = (page, name) => page.getByRole('button', { name })
 const heading = (page, name) => page.getByRole('heading', { name })
 
@@ -192,7 +213,7 @@ for (const [index, [full_name, birth_date, parent, relation, decision]] of peopl
   await shot(page, 'hoc-sinh/nhap-excel/02-xem-truoc', { height: 1010 })
 
   await open(`${home}/hoc-sinh/${students['Hoàng Tuấn Dũng']}`)
-  await shot(page, 'hoc-sinh/ho-so/01-ho-so', { height: 1080 })
+  await shot(page, 'hoc-sinh/ho-so/01-ho-so', { height: 1050 })
   await button(page, 'Ghi câu trả lời của phụ huynh').click()
   await heading(page, 'Mẫu xin đồng ý').waitFor()
   await shot(page, 'hoc-sinh/dong-y-phu-huynh/01-mau-xin-dong-y', { height: 375 })
@@ -455,26 +476,50 @@ for (const lesson of past(luyen)) await markLesson(lesson)
 
   const minh = statements.find((one) => one.full_name === 'Nguyễn Minh An')
   await open(`${home}/thu-tien/${minh.id}`)
-  // A code that works must not be on a public page.
-  await page.getByRole('img', { name: /^Mã VietQR/ }).evaluate(async (code) => {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 512
-    const draw = canvas.getContext('2d')
-    draw.drawImage(code, 0, 0, 512, 512)
-    draw.fillStyle = '#fff'
-    draw.fillRect(0, 176, 512, 160)
-    draw.fillStyle = '#0f766e'
-    draw.font = '600 60px sans-serif'
-    draw.textAlign = 'center'
-    draw.fillText('Mã QR mẫu', 256, 276)
-    code.src = canvas.toDataURL()
-    await code.decode()
-  })
+  await spoilCode(page)
   await shot(page, 'hoc-phi/nhac-phi/02-tin-nhac', { height: 1050 })
 
   await open(`${home}/hoc-sinh/${students['Lê Hoàng Bách']}/thu-tien`)
   await button(page, 'Ghi tiền đã nhận').click()
   await shot(page, 'hoc-phi/ghi-tien/03-ghi-tien', { height: 695 })
+}
+
+// ---------------------------------------------------------------- A parent
+
+const parent = await person()
+{
+  const { page, open } = owner
+  await open(`${home}/hoc-sinh/${students['Nguyễn Minh An']}`)
+  await button(page, 'Mời xem bằng tài khoản').click()
+  const link = page.getByLabel('Link mời phụ huynh')
+  const url = new URL(await link.inputValue())
+  await link.evaluate((input) => (input.value = 'https://…/loi-moi-phu-huynh#…'))
+  await shot(page, 'hoc-sinh/moi-phu-huynh/01-gui-link', { from: heading(page, 'Liên hệ'), height: 648 })
+
+  await parent.open(url.pathname + url.hash)
+  await shot(parent.page, 'phu-huynh/nhan-link/01-mo-link')
+  await parent.page.getByRole('link', { name: 'Tạo tài khoản' }).click()
+  await parent.page.getByLabel('Họ và tên').fill('Trần Thị Hoa')
+  await parent.page.getByLabel('Email').fill(`hoa.${run}@example.com`)
+  await parent.page.getByLabel('Mật khẩu').fill(password)
+  await button(parent.page, 'Tạo tài khoản').click()
+  await parent.page.getByLabel('Số điện thoại hoặc email của bạn').fill('0900000001')
+  await shot(parent.page, 'phu-huynh/nhan-link/02-nhap-so-dien-thoai')
+  await button(parent.page, 'Nhận quyền xem').click()
+  await heading(parent.page, 'Con của bạn').waitFor()
+}
+{
+  const { page, open } = parent
+  await shot(page, 'phu-huynh/nhan-link/03-con-cua-ban')
+  await page.getByRole('link', { name: /Nguyễn Minh An/ }).click()
+  await page.getByRole('link', { name: 'Lịch học' }).waitFor()
+  // Last week, which shows what attendance looks like.
+  await open(`${new URL(page.url()).pathname}?tuan=${addDays(today, -7)}`)
+  await shot(page, 'phu-huynh/xem-lich-va-hoc-phi/01-lich-hoc', { height: 800 })
+  await page.getByRole('link', { name: 'Học phí' }).click()
+  await page.getByRole('img', { name: /^Mã VietQR/ }).waitFor()
+  await spoilCode(page)
+  await shot(page, 'phu-huynh/xem-lich-va-hoc-phi/02-hoc-phi', { height: 900 })
 }
 
 await browser.close()
