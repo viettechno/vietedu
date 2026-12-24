@@ -1,12 +1,26 @@
 ---
 title: Xếp học bù
-description: Xếp học sinh vắng vào một buổi của lớp khác.
+description: Xem em nào còn nợ buổi bù và xếp em vào một buổi của lớp khác.
 audience: ['Giáo viên', 'Lễ tân', 'Quản trị', 'Chủ']
 ---
 
 Em vắng, có phép hay không, đều xếp học bù được. Em có buổi bị trung tâm hủy cũng vậy.
 
-## Các bước
+## Xem ai còn nợ buổi bù
+
+Ở trang chính, bấm **Học sinh còn nợ buổi bù**. Danh sách gồm các em có buổi bị trung tâm hủy hoặc vắng có phép mà chưa học bù, trong khoảng 6 tháng gần nhất. Bấm **Xếp học bù** ngay tại đó để chọn buổi. Giáo viên chỉ thấy các lớp mình dạy.
+
+Danh sách không gồm:
+
+- Em vắng không phép. Vẫn xếp bù được theo các bước bên dưới.
+- Lớp thu theo gói buổi, vì buổi vắng không bị trừ.
+- Buổi vắng có phép đã được giảm học phí tháng.
+- Buổi hủy mà lớp đã có buổi thêm lẻ thay cho.
+- Em đã nghỉ hoặc chuyển khỏi lớp.
+
+Riêng em có lượt học bù tự bị bỏ thì luôn hiện, kể cả khi thuộc các trường hợp trên. Phụ huynh đã từ chối hoặc rút đồng ý thì em không có nút **Xếp học bù**.
+
+## Xếp từ lịch học
 
 1. Trong lịch học, mở điểm danh của buổi em đã vắng. Với buổi đã hủy, bấm **Xếp học bù** ngay trong lịch.
 2. Bấm **Xếp học bù** dưới tên em.
@@ -25,9 +39,18 @@ Mở lại buổi em đã vắng, rồi bấm **Đổi buổi bù** hoặc **B�
 
 Em vắng cả buổi bù thì xếp lại từ buổi vắng ban đầu.
 
-:::caution
-Buổi bù bị hủy thì lượt học bù của em cũng tự bị bỏ, và hiện chưa có thông báo riêng. Khi hủy một buổi, hãy xem có em nào đang học bù ở đó không.
-:::
+## Khi lượt học bù tự bị bỏ
+
+Lượt học bù tự bị bỏ khi buổi bù bị hủy, hoặc khi em vào học luôn lớp đó. Trang chính và lịch học hiện một thông báo cho tới khi có người xử lý.
+
+1. Trong thông báo, bấm **Xem các em bị bỏ lượt bù**.
+2. Báo cho phụ huynh. Phần mềm không tự nhắn giúp bạn.
+3. Bấm **Xếp học bù** để chọn buổi khác, hoặc **Đã báo phụ huynh** để tắt thông báo.
+
+![Thông báo có lượt học bù bị bỏ ở trang chính](../../../assets/diem-danh/hoc-bu/03-thong-bao.png)
+![Danh sách còn nợ buổi bù, có một em bị bỏ lượt bù](../../../assets/diem-danh/hoc-bu/04-con-no-buoi-bu.png)
+
+Tắt thông báo không xóa buổi còn nợ. Nếu bạn tự bấm **Bỏ học bù** thì không có thông báo.
 
 ## Học bù và học phí
 

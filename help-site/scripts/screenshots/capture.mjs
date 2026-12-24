@@ -522,4 +522,26 @@ const parent = await person()
   await shot(page, 'phu-huynh/xem-lich-va-hoc-phi/02-hoc-phi', { height: 900 })
 }
 
+// ------------------------------------------------- A make-up that is dropped
+
+// Last, because the notice then shows on the main page and in the calendar.
+{
+  const { page, open, call } = owner
+  const extra = lessonsOf(toan6b).find((one) => one.date > today)
+  await call('PUT', `${api}/sessions/${missed.id}/attendance/${students['Phạm Thảo Chi']}/makeup`, {
+    session_id: extra.id,
+    replaces: null,
+  })
+  await call('POST', `${api}/sessions/${extra.id}/cancel`, { reason: 'Mất điện' })
+  await open(home)
+  await page.getByRole('link', { name: 'Xem các em bị bỏ lượt bù' }).waitFor()
+  await shot(page, 'diem-danh/hoc-bu/03-thong-bao', { height: 560 })
+  await page.getByRole('link', { name: 'Xem các em bị bỏ lượt bù' }).click()
+  await page
+    .getByRole('link', { name: /^Xếp học bù/ })
+    .first()
+    .waitFor()
+  await shot(page, 'diem-danh/hoc-bu/04-con-no-buoi-bu', { height: 900 })
+}
+
 await browser.close()
