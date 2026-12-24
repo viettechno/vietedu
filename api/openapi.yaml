@@ -826,12 +826,15 @@ paths:
     delete:
       operationId: cancelMakeup
       summary: Bỏ lượt học bù chưa điểm danh
+      parameters:
+        - { name: session_id, in: query, required: true, schema: { type: string, format: uuid }, description: Buổi bù cần bỏ. Lượt đang tính đã là buổi khác thì server trả attendance_changed }
       responses:
         "200":
           description: Danh sách của buổi vắng sau khi đổi
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AttendanceSheet" }
+        "400": { $ref: "#/components/responses/E400" }
         "401": { $ref: "#/components/responses/E401" }
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
@@ -1560,7 +1563,7 @@ components:
         reason: { type: string, minLength: 1, maxLength: 200 }
     Session:
       type: object
-      required: [id, class_id, class_name, teachers, date, start_time, duration_minutes, planned_date, status, cancel_reason, unmarked]
+      required: [id, class_id, class_name, teachers, date, start_time, duration_minutes, planned_date, status, cancel_reason, unmarked, retired]
       properties:
         id: { type: string, format: uuid }
         class_id: { type: string, format: uuid }
@@ -1573,6 +1576,7 @@ components:
         status: { type: string, enum: [SCHEDULED, COMPLETED, CANCELLED], description: COMPLETED là đã có em được điểm danh }
         cancel_reason: { type: string }
         unmarked: { type: integer, description: "Số em còn phải điểm danh. Là 0 khi buổi đã hủy, hoặc chưa bắt đầu và chưa điểm danh em nào" }
+        retired: { type: boolean, description: "Hủy vì lịch đổi hoặc lớp kết thúc, không phải vì trung tâm cho nghỉ, nên không cần học bù" }
     SessionList:
       type: object
       required: [sessions]
@@ -1594,7 +1598,7 @@ components:
         version: { type: integer, description: "Tăng mỗi lần sửa, 0 là chưa có bản ghi" }
         markable: { type: boolean, description: "false khi phụ huynh từ chối hoặc rút đồng ý và em chưa được điểm danh ở buổi này" }
         marked_by: { type: string, description: Chuỗi rỗng là chưa điểm danh }
-        missed: { type: boolean, description: Em vắng hoặc buổi bị trung tâm hủy nên xếp học bù được }
+        missed: { type: boolean, description: "Em vắng hoặc buổi bị trung tâm hủy nên xếp học bù được. Vắng ở buổi bù thì xếp lại từ buổi vắng ban đầu" }
         makeup:
           description: Lượt học bù cho buổi này. Vắng cả buổi bù thì xếp lượt khác được
           oneOf: [{ $ref: "#/components/schemas/Makeup" }, { type: "null" }]
@@ -1619,9 +1623,12 @@ components:
         status: { $ref: "#/components/schemas/AttendanceStatus" }
     BookMakeupRequest:
       type: object
-      required: [session_id]
+      required: [session_id, replaces]
       properties:
         session_id: { type: string, format: uuid, description: Buổi đến học bù }
+        replaces:
+          description: Buổi bù đang được tính mà người dùng nhìn thấy, null là chưa có. Đã khác thì server trả attendance_changed
+          oneOf: [{ type: string, format: uuid }, { type: "null" }]
     AttendanceCorrection:
       type: object
       required: [student_id, old_status, new_status, reason, changed_by, changed_at]

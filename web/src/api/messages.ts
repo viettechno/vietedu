@@ -49,7 +49,7 @@ const messages: Record<ErrorCode, string> = {
   session_not_today: 'Chưa tới ngày học nên chưa điểm danh được.',
   attendance_changed: 'Danh sách vừa có thay đổi và đã được tải lại. Kiểm tra lại rồi lưu nhé.',
   consent_refused: 'Có em mà phụ huynh không cho dùng dữ liệu nên không điểm danh được. Danh sách đã được tải lại.',
-  not_missed: 'Em không vắng buổi này nên không cần học bù.',
+  not_missed: 'Có em không còn vắng buổi gốc nên không cần học bù. Xem lại điểm danh của buổi đó nhé.',
   already_made_up: 'Buổi vắng này đã có một lượt học bù khác được tính. Xem lại các lượt học bù của em nhé.',
   has_makeup: 'Có em đang được xếp học bù cho buổi này. Bỏ lượt học bù trước rồi mới sửa thành có mặt.',
   already_in_session: 'Em đã có trong danh sách của buổi đó. Chọn buổi khác nhé.',

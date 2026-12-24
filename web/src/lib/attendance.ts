@@ -27,6 +27,7 @@ const reloads = [
   'attendance_changed',
   'has_makeup',
   'already_made_up',
+  'not_missed',
   'consent_refused',
   'session_not_today',
   'conflict',
@@ -49,7 +50,9 @@ export function useAttendance(sessionId: string) {
   const sheet = useQuery({ queryKey, queryFn: ({ signal }) => getAttendance(id, sessionId, signal) })
 
   // Once someone else has changed a student, what was tapped before no longer counts.
+  // Nor does it when the lesson was canceled meanwhile.
   const pending = (student: Attendance) => {
+    if (!sheet.data?.can_mark) return undefined
     const tapped = draft[student.student_id]
     return tapped?.version === student.version && tapped.status !== student.status && student.markable
       ? tapped.status
@@ -109,10 +112,14 @@ export function useMakeup(missedId: string, student: Attendance) {
   const client = useQueryClient()
   const queryKey = ['attendance', id, missedId]
   return useMutation({
-    mutationFn: (sessionId: string | null) =>
-      sessionId
-        ? bookMakeup(id, missedId, student.student_id, { session_id: sessionId })
-        : cancelMakeup(id, missedId, student.student_id),
+    mutationFn: (sessionId: string | null) => {
+      // The server compares what was on the screen with what a colleague may have booked since.
+      const { makeup } = student
+      const counts = makeup && makeup.status !== 'ABSENT' && makeup.status !== 'EXCUSED' ? makeup.session_id : null
+      return sessionId
+        ? bookMakeup(id, missedId, student.student_id, { session_id: sessionId, replaces: counts })
+        : cancelMakeup(id, missedId, student.student_id, counts ?? '')
+    },
     onSuccess: async (saved: AttendanceSheet) => {
       await client.cancelQueries({ queryKey })
       client.setQueryData(queryKey, saved)

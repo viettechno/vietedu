@@ -39,6 +39,7 @@ type session struct {
 	Status          string    `json:"status"`
 	CancelReason    string    `json:"cancel_reason"`
 	Unmarked        int       `json:"unmarked"`
+	Retired         bool      `json:"retired"`
 }
 
 type sessionFilter struct {
@@ -52,7 +53,7 @@ func readSessions(ctx context.Context, tx pgx.Tx, member identity.Member, filter
 		SELECT s.id, s.class_id, k.name, to_char(s.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD'),
 			to_char(s.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI'),
 			(extract(epoch FROM s.ends_at - s.starts_at) / 60)::int, to_char(s.planned_date, 'YYYY-MM-DD'), s.status,
-			coalesce(s.cancel_reason, ''), `+unmarked+`
+			coalesce(s.cancel_reason, ''), `+unmarked+`, s.retired
 		FROM learning.class_sessions s
 		JOIN `+visibleClasses+` k ON k.organization_id = s.organization_id AND k.id = s.class_id
 		WHERE CASE WHEN $6::uuid IS NULL
@@ -66,7 +67,7 @@ func readSessions(ctx context.Context, tx pgx.Tx, member identity.Member, filter
 	sessions, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (session, error) {
 		found := session{Teachers: []string{}}
 		err := row.Scan(&found.ID, &found.ClassID, &found.ClassName, &found.Date, &found.StartTime, &found.DurationMinutes,
-			&found.PlannedDate, &found.Status, &found.CancelReason, &found.Unmarked)
+			&found.PlannedDate, &found.Status, &found.CancelReason, &found.Unmarked, &found.Retired)
 
 		return found, err
 	})

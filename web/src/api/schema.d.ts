@@ -1260,6 +1260,8 @@ export interface components {
             cancel_reason: string;
             /** @description Số em còn phải điểm danh. Là 0 khi buổi đã hủy, hoặc chưa bắt đầu và chưa điểm danh em nào */
             unmarked: number;
+            /** @description Hủy vì lịch đổi hoặc lớp kết thúc, không phải vì trung tâm cho nghỉ, nên không cần học bù */
+            retired: boolean;
         };
         SessionList: {
             sessions: components["schemas"]["Session"][];
@@ -1282,7 +1284,7 @@ export interface components {
             markable: boolean;
             /** @description Chuỗi rỗng là chưa điểm danh */
             marked_by: string;
-            /** @description Em vắng hoặc buổi bị trung tâm hủy nên xếp học bù được */
+            /** @description Em vắng hoặc buổi bị trung tâm hủy nên xếp học bù được. Vắng ở buổi bù thì xếp lại từ buổi vắng ban đầu */
             missed: boolean;
             /** @description Lượt học bù cho buổi này. Vắng cả buổi bù thì xếp lượt khác được */
             makeup: components["schemas"]["Makeup"] | null;
@@ -1309,6 +1311,8 @@ export interface components {
              * @description Buổi đến học bù
              */
             session_id: string;
+            /** @description Buổi bù đang được tính mà người dùng nhìn thấy, null là chưa có. Đã khác thì server trả attendance_changed */
+            replaces: string | null;
         };
         AttendanceCorrection: {
             /** Format: uuid */
@@ -2690,7 +2694,10 @@ export interface operations {
     };
     cancelMakeup: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description Buổi bù cần bỏ. Lượt đang tính đã là buổi khác thì server trả attendance_changed */
+                session_id: string;
+            };
             header?: never;
             path: {
                 organizationId: string;
@@ -2711,6 +2718,7 @@ export interface operations {
                     "application/json": components["schemas"]["AttendanceSheet"];
                 };
             };
+            400: components["responses"]["E400"];
             401: components["responses"]["E401"];
             403: components["responses"]["E403"];
             404: components["responses"]["E404"];

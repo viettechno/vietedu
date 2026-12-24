@@ -22,6 +22,7 @@ const session: Session = {
   status: 'SCHEDULED',
   cancel_reason: '',
   unmarked: 2,
+  retired: false,
 }
 const student = (id: string, name: string, extra: Partial<Attendance> = {}): Attendance => ({
   student_id: id,
@@ -226,7 +227,7 @@ test('books a makeup for an absent student in another class, then calls it off',
       [409, { code: 'already_in_session' }],
       [200, sheet([booked, binh])],
     ],
-    [`DELETE ${url}/s1/makeup`]: [[200, sheet([absent, binh])]],
+    [`DELETE ${url}/s1/makeup?session_id=b2`]: [[200, sheet([absent, binh])]],
   })
   open('/noi-day/c1/lich/b1/diem-danh')
   fireEvent.click(await screen.findByRole('button', { name: 'Xếp học bù: Nguyễn An' }))
@@ -236,33 +237,33 @@ test('books a makeup for an absent student in another class, then calls it off',
   expect(await screen.findByText(/Em đã có trong danh sách của buổi đó/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /Toán 6B/ }))
   expect(await screen.findByText('Học bù ở lớp Toán 6B, 26/12/2026 lúc 08:00')).toBeInTheDocument()
-  expect(calls.find((c) => c.route === `PUT ${url}/s1/makeup`)?.body).toEqual({ session_id: 'b2' })
+  expect(calls.find((c) => c.route === `PUT ${url}/s1/makeup`)?.body).toEqual({ session_id: 'b2', replaces: null })
 
   fireEvent.click(screen.getByRole('button', { name: 'Bỏ học bù: Nguyễn An' }))
   expect(await screen.findByRole('button', { name: 'Xếp học bù: Nguyễn An' })).toBeInTheDocument()
 })
 
 test('a canceled lesson offers makeups, but not where the parent refused', async () => {
-  const missed = { missed: true }
+  const canceled = sheet(
+    [
+      { ...an, missed: true },
+      { ...chi, missed: true },
+    ],
+    { session: { ...session, status: 'CANCELLED' }, can_mark: false },
+  )
   serve({
     ...signedIn,
     [`GET ${url}`]: [
-      [
-        200,
-        sheet(
-          [
-            { ...an, ...missed },
-            { ...chi, ...missed },
-          ],
-          {
-            session: { ...session, status: 'CANCELLED' },
-            can_mark: false,
-          },
-        ),
-      ],
+      [200, sheet([an, chi])],
+      [200, canceled],
     ],
+    [`POST ${url}`]: [[409, { code: 'conflict' }]],
   })
   open('/noi-day/c1/lich/b1/diem-danh')
+  // Tapped, but someone else canceled the lesson before it was saved.
+  await screen.findByRole('group', { name: 'Nguyễn An' })
+  choose('Nguyễn An', 'Vắng')
+  fireEvent.click(await screen.findByRole('button', { name: 'Lưu điểm danh 1 em' }))
   expect(await screen.findByRole('button', { name: 'Xếp học bù: Nguyễn An' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Xếp học bù: Lê Chi' })).not.toBeInTheDocument()
   expect(screen.queryByText('Chưa điểm danh')).not.toBeInTheDocument()

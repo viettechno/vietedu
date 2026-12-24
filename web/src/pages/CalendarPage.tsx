@@ -153,7 +153,7 @@ function SessionCard({ session, edit }: { session: Session; edit?: () => void })
           {canMark ? 'Điểm danh' : 'Xem điểm danh'}
         </LinkButton>
       )}
-      {canceled && canMark && (
+      {canceled && !session.retired && canMark && (
         <LinkButton
           to={`/noi-day/${id}/lich/${session.id}/diem-danh`}
           look="plain"

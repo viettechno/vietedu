@@ -21,7 +21,7 @@ export function AttendancePage() {
   const { organization_id: id } = useOrganization()
   const { sessionId = '' } = useParams()
   const { sheet, save, mark, changed, statusOf, needsReason } = useAttendance(sessionId)
-  const [booking, setBooking] = useState<Attendance | null>(null)
+  const [booking, setBooking] = useState('')
   const unsaved = changed.length > 0
 
   useEffect(() => {
@@ -35,7 +35,8 @@ export function AttendancePage() {
   if (!sheet.data) return <LoadError error={sheet.error} retry={() => void sheet.refetch()} />
 
   const { session, students, can_mark: canMark, can_make_up: canMakeUp, corrections } = sheet.data
-  if (booking) return <MakeupPicker missed={session} student={booking} close={() => setBooking(null)} />
+  const chosen = students.find((student) => student.student_id === booking)
+  if (chosen) return <MakeupPicker missed={session} student={chosen} close={() => setBooking('')} />
 
   const canceled = session.status === 'CANCELLED'
   const unmarked = students.filter((student) => student.markable && statusOf(student) === 'NOT_MARKED')
@@ -47,7 +48,10 @@ export function AttendancePage() {
         {showTime(session.start_time, session.duration_minutes)}
       </p>
       {canceled && (
-        <p>Buổi này đã hủy nên không điểm danh.{canMakeUp && ' Bạn xếp các em học bù ở buổi của lớp khác được.'}</p>
+        <p>
+          Buổi này đã hủy nên không điểm danh.
+          {canMakeUp && !session.retired && ' Bạn xếp các em học bù ở buổi của lớp khác được.'}
+        </p>
       )}
       {!canceled && session.date > today() && <p>Tới ngày học mới điểm danh được.</p>}
       {students.length === 0 && <p>Buổi này chưa có học sinh nào.</p>}
@@ -70,7 +74,9 @@ export function AttendancePage() {
                 missed={session}
                 student={student}
                 // What was tapped has to be saved first.
-                book={canMakeUp && statusOf(student) === student.status ? () => setBooking(student) : undefined}
+                book={
+                  canMakeUp && statusOf(student) === student.status ? () => setBooking(student.student_id) : undefined
+                }
               />
             </StudentRow>
           </li>

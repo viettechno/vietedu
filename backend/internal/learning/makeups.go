@@ -58,10 +58,28 @@ const (
 			'date', to_char(m.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD'))
 		FROM learning.class_sessions m JOIN learning.classes k ON k.organization_id = m.organization_id AND k.id = m.class_id
 		WHERE m.organization_id = a.organization_id AND m.id = a.makeup_for_session_id)`
+
+	// stillOwed holds while the lesson that record a makes up for is still missed.
+	stillOwed = `EXISTS (SELECT FROM learning.class_sessions m
+		LEFT JOIN learning.attendance_records x ON x.organization_id = m.organization_id AND x.session_id = m.id AND x.student_id = a.student_id
+		WHERE m.organization_id = a.organization_id AND m.id = a.makeup_for_session_id
+		  AND (m.status = 'CANCELLED' OR x.status IN ('ABSENT', 'EXCUSED')))`
 )
 
 type makeupRequest struct {
 	SessionID uuid.UUID `json:"session_id"`
+	// Replaces is the session of the makeup that counted when the member chose.
+	Replaces *uuid.UUID `json:"replaces"`
+}
+
+// checkSeen refuses a change by someone who saw another makeup than the one that
+// counts now, or none: a colleague has just arranged something with the parent.
+func (a attendance) checkSeen(seen *uuid.UUID) error {
+	if a.Makeup.stands() != (seen != nil) || (seen != nil && a.Makeup.SessionID != *seen) {
+		return errAttendanceChanged
+	}
+
+	return nil
 }
 
 func (s *Service) handleBookMakeup(w http.ResponseWriter, r *http.Request) error {
@@ -71,14 +89,23 @@ func (s *Service) handleBookMakeup(w http.ResponseWriter, r *http.Request) error
 	}
 
 	return s.changeMakeup(w, r, func(ctx context.Context, tx pgx.Tx, member identity.Member, missed taughtSession, student attendance) error {
-		return bookMakeup(ctx, tx, member, missed, student, request.SessionID)
+		return bookMakeup(ctx, tx, member, missed, student, request)
 	})
 }
 
 func (s *Service) handleCancelMakeup(w http.ResponseWriter, r *http.Request) error {
+	seen, err := uuid.Parse(r.URL.Query().Get("session_id"))
+	if err != nil {
+		return httpapi.ErrInvalidRequest.On("session_id")
+	}
+
 	return s.changeMakeup(w, r, func(ctx context.Context, tx pgx.Tx, member identity.Member, missed taughtSession, student attendance) error {
 		if !student.Makeup.stands() {
 			return nil
+		}
+
+		if err := student.checkSeen(&seen); err != nil {
+			return err
 		}
 
 		return cancelMakeup(ctx, tx, member.OrganizationID, missed.id, student)
@@ -161,8 +188,8 @@ func findAttendance(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, of taughtSe
 // bookMakeup puts student, who missed a session, into another one, instead of
 // where they were to make up for it so far. The caller holds lockTeaching and
 // has locked the student.
-func bookMakeup(ctx context.Context, tx pgx.Tx, member identity.Member, missed taughtSession, student attendance, targetID uuid.UUID) error {
-	orgID := member.OrganizationID
+func bookMakeup(ctx context.Context, tx pgx.Tx, member identity.Member, missed taughtSession, student attendance, request makeupRequest) error {
+	orgID, targetID := member.OrganizationID, request.SessionID
 
 	// Whoever books must be able to mark both: this shows the student to the other class.
 	target, err := findSession(ctx, tx, member, targetID, member.Can(identity.AttendanceMark))
@@ -170,16 +197,19 @@ func bookMakeup(ctx context.Context, tx pgx.Tx, member identity.Member, missed t
 		return err
 	}
 
-	switch {
-	case !student.Missed:
-		return errNotMissed
-	case consentStops(student.Consent):
-		return errConsentRefused
-	case target.id == missed.id || target.status == sessionCanceled:
-		return httpapi.ErrConflict
-	case student.Makeup.stands() && student.Makeup.SessionID == targetID:
+	if err := checkBookable(missed, target, student); err != nil {
+		return err
+	}
+
+	if student.Makeup.stands() && student.Makeup.SessionID == targetID {
 		return nil
-	case student.Makeup.stands():
+	}
+
+	if err := student.checkSeen(request.Replaces); err != nil {
+		return err
+	}
+
+	if student.Makeup.stands() {
 		if err := cancelMakeup(ctx, tx, orgID, missed.id, student); err != nil {
 			return err
 		}
@@ -212,6 +242,22 @@ func bookMakeup(ctx context.Context, tx pgx.Tx, member identity.Member, missed t
 	})
 }
 
+// checkBookable reports why student cannot make up for missed in target.
+func checkBookable(missed, target taughtSession, student attendance) error {
+	switch {
+	case student.archived:
+		return &httpapi.Error{Status: errStudentArchived.Status, Code: errStudentArchived.Code}
+	case !student.Missed:
+		return errNotMissed
+	case consentStops(student.Consent):
+		return errConsentRefused
+	case target.id == missed.id || target.status == sessionCanceled:
+		return httpapi.ErrConflict
+	default:
+		return nil
+	}
+}
+
 // logUnmarked logs a new version of records that are not marked, before and after.
 const logUnmarked = `
 	INSERT INTO learning.attendance_changes
@@ -235,9 +281,11 @@ func cancelMakeup(ctx context.Context, tx pgx.Tx, orgID, missedID uuid.UUID, stu
 }
 
 // mootMakeup holds for a makeup a that cannot or need not take place: its session
-// is canceled, the student has that lesson anyway, or they had left the class
-// or paused before the lesson that the center canceled.
-var mootMakeup = `(EXISTS (SELECT FROM learning.class_sessions s
+// is canceled, the student has that lesson anyway or is archived, or they had left
+// the class or paused before the lesson that the center canceled.
+var mootMakeup = `(EXISTS (SELECT FROM learning.students v
+		WHERE v.organization_id = a.organization_id AND v.id = a.student_id AND v.archived_at IS NOT NULL)
+	OR EXISTS (SELECT FROM learning.class_sessions s
 		WHERE s.organization_id = a.organization_id AND s.id = a.session_id AND (s.status = 'CANCELLED'
 			OR EXISTS (SELECT FROM learning.enrollments e WHERE e.organization_id = s.organization_id
 				AND e.class_id = s.class_id AND e.student_id = a.student_id AND ` + attendsOn(sessionDay) + `)))

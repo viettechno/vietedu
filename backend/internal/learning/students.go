@@ -537,7 +537,22 @@ func (s *Service) handleUpdateStudent(w http.ResponseWriter, r *http.Request) er
 	}
 
 	return s.changeStudent(w, r, http.StatusOK, func(tx pgx.Tx, member identity.Member, id uuid.UUID) error {
-		return s.updateStudent(r.Context(), tx, member, id, request)
+		ctx, orgID := r.Context(), member.OrganizationID
+
+		if request.Archived == nil {
+			return s.updateStudent(ctx, tx, member, id, request)
+		}
+
+		// Archiving calls off makeups, like other changes to who has a lesson.
+		if err := lockTeaching(ctx, tx, orgID); err != nil {
+			return err
+		}
+
+		if err := s.updateStudent(ctx, tx, member, id, request); err != nil {
+			return err
+		}
+
+		return freeMootMakeups(ctx, tx, orgID)
 	})
 }
 

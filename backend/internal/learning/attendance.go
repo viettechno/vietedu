@@ -80,7 +80,8 @@ type attendance struct {
 	Version   int       `json:"version"`
 	Markable  bool      `json:"markable"`
 	MarkedBy  string    `json:"marked_by"`
-	// Missed: they were absent, or the center canceled the lesson.
+	// Missed: they were absent, or the center canceled the lesson. Whoever misses a
+	// makeup still makes up for the first lesson, not for that one.
 	Missed    bool          `json:"missed"`
 	Makeup    *makeup       `json:"makeup"`
 	MakeupFor *missedLesson `json:"makeup_for"`
@@ -88,6 +89,9 @@ type attendance struct {
 	recordID     *uuid.UUID
 	enrollmentID uuid.UUID
 	marker       *uuid.UUID
+	archived     bool
+	// owed: the lesson that MakeupFor names is still missed.
+	owed bool
 }
 
 type correction struct {
@@ -151,7 +155,9 @@ func readAttendance(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, of taughtSe
 	rows, err := tx.Query(ctx, `
 		SELECT v.id, v.code, v.full_name, `+consentOf("v")+`, coalesce(a.status, 'NOT_MARKED'), coalesce(a.version, 0),
 			a.id, CASE WHEN a.status <> 'NOT_MARKED' OR a.makeup_for_session_id IS NOT NULL THEN a.enrollment_id ELSE e.id END, a.marked_by,
-			s.status = 'CANCELLED' OR coalesce(a.status IN ('ABSENT', 'EXCUSED'), false), `+makeupOf+`, `+missedBy+`
+			v.archived_at IS NULL AND a.makeup_for_session_id IS NULL
+				AND ((s.status = 'CANCELLED' AND NOT s.retired) OR coalesce(a.status IN ('ABSENT', 'EXCUSED'), false)),
+			`+makeupOf+`, `+missedBy+`, `+stillOwed+`, v.archived_at IS NOT NULL
 		FROM learning.students v
 		JOIN learning.class_sessions s ON s.organization_id = v.organization_id AND s.id = $2
 		LEFT JOIN learning.attendance_records a ON a.organization_id = v.organization_id AND a.session_id = s.id AND a.student_id = v.id
@@ -169,7 +175,7 @@ func readAttendance(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, of taughtSe
 		var found attendance
 
 		err := row.Scan(&found.StudentID, &found.Code, &found.FullName, &found.Consent, &found.Status, &found.Version,
-			&found.recordID, &found.enrollmentID, &found.marker, &found.Missed, &found.Makeup, &found.MakeupFor)
+			&found.recordID, &found.enrollmentID, &found.marker, &found.Missed, &found.Makeup, &found.MakeupFor, &found.owed, &found.archived)
 		found.Markable = found.Status != markNone || !consentStops(found.Consent)
 
 		if found.marker != nil && found.Status != markNone {
@@ -414,6 +420,11 @@ func (s *Service) markAttendance(ctx context.Context, tx pgx.Tx, member identity
 		return err
 	}
 
+	// A mark kept a makeup that had become the student's own lesson meanwhile.
+	if err := freeMootMakeups(ctx, tx, orgID); err != nil {
+		return err
+	}
+
 	// Who was changed to what, and why, is in attendance_changes.
 	return audit.Record(ctx, tx, audit.Entry{
 		Action: "attendance.mark", EntityType: entitySession, EntityID: id, After: map[string]int{"students": len(changes)},
@@ -488,6 +499,8 @@ func (a attendance) checkMark(mark attendanceMark) error {
 	case a.Makeup.stands() && !absent(mark.Status):
 		// They cannot have been there and make up for it as well.
 		return errHasMakeup
+	case a.MakeupFor != nil && !a.owed && !absent(mark.Status):
+		return errNotMissed // The other way round: they were there after all.
 	default:
 		return nil
 	}
@@ -572,6 +585,8 @@ func retireSession(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, of taughtSes
 		WHERE s.organization_id = $1 AND s.id = $2 AND k.organization_id = s.organization_id AND k.id = s.class_id
 		  AND CASE WHEN k.status = 'ENDED' THEN NOT EXISTS (SELECT FROM learning.enrollments e
 				WHERE e.organization_id = s.organization_id AND e.class_id = s.class_id AND `+attendsOn(sessionDay)+`)
+				AND NOT EXISTS (SELECT FROM learning.attendance_records a WHERE a.organization_id = s.organization_id
+					AND a.session_id = s.id AND a.makeup_for_session_id IS NOT NULL)
 			ELSE s.starts_at > now() AND s.starts_at = (s.planned_date + s.planned_time) AT TIME ZONE 'Asia/Ho_Chi_Minh'
 				AND NOT EXISTS (SELECT FROM learning.class_schedules c WHERE c.organization_id = s.organization_id
 					AND c.id = s.schedule_id AND coalesce(c.valid_to >= s.planned_date, true)) END`, orgID, of.id)

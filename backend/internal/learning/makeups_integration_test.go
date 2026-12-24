@@ -15,7 +15,19 @@ func (p *person) makeup(missed, student object) string {
 	return fmt.Sprintf("%s/%v/makeup", p.attendance(missed), student["id"])
 }
 
-func in(session object) object { return object{"session_id": session["id"]} }
+// in books a makeup in session, instead of the one in the session before.
+func in(session object, before ...object) object {
+	body := object{"session_id": session["id"], "replaces": nil}
+	if len(before) > 0 {
+		body["replaces"] = before[0]["id"]
+	}
+
+	return body
+}
+
+func without(path string, session object) string {
+	return fmt.Sprintf("%s?session_id=%v", path, session["id"])
+}
 
 func (p *person) lessons(class object, from, to int) []object {
 	p.app.t.Helper()
@@ -56,8 +68,10 @@ func TestMakeup(t *testing.T) {
 
 	assert.InDelta(t, 2, p.lessons(other, -1, -1)[0]["unmarked"], 0)
 
-	// Another lesson instead.
-	p.must(http.StatusOK, http.MethodPut, path, in(there[1]))
+	// Another lesson instead, for whoever saw the one before.
+	p.refused(http.StatusConflict, "attendance_changed", "", http.MethodPut, path, in(there[1]))
+	p.must(http.StatusOK, http.MethodPut, path, in(there[1], there[0]))
+	p.refused(http.StatusConflict, "attendance_changed", "", http.MethodDelete, without(path, there[0]), nil)
 	assert.Equal(t, []string{"Bình NOT_MARKED 0"}, marks(p.sheet(there[0])))
 
 	guest := items(p.sheet(there[1])["students"])[0]
@@ -70,12 +84,13 @@ func TestMakeup(t *testing.T) {
 	// Missing the makeup too allows another one, but only one can count.
 	p.must(http.StatusOK, http.MethodPost, p.attendance(there[1]), marking("", mark(an, "ABSENT", 1)))
 	p.refused(http.StatusConflict, "already_in_session", "", http.MethodPut, path, in(there[1]))
+	p.refused(http.StatusConflict, "not_missed", "", http.MethodPut, p.makeup(there[1], an), in(there[0]))
 	p.must(http.StatusOK, http.MethodPut, path, in(there[0]))
 	p.refused(http.StatusConflict, "already_made_up", "", http.MethodPost, p.attendance(there[1]), marking("", mark(an, "PRESENT", 2)))
 	version := items(p.sheet(there[0])["students"])[0]["version"]
 	p.must(http.StatusOK, http.MethodPost, p.attendance(there[0]),
 		marking("", object{"student_id": an["id"], "status": "LATE", "version": version}))
-	p.refused(http.StatusConflict, "already_made_up", "", http.MethodDelete, path, nil)
+	p.refused(http.StatusConflict, "already_made_up", "", http.MethodDelete, without(path, there[0]), nil)
 
 	// The lesson counts for the enrollment that missed it.
 	var classID string
@@ -94,6 +109,7 @@ func TestMakeupSessionCanceled(t *testing.T) {
 	weekly := object{"schedule": schedule(date(0), "", slot(1, "18:00"), slot(2, "18:00"), slot(3, "18:00"))}
 	mine, other := p.class("6A", weekly), p.class("6B", weekly)
 	p.enroll(mine, date(0), an)
+	p.enroll(other, date(0), p.add(newStudent("Bình", "0922222222")))
 
 	// A lesson the center cancels is missed too, also ahead of its day.
 	missed, there := p.lessons(mine, 1, 1)[0], p.lessons(other, 1, 3)
@@ -109,6 +125,12 @@ func TestMakeupSessionCanceled(t *testing.T) {
 		func() { cancel(there[0]) },
 		func() {
 			p.must(http.StatusOK, http.MethodPut, p.classPath(other)+"/schedule", schedule(date(0), "", slot(2, "19:00"), slot(3, "18:00")))
+
+			// The new time stands for that lesson, so nobody in the class missed it.
+			gone := p.sheet(there[1])
+			session, _ := gone["session"].(object)
+			require.Equal(t, true, session["retired"])
+			require.Equal(t, false, items(gone["students"])[0]["missed"])
 		},
 		func() { p.must(http.StatusOK, http.MethodPost, p.classPath(other)+"/end", object{"on": date(0)}) },
 	} {
@@ -123,17 +145,17 @@ func TestMakeupSessionCanceled(t *testing.T) {
 
 	for range 2 {
 		p.must(http.StatusOK, http.MethodPut, path, in(next))
-		assert.Nil(t, made(p.must(http.StatusOK, http.MethodDelete, path, nil)))
+		assert.Nil(t, made(p.must(http.StatusOK, http.MethodDelete, without(path, next), nil)))
 	}
 
-	p.must(http.StatusOK, http.MethodDelete, path, nil)
+	p.must(http.StatusOK, http.MethodDelete, without(path, next), nil)
 	assert.Empty(t, p.sheet(next)["students"])
 
 	// CON-04 covers makeups as well, booked before the refusal or after it.
 	p.must(http.StatusOK, http.MethodPut, path, in(next))
 	p.answer(an, "DECLINED")
 	assert.Equal(t, false, items(p.sheet(next)["students"])[0]["markable"])
-	p.must(http.StatusOK, http.MethodDelete, path, nil)
+	p.must(http.StatusOK, http.MethodDelete, without(path, next), nil)
 	p.refused(http.StatusConflict, "consent_refused", "", http.MethodPut, path, in(next))
 }
 
@@ -161,10 +183,11 @@ func TestWhoBooksMakeups(t *testing.T) {
 	teacher.must(http.StatusOK, http.MethodPut, path, in(p.lessons(second, 0, 0)[0]))
 	require.Equal(t, true, teacher.sheet(missed)["can_make_up"])
 
-	for _, method := range []string{http.MethodPut, http.MethodDelete} {
-		accountant.refused(http.StatusForbidden, "forbidden", "", method, path, in(p.lessons(second, 0, 0)[0]))
-		stranger.refused(http.StatusNotFound, "not_found", "", method, stranger.org+path[len(p.org):], in(missed))
-	}
+	booked := in(p.lessons(second, 0, 0)[0])
+	accountant.refused(http.StatusForbidden, "forbidden", "", http.MethodPut, path, booked)
+	accountant.refused(http.StatusForbidden, "forbidden", "", http.MethodDelete, without(path, missed), nil)
+	stranger.refused(http.StatusNotFound, "not_found", "", http.MethodPut, stranger.org+path[len(p.org):], booked)
+	stranger.refused(http.StatusNotFound, "not_found", "", http.MethodDelete, without(stranger.org+path[len(p.org):], missed), nil)
 
 	// ORG-01, for the lesson to go to.
 	theirs := stranger.lessons(stranger.class("6A", daily()), 0, 0)[0]
@@ -202,4 +225,65 @@ func TestMakeupNoLongerNeeded(t *testing.T) {
 	}
 
 	assert.Len(t, items(p.sheet(there)["students"]), 1)
+}
+
+func TestMakeupOfWhoWasThere(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	an := p.add(newStudent("An", "0911111111"))
+	mine, other := p.class("6A", daily()), p.class("6B", daily())
+	p.enroll(mine, date(-1), an)
+
+	missed, there := p.lessons(mine, -1, -1)[0], p.lessons(other, -1, 0)
+	mark := func(session object, status string) object {
+		version := items(p.sheet(session)["students"])[0]["version"]
+
+		return marking("Nhầm", object{"student_id": an["id"], "status": status, "version": version})
+	}
+	set := func(session object, status string) object {
+		return p.must(http.StatusOK, http.MethodPost, p.attendance(session), mark(session, status))
+	}
+
+	// Absent from both, then present at the first: the second cannot count too.
+	set(missed, "ABSENT")
+	p.must(http.StatusOK, http.MethodPut, p.makeup(missed, an), in(there[0]))
+	set(there[0], "ABSENT")
+	set(missed, "PRESENT")
+	p.refused(http.StatusConflict, "not_missed", "", http.MethodPost, p.attendance(there[0]), mark(there[0], "PRESENT"))
+	set(missed, "ABSENT")
+	set(there[0], "PRESENT")
+
+	// The class was the student's own all along: marked again, the lesson is too.
+	p.enroll(other, date(-1), an)
+	assert.NotNil(t, items(p.sheet(there[0])["students"])[0]["makeup_for"])
+	assert.Nil(t, items(set(there[0], "NOT_MARKED")["students"])[0]["makeup_for"])
+	assert.Nil(t, made(p.sheet(missed)))
+}
+
+func TestMakeupOfWhoLeft(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	an := p.add(newStudent("An", "0911111111"))
+	mine, other := p.class("6A", daily()), p.class("6B", daily())
+	enrolled := items(p.enroll(mine, date(-1), an)["enrollments"])[0]
+	missed, there := p.lessons(mine, -1, -1)[0], p.lessons(other, -1, 0)
+	p.must(http.StatusOK, http.MethodPost, p.attendance(missed), marking("", mark(an, "ABSENT", 0)))
+	p.must(http.StatusOK, http.MethodPut, p.makeup(missed, an), in(there[0]))
+
+	// A wrong tap, taken back, does not cancel the lesson of a class without students.
+	p.must(http.StatusOK, http.MethodPost, p.classPath(other)+"/end", object{"on": date(0)})
+	p.must(http.StatusOK, http.MethodPost, p.attendance(there[0]), marking("", mark(an, "LATE", 1)))
+	p.must(http.StatusOK, http.MethodPost, p.attendance(there[0]), marking("Nhầm", mark(an, "NOT_MARKED", 2)))
+	require.Len(t, items(p.sheet(there[0])["students"]), 1)
+
+	// Whoever has left still may make up for it, until they are archived.
+	p.change(mine, enrolled, "WITHDRAW", date(-1))
+	require.Len(t, items(p.sheet(there[0])["students"]), 1)
+	p.must(http.StatusOK, http.MethodPatch, p.path(an), object{"archived": true})
+	assert.Empty(t, p.sheet(there[0])["students"])
+	p.refused(http.StatusConflict, "student_archived", "", http.MethodPut, p.makeup(missed, an), in(there[0]))
 }

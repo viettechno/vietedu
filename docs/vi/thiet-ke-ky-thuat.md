@@ -194,8 +194,10 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 - **Học bù:** em vắng, có phép hoặc không, hay có buổi bị trung tâm hủy, được xếp vào một buổi khác, kể cả buổi đã qua. Lượt xếp là một dòng `attendance_records` ở buổi bù, trạng thái NOT_MARKED, `makeup_for_session_id` trỏ tới buổi vắng, `enrollment_id` là ghi danh gốc nên số buổi tính cho lớp gốc. Index ở migration `000006_makeups`.
   - Người xếp phải điểm danh được cả hai buổi: giáo viên chỉ xếp giữa các lớp mình dạy. Bỏ lượt xếp thì chỉ cần quyền ở buổi vắng.
   - Mỗi buổi vắng có một lượt bù được tính. Vắng cả buổi bù thì xếp lượt khác được. Đang có lượt bù thì không sửa buổi vắng thành có mặt được. Lượt đã điểm danh thì phải bỏ điểm danh mới hủy được.
+  - Buổi hủy vì lịch đổi hoặc lớp kết thúc (`retired`) không tính là em vắng. Vắng ở buổi bù thì xếp lại từ buổi vắng ban đầu.
+  - Yêu cầu gửi kèm buổi bù đang thấy; đồng nghiệp vừa xếp khác thì server trả `attendance_changed`.
   - Phụ huynh đã từ chối hoặc rút đồng ý thì không xếp mới (CON-04).
-  - Lượt chưa điểm danh tự được bỏ khi buổi bù bị hủy, khi em ghi danh vào chính lớp của buổi bù, hoặc khi em nghỉ hay bảo lưu trước buổi bị hủy. Màn hình chưa báo riêng việc này; buổi vắng hiện lại nút xếp học bù.
+  - Lượt chưa điểm danh tự được bỏ khi buổi bù bị hủy, khi em ghi danh vào chính lớp của buổi bù, khi hồ sơ em ngừng học, hoặc khi em nghỉ hay bảo lưu trước buổi bị hủy. Màn hình chưa báo riêng việc này; buổi vắng hiện lại nút xếp học bù.
 - **Chưa có:** danh sách các em còn nợ buổi bù, đổi người dạy thay của một buổi, điểm danh ngoại tuyến, báo có phép trước ngày học.
 
 ### Tiền và số buổi
