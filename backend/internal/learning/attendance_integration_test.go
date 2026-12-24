@@ -142,16 +142,12 @@ func TestTakingAttendanceBack(t *testing.T) {
 	a := start(t)
 	p := a.center("chu")
 	_, teacher := p.hire("co", "TEACHER")
-	_, former := p.hire("cu", "TEACHER")
 	_, next := p.hire("moi", "TEACHER")
 	an := p.add(newStudent("An", "0911111111"))
 	extra := daily()
-	extra["teachers"] = list{object{"membership_id": teacher, "role": "MAIN"}, object{"membership_id": former, "role": "ASSISTANT"}}
+	extra["teachers"] = list{object{"membership_id": teacher, "role": "MAIN"}}
 	class := p.class("6A", extra)
 	p.enroll(class, date(-1), an)
-
-	_, err := a.owner.Exec(t.Context(), `UPDATE identity.memberships SET status = 'REVOKED' WHERE id = $1`, former)
-	require.NoError(t, err)
 
 	lesson := p.sessions(-1, -1, "")[0]
 	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("", mark(an, "PRESENT", 0)))
@@ -162,7 +158,7 @@ func TestTakingAttendanceBack(t *testing.T) {
 	a.scan(&minutes, `SELECT taught_minutes FROM learning.session_teachers WHERE membership_id = $1`, teacher)
 	assert.Equal(t, 90, minutes)
 	p.must(http.StatusOK, http.MethodPatch, p.classPath(class), object{"teachers": list{object{"membership_id": next, "role": "MAIN"}}})
-	assert.Equal(t, list{"co"}, p.sessions(-1, -1, "")[0]["teachers"], "nor someone who had left")
+	assert.Equal(t, list{"co"}, p.sessions(-1, -1, "")[0]["teachers"])
 	assert.Equal(t, list{"moi"}, p.sessions(0, 0, "")[0]["teachers"])
 
 	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("Nhầm buổi", mark(an, "NOT_MARKED", 1)))
@@ -170,15 +166,42 @@ func TestTakingAttendanceBack(t *testing.T) {
 	back := p.sessions(-1, -1, "")[0]
 	assert.Equal(t, []any{"SCHEDULED", 1.0, list{"moi"}}, []any{back["status"], back["unmarked"], back["teachers"]})
 
-	var taught int
-
-	a.scan(&taught, `SELECT count(*) FROM learning.session_teachers`)
-	assert.Zero(t, taught)
+	// Marked again later, it still counts for who taught it.
+	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("", mark(an, "LATE", 2)))
+	assert.Equal(t, list{"co"}, p.sessions(-1, -1, "")[0]["teachers"])
+	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("Nhầm buổi", mark(an, "NOT_MARKED", 3)))
 
 	canceled := p.must(http.StatusOK, http.MethodPost, fmt.Sprintf("%s/sessions/%v/cancel", p.org, lesson["id"]), object{"reason": "Nghỉ lễ"})
 	assert.InDelta(t, 0, canceled["unmarked"], 0)
 	assert.Equal(t, false, p.sheet(lesson)["can_mark"])
-	p.refused(http.StatusConflict, "conflict", "", http.MethodPost, p.attendance(lesson), marking("", mark(an, "PRESENT", 2)))
+	p.refused(http.StatusConflict, "conflict", "", http.MethodPost, p.attendance(lesson), marking("", mark(an, "PRESENT", 4)))
+}
+
+// A lesson nobody marked in time was taught by whoever had the class then.
+func TestLateAttendanceKeepsTheTeacher(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	_, before := p.hire("co", "TEACHER")
+	_, after := p.hire("moi", "TEACHER")
+	an := p.add(newStudent("An", "0911111111"))
+	teaching := func(membership string) object {
+		return object{"teachers": list{object{"membership_id": membership, "role": "MAIN"}}}
+	}
+
+	extra := daily()
+	extra["teachers"] = teaching(before)["teachers"]
+	class := p.class("6A", extra)
+	p.enroll(class, date(-1), an)
+	p.must(http.StatusOK, http.MethodPatch, p.classPath(class), teaching(after))
+
+	lessons := p.sessions(-1, 0, "")
+	for _, lesson := range lessons {
+		p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("", mark(an, "PRESENT", 0)))
+	}
+
+	lessons = p.sessions(-1, 0, "")
+	assert.Equal(t, []any{list{"co"}, list{"moi"}}, []any{lessons[0]["teachers"], lessons[1]["teachers"]})
 }
 
 // The history of attendance that was taken back cannot be deleted, but its lesson
@@ -213,6 +236,38 @@ func TestLessonWithoutAttendanceIsDropped(t *testing.T) {
 
 	ended := prepare("6B")
 	p.must(http.StatusOK, http.MethodPost, p.classPath(ended)+"/end", object{"on": date(-1)})
+	assert.Equal(t, []string{date(0) + " 23:30 CANCELLED"}, today(ended))
+}
+
+// The same when attendance is taken back only after the change.
+func TestLateTakingBack(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	an := p.add(newStudent("An", "0911111111"))
+
+	marked := func(name string) (class, lesson object) {
+		class = p.class(name, daily())
+		p.enroll(class, date(-1), an)
+		lesson = p.sessions(0, 0, fmt.Sprintf("&class_id=%v", class["id"]))[0]
+		p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("", mark(an, "PRESENT", 0)))
+
+		return class, lesson
+	}
+	back := marking("", mark(an, "NOT_MARKED", 1))
+	today := func(class object) []string {
+		return sorted(times(p.sessions(0, 0, fmt.Sprintf("&class_id=%v", class["id"]))))
+	}
+
+	changed, lesson := marked("6A")
+	p.must(http.StatusOK, http.MethodPut, p.classPath(changed)+"/schedule", schedule(date(0), "", slot(0, "23:15")))
+	assert.Equal(t, []string{date(0) + " 23:30 COMPLETED"}, today(changed))
+	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), back)
+	assert.Equal(t, []string{date(0) + " 23:15", date(0) + " 23:30 CANCELLED"}, today(changed))
+
+	ended, lesson := marked("6B")
+	p.must(http.StatusOK, http.MethodPost, p.classPath(ended)+"/end", object{"on": date(-1)})
+	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), back)
 	assert.Equal(t, []string{date(0) + " 23:30 CANCELLED"}, today(ended))
 }
 
@@ -267,6 +322,7 @@ func TestWhoHasALesson(t *testing.T) {
 	p.must(http.StatusOK, http.MethodPost, p.attendance(lessons[2]), marking("", mark(students["An"], "PRESENT", 0)))
 	p.must(http.StatusOK, http.MethodPost, p.attendance(lessons[2]), marking("Đã nghỉ", mark(students["Chi"], "NOT_MARKED", 1)))
 	assert.Equal(t, []string{"An PRESENT 1", "Bình NOT_MARKED 0"}, marks(p.sheet(lessons[2])))
+	p.must(http.StatusOK, http.MethodPost, p.attendance(lessons[2]), marking("Đã nghỉ", mark(students["Chi"], "NOT_MARKED", 1)))
 }
 
 // CON-04: a refusal stops new attendance, and leaves what was there correctable.

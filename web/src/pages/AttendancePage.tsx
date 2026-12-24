@@ -45,7 +45,7 @@ export function AttendancePage() {
       {session.status !== 'CANCELLED' && session.date > today() && <p>Tới ngày học mới điểm danh được.</p>}
       {students.length === 0 && <p>Buổi này chưa có học sinh nào.</p>}
       {canMark && unmarked.length > 0 && (
-        <Button look="plain" className="w-full" onClick={() => mark(unmarked, 'PRESENT')}>
+        <Button look="plain" className="w-full" disabled={save.isPending} onClick={() => mark(unmarked, 'PRESENT')}>
           {unmarked.length === students.length ? 'Tất cả có mặt' : `${unmarked.length} em còn lại có mặt`}
         </Button>
       )}

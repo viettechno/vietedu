@@ -649,6 +649,16 @@ func (s *Service) handleUpdateClass(w http.ResponseWriter, r *http.Request) erro
 		}
 
 		if request.Teachers != nil {
+			// Lessons that have begun were taught by the teachers until now, even if
+			// attendance is only taken later.
+			if err := extendSessions(ctx, tx, orgID, s.today()); err != nil {
+				return err
+			}
+
+			if err := keepTeachers(ctx, tx, orgID, id, `s.starts_at <= $3 AND s.status <> 'CANCELLED'`, s.Now()); err != nil {
+				return err
+			}
+
 			if err := setTeachers(ctx, tx, orgID, id, *request.Teachers); err != nil {
 				return err
 			}

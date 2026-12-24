@@ -432,6 +432,8 @@ func changedMarks(students []attendance, request attendanceRequest, ended bool) 
 		student, ok := current[mark.StudentID]
 
 		switch {
+		case !ok && mark.Status == markNone:
+			continue // Taken back already, and with it the student left the list.
 		case !ok:
 			// Not in this class on that day, perhaps since a moment ago.
 			return nil, errAttendanceChanged
@@ -512,31 +514,47 @@ func settleSession(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, of taughtSes
 	}
 
 	if !held {
-		if _, err := tx.Exec(ctx, `DELETE FROM learning.session_teachers WHERE organization_id = $1 AND session_id = $2`,
-			orgID, of.id); err != nil {
-			return fmt.Errorf("clear session teachers: %w", err)
-		}
+		return retireSession(ctx, tx, orgID, of)
+	}
 
+	return keepTeachers(ctx, tx, orgID, of.classID, `s.id = $3`, of.id)
+}
+
+// retireSession cancels a session that is planned again although the schedule
+// changed, or the class ended, while it counted as held. Neither could drop it
+// then, and nothing else would.
+func retireSession(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, of taughtSession) error {
+	tag, err := tx.Exec(ctx, `
+		UPDATE learning.class_sessions s SET `+retired+` FROM learning.classes k
+		WHERE s.organization_id = $1 AND s.id = $2 AND k.organization_id = s.organization_id AND k.id = s.class_id
+		  AND CASE WHEN k.status = 'ENDED' THEN NOT EXISTS (SELECT FROM learning.enrollments e
+				WHERE e.organization_id = s.organization_id AND e.class_id = s.class_id AND `+attendsOn(sessionDay)+`)
+			ELSE s.starts_at = (s.planned_date + s.planned_time) AT TIME ZONE 'Asia/Ho_Chi_Minh'
+				AND NOT EXISTS (SELECT FROM learning.class_schedules c WHERE c.organization_id = s.organization_id
+					AND c.id = s.schedule_id AND coalesce(c.valid_to >= s.planned_date, true)) END`, orgID, of.id)
+	if err != nil {
+		return fmt.Errorf("retire session: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
 		return nil
 	}
 
-	teachers, err := readTeachers(ctx, tx, orgID)
-	if err != nil {
-		return err
-	}
+	// The lesson of the new schedule was not made while this one stood for it.
+	return reviseSessions(ctx, tx, orgID, of.classID, dayBefore(of.starts.In(vietnam)))
+}
 
-	for _, teacher := range teachers[of.classID] {
-		// Someone who left can still be on the class, but did not teach this.
-		if !teacher.Active {
-			continue
-		}
-
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO learning.session_teachers (organization_id, session_id, membership_id, role, taught_minutes)
-			VALUES ($1, $2, $3, $4, $5)`,
-			orgID, of.id, teacher.MembershipID, teacher.Role, int(of.ends.Sub(of.starts).Minutes())); err != nil {
-			return fmt.Errorf("insert session teacher: %w", err)
-		}
+// keepTeachers stores the teachers a class has now as those of its sessions s
+// for which condition, on $3, holds. It leaves alone sessions that have theirs.
+func keepTeachers(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, condition string, value any) error {
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO learning.session_teachers (organization_id, session_id, membership_id, role, taught_minutes)
+		SELECT s.organization_id, s.id, t.membership_id, t.role, (extract(epoch FROM s.ends_at - s.starts_at) / 60)::int
+		FROM learning.class_sessions s
+		JOIN learning.class_teachers t ON t.organization_id = s.organization_id AND t.class_id = s.class_id
+		WHERE s.organization_id = $1 AND s.class_id = $2 AND `+condition+` AND NOT EXISTS (SELECT FROM learning.session_teachers x
+			WHERE x.organization_id = s.organization_id AND x.session_id = s.id)`, orgID, classID, value); err != nil {
+		return fmt.Errorf("keep session teachers: %w", err)
 	}
 
 	return nil

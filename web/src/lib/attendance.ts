@@ -61,7 +61,14 @@ export function useAttendance(sessionId: string) {
     onSuccess: async (saved: AttendanceSheet) => {
       await client.cancelQueries({ queryKey })
       client.setQueryData(queryKey, saved)
-      client.setQueryData<Draft>(draftKey, {})
+      // Only what was sent: someone may have gone on tapping meanwhile.
+      client.setQueryData<Draft>(draftKey, (kept = {}) =>
+        Object.fromEntries(
+          Object.entries(kept).filter(
+            ([id, { version }]) => saved.students.find((s) => s.student_id === id)?.version === version,
+          ),
+        ),
+      )
       void client.invalidateQueries({ queryKey: ['sessions', id] })
     },
     onError: (error) => {
