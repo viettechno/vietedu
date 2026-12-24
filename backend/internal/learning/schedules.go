@@ -164,7 +164,7 @@ func (s *Service) handleSetSchedule(w http.ResponseWriter, r *http.Request) erro
 	}
 
 	return s.changeClass(w, r, identity.ClassManage, http.StatusOK, func(tx pgx.Tx, member identity.Member, id uuid.UUID) error {
-		if err := setSchedule(r.Context(), tx, member.OrganizationID, id, plan); err != nil {
+		if err := setSchedule(r.Context(), tx, member.OrganizationID, id, plan, s.today()); err != nil {
 			return err
 		}
 
@@ -190,12 +190,16 @@ const notMarked = `NOT EXISTS (SELECT FROM learning.attendance_records a
 //
 // Slots that stay the same keep their sessions. Of the others, sessions from
 // that day on are dropped, unless someone moved, canceled or marked them.
-func setSchedule(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, plan schedulePlan) error {
-	// In the order of extendSessions, so that the two never wait for each other.
+func setSchedule(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, plan schedulePlan, now time.Time) error {
+	// Lessons that have begun by now must exist, or they could not be kept.
+	if err := extendSessions(ctx, tx, orgID, now); err != nil {
+		return err
+	}
+
 	rows, err := tx.Query(ctx, `
 		SELECT id, weekday, to_char(start_time, 'HH24:MI'), duration_minutes, valid_from FROM learning.class_schedules
 		WHERE organization_id = $1 AND class_id = $2 AND coalesce(valid_to >= $3, true)
-		ORDER BY id FOR UPDATE`, orgID, classID, plan.from)
+		ORDER BY id`, orgID, classID, plan.from)
 	if err != nil {
 		return fmt.Errorf("read schedule: %w", err)
 	}
@@ -236,14 +240,13 @@ func setSchedule(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, plan 
 		}
 	}
 
-	return nil
+	return reviseSessions(ctx, tx, orgID, classID, plan.from)
 }
 
-// keepSlot applies the days of plan to a slot that is in it. If the plan starts
-// earlier, the sessions before are still to be made.
+// keepSlot applies the days of plan to a slot that is in it.
 func keepSlot(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUID, plan schedulePlan) error {
 	if _, err := tx.Exec(ctx, `
-		UPDATE learning.class_schedules SET valid_from = $3, generated_to = NULL
+		UPDATE learning.class_schedules SET valid_from = $3
 		WHERE organization_id = $1 AND id = $2 AND valid_from > $3`, orgID, id, plan.from); err != nil {
 		return fmt.Errorf("start schedule earlier: %w", err)
 	}
@@ -292,8 +295,7 @@ func trimSlot(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUID, last time.Tim
 	}
 
 	if _, err := tx.Exec(ctx, `
-		UPDATE learning.class_schedules SET valid_to = $3,
-			generated_to = CASE WHEN generated_to > $3 THEN $3 ELSE generated_to END
+		UPDATE learning.class_schedules SET valid_to = $3
 		WHERE organization_id = $1 AND id = $2`, orgID, id, last); err != nil {
 		return fmt.Errorf("trim schedule: %w", err)
 	}
@@ -313,134 +315,6 @@ func dropUntouched(ctx context.Context, tx pgx.Tx, orgID, slotID uuid.UUID, last
 		  AND s.ends_at = s.starts_at + make_interval(mins => c.duration_minutes)
 		  AND (s.planned_date <> `+sqlToday+` OR s.starts_at > now()) AND `+notMarked, orgID, slotID, last); err != nil {
 		return fmt.Errorf("drop planned sessions: %w", err)
-	}
-
-	return nil
-}
-
-// extendSessions creates the sessions of every weekly schedule up to and
-// including through. Schedules without an end have no last session, so sessions
-// are made when someone first looks that far ahead.
-func extendSessions(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, through time.Time) error {
-	rows, err := tx.Query(ctx, `
-		SELECT id, class_id, valid_from FROM learning.class_schedules
-		WHERE organization_id = $1 AND valid_from <= $2 AND coalesce(generated_to < least($2, valid_to), true)
-		ORDER BY id FOR NO KEY UPDATE`, orgID, through)
-	if err != nil {
-		return fmt.Errorf("find schedules to extend: %w", err)
-	}
-
-	due, err := pgx.CollectRows(rows, pgx.RowToStructByPos[dueSlot])
-	if err != nil {
-		return fmt.Errorf("find schedules to extend: %w", err)
-	}
-
-	for _, batch := range inTurn(due) {
-		if err := createSessions(ctx, tx, orgID, batch, through); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-type dueSlot struct {
-	ID        uuid.UUID
-	ClassID   uuid.UUID
-	ValidFrom time.Time
-}
-
-// inTurn splits slots into batches, so that successive schedules of a class are
-// in different ones: the sessions of a later one must see those of an earlier one.
-func inTurn(due []dueSlot) [][]uuid.UUID {
-	slices.SortStableFunc(due, func(a, b dueSlot) int { return a.ValidFrom.Compare(b.ValidFrom) })
-
-	type turn struct {
-		from  time.Time
-		batch int
-	}
-
-	last, batches := map[uuid.UUID]turn{}, [][]uuid.UUID{}
-
-	for _, slot := range due {
-		mine, seen := last[slot.ClassID]
-
-		switch {
-		case !seen:
-			mine = turn{slot.ValidFrom, 0}
-		case !mine.from.Equal(slot.ValidFrom):
-			mine = turn{slot.ValidFrom, mine.batch + 1}
-		}
-
-		last[slot.ClassID] = mine
-
-		if mine.batch == len(batches) {
-			batches = append(batches, nil)
-		}
-
-		batches[mine.batch] = append(batches[mine.batch], slot.ID)
-	}
-
-	return batches
-}
-
-// createSessions makes the missing sessions of slots, except where
-//
-//   - the slot already has one for the date, wherever it was moved;
-//   - a session outlived the slot it came from, as moved, canceled and marked
-//     ones do, and stands for this lesson: of the newer slots on its planned
-//     date, this one is the nearest in time;
-//   - the class already meets at that time. reviseSessions makes up for these
-//     once the other session goes.
-func createSessions(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, slots []uuid.UUID, through time.Time) error {
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO learning.class_sessions
-			(organization_id, branch_id, class_id, schedule_id, planned_date, planned_time, starts_at, ends_at)
-		SELECT c.organization_id, k.branch_id, c.class_id, c.id, d.planned, c.start_time, d.starts_at,
-			d.starts_at + make_interval(mins => c.duration_minutes)
-		FROM learning.class_schedules c
-		JOIN learning.classes k ON k.organization_id = c.organization_id AND k.id = c.class_id
-		CROSS JOIN LATERAL (
-			SELECT g::date AS planned, (g::date + c.start_time) AT TIME ZONE 'Asia/Ho_Chi_Minh' AS starts_at
-			FROM generate_series(greatest(c.generated_to + 1, c.valid_from)::timestamp,
-				least($3::date, c.valid_to)::timestamp, '1 day') g
-			WHERE extract(isodow FROM g) = c.weekday) d
-		WHERE c.organization_id = $1 AND c.id = ANY ($2)
-		  AND NOT EXISTS (
-			SELECT FROM learning.class_sessions s
-			LEFT JOIN learning.class_schedules o ON o.organization_id = s.organization_id AND o.id = s.schedule_id
-			WHERE s.organization_id = c.organization_id AND s.class_id = c.class_id AND s.planned_date = d.planned
-			  AND s.planned_time IS NOT NULL AND (o.id IS NULL OR o.valid_to < s.planned_date)
-			  AND c.id = (
-				SELECT n.id FROM learning.class_schedules n
-				WHERE n.organization_id = c.organization_id AND n.class_id = c.class_id AND n.weekday = c.weekday
-				  AND n.id > s.id AND n.valid_from <= d.planned AND coalesce(n.valid_to >= d.planned, true)
-				ORDER BY abs(extract(epoch FROM n.start_time - s.planned_time)), n.id LIMIT 1))
-		  AND NOT EXISTS (
-			SELECT FROM learning.class_sessions s
-			WHERE s.organization_id = c.organization_id AND s.class_id = c.class_id AND s.status <> 'CANCELLED'
-			  AND s.starts_at < d.starts_at + make_interval(mins => c.duration_minutes) AND s.ends_at > d.starts_at)
-		ON CONFLICT (organization_id, schedule_id, planned_date) DO NOTHING`, orgID, slots, through); err != nil {
-		return fmt.Errorf("create sessions: %w", err)
-	}
-
-	if _, err := tx.Exec(ctx, `
-		UPDATE learning.class_schedules SET generated_to = least($3::date, valid_to)
-		WHERE organization_id = $1 AND id = ANY ($2)`, orgID, slots, through); err != nil {
-		return fmt.Errorf("mark sessions created: %w", err)
-	}
-
-	return nil
-}
-
-// reviseSessions has the sessions of a class from a date such as 2027-01-05 on
-// made again when next needed. Those that exist stay; only what was left out
-// because another session was in the way is added.
-func reviseSessions(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, from string) error {
-	if _, err := tx.Exec(ctx, `
-		UPDATE learning.class_schedules SET generated_to = $3::text::date - 1
-		WHERE organization_id = $1 AND class_id = $2 AND generated_to >= $3::text::date`, orgID, classID, from); err != nil {
-		return fmt.Errorf("revise sessions: %w", err)
 	}
 
 	return nil

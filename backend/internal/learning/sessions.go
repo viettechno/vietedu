@@ -266,8 +266,7 @@ func (s *Service) handleAddSession(w http.ResponseWriter, r *http.Request) error
 	return nil
 }
 
-// changeSession answers a request that changes the session in the path: it
-// locks its class, runs change if the session is still to come and sends the
+// changeSession answers a request that changes the session in the path: it runs change if the session is still to come and sends the
 // result.
 func (s *Service) changeSession(w http.ResponseWriter, r *http.Request,
 	change func(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, before session) error,
@@ -282,10 +281,17 @@ func (s *Service) changeSession(w http.ResponseWriter, r *http.Request,
 	if err := s.inOrg(r, identity.ClassManage, func(tx pgx.Tx, member identity.Member) error {
 		ctx := r.Context()
 
-		var classID uuid.UUID
+		if err := lockTeaching(ctx, tx, member.OrganizationID); err != nil {
+			return err
+		}
 
-		err := tx.QueryRow(ctx, `SELECT class_id FROM learning.class_sessions WHERE organization_id = $1 AND id = $2`,
-			member.OrganizationID, id).Scan(&classID)
+		var (
+			classID uuid.UUID
+			starts  time.Time
+		)
+
+		err := tx.QueryRow(ctx, `SELECT class_id, starts_at FROM learning.class_sessions WHERE organization_id = $1 AND id = $2`,
+			member.OrganizationID, id).Scan(&classID, &starts)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return httpapi.ErrNotFound
 		}
@@ -294,7 +300,7 @@ func (s *Service) changeSession(w http.ResponseWriter, r *http.Request,
 			return fmt.Errorf("find session: %w", err)
 		}
 
-		if err := lockClasses(ctx, tx, member.OrganizationID, classID); err != nil {
+		if err := checkActive(ctx, tx, member.OrganizationID, classID); err != nil {
 			return err
 		}
 
@@ -311,8 +317,9 @@ func (s *Service) changeSession(w http.ResponseWriter, r *http.Request,
 			return err
 		}
 
-		// The time it leaves can be that of a weekly lesson.
-		if err := reviseSessions(ctx, tx, member.OrganizationID, classID, before.Date); err != nil {
+		// The time it leaves can be that of a weekly lesson, also of one that
+		// begins the evening before.
+		if err := reviseSessions(ctx, tx, member.OrganizationID, classID, dayBefore(starts.In(vietnam))); err != nil {
 			return err
 		}
 

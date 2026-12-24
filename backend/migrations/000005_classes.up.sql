@@ -11,8 +11,8 @@ CREATE INDEX ON learning.enrollments (organization_id, class_id);
 CREATE INDEX ON learning.enrollment_pauses (organization_id, enrollment_id);
 
 ---------------------------------------------------------------- sinh buổi học từ lịch lặp
--- Đã sinh buổi tới hết ngày này; NULL là chưa sinh buổi nào. Buổi được sinh thêm khi có người xem lịch.
-ALTER TABLE learning.class_schedules ADD COLUMN generated_to date;
+-- Đã sinh buổi của lớp tới hết ngày này; NULL là chưa sinh buổi nào. Buổi được sinh thêm khi có người xem lịch.
+ALTER TABLE learning.classes ADD COLUMN generated_to date;
 -- Giờ gốc theo lịch hằng tuần, cùng planned_date không đổi khi dời buổi; NULL là buổi thêm lẻ. Lịch bị thay thì
 -- buổi đã dời hoặc đã hủy của lịch đó còn lại, và hai cột này cho biết nó ứng với buổi nào của lịch mới.
 ALTER TABLE learning.class_sessions ADD COLUMN planned_time time;

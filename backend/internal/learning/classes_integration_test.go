@@ -389,6 +389,65 @@ func TestScheduleChangeKeepsWhatWasTaught(t *testing.T) {
 }
 
 // The last lesson of one schedule can run into the first of the next.
+func TestScheduleKeepsTodayUnseen(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	class := p.class("6A", object{"schedule": schedule(date(-7), "", slot(0, "00:00"))})
+	p.must(http.StatusOK, http.MethodPut, p.classPath(class)+"/schedule", schedule(date(0), "", slot(1, "18:00")))
+	assert.Equal(t, []string{date(-7) + " 00:00", date(0) + " 00:00", date(1) + " 18:00"}, times(p.sessions(-7, 7, "")))
+}
+
+func TestScheduleChangeUndone(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	class := p.class("6A", object{"schedule": schedule(date(0), "", slot(1, "08:00"), slot(1, "10:00"))})
+	path := p.classPath(class) + "/schedule"
+
+	for _, lesson := range p.sessions(8, 8, "") {
+		p.must(http.StatusOK, http.MethodPost, fmt.Sprintf("%s/sessions/%v/cancel", p.org, lesson["id"]), object{"reason": "Nghỉ lễ"})
+	}
+
+	canceled := []string{date(8) + " 08:00 CANCELLED", date(8) + " 10:00 CANCELLED"}
+
+	p.must(http.StatusOK, http.MethodPut, path, schedule(date(3), "", slot(1, "14:00"), slot(1, "16:00")))
+	assert.Equal(t, append(slices.Clone(canceled), date(15)+" 14:00", date(15)+" 16:00"), times(p.sessions(2, 15, "")))
+
+	// One of the new ones is canceled too, and must stay so once the old times are back.
+	third := p.sessions(15, 15, "")[0]
+	p.must(http.StatusOK, http.MethodPost, fmt.Sprintf("%s/sessions/%v/cancel", p.org, third["id"]), object{"reason": "Nghỉ lễ"})
+	p.must(http.StatusOK, http.MethodPut, path, schedule(date(3), "", slot(1, "08:00"), slot(1, "10:00")))
+	assert.Equal(t, append(slices.Clone(canceled), date(15)+" 08:00", date(15)+" 14:00 CANCELLED"), times(p.sessions(2, 15, "")))
+}
+
+func TestLessonFromTheEveningBefore(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	class := p.class("6A", nil)
+	path := p.classPath(class)
+	early := p.must(http.StatusCreated, http.MethodPost, path+"/sessions",
+		object{"date": date(7), "start_time": "00:15", "duration_minutes": 60})
+	p.must(http.StatusOK, http.MethodPut, path+"/schedule", schedule(date(0), "", slot(6, "23:30")))
+	assert.Equal(t, []string{date(7) + " 00:15"}, times(p.sessions(1, 8, "")))
+
+	p.must(http.StatusOK, http.MethodPost, fmt.Sprintf("%s/sessions/%v/cancel", p.org, early["id"]), object{"reason": "Nhầm"})
+	assert.Equal(t, []string{date(6) + " 23:30", date(7) + " 00:15 CANCELLED"}, times(p.sessions(1, 8, "")))
+}
+
+func TestEndedClassDropsMovedLesson(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	class := p.class("6A", object{"schedule": schedule(date(-2), "", slot(-1, "18:00"))})
+	moved := p.sessions(-2, 4, "")[0]
+	p.must(http.StatusOK, http.MethodPatch, fmt.Sprintf("%s/sessions/%v", p.org, moved["id"]),
+		object{"date": date(5), "start_time": "09:00", "duration_minutes": 90})
+	p.must(http.StatusOK, http.MethodPost, p.classPath(class)+"/end", object{"on": date(0)})
+	assert.Empty(t, p.sessions(-2, 20, ""))
+}
+
 func TestSuccessiveSchedulesDoNotOverlap(t *testing.T) {
 	t.Parallel()
 

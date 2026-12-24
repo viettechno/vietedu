@@ -374,6 +374,10 @@ func (s *Service) handleCreateClass(w http.ResponseWriter, r *http.Request) erro
 	var created class
 
 	if err := s.inOrg(r, identity.ClassManage, func(tx pgx.Tx, member identity.Member) error {
+		if err := lockTeaching(r.Context(), tx, member.OrganizationID); err != nil {
+			return err
+		}
+
 		id, err := insertClass(r.Context(), tx, member, request)
 		if err != nil {
 			return err
@@ -383,7 +387,7 @@ func (s *Service) handleCreateClass(w http.ResponseWriter, r *http.Request) erro
 			return err
 		}
 
-		if err := setSchedule(r.Context(), tx, member.OrganizationID, id, plan); err != nil {
+		if err := setSchedule(r.Context(), tx, member.OrganizationID, id, plan, s.today()); err != nil {
 			return err
 		}
 
@@ -435,12 +439,8 @@ func classNameError(err error) error {
 
 // findCourse returns the course with these names, and adds what is missing.
 // Names that differ only in case are the same; accents tell Hóa from Họa.
+// The caller holds lockTeaching.
 func findCourse(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, subject, course string) (uuid.UUID, error) {
-	if _, err := tx.Exec(ctx,
-		`SELECT pg_advisory_xact_lock(hashtextextended('learning.courses:' || $1, 0))`, orgID.String()); err != nil {
-		return uuid.Nil, fmt.Errorf("lock courses: %w", err)
-	}
-
 	var subjectID, courseID uuid.UUID
 
 	if err := tx.QueryRow(ctx, `
@@ -502,19 +502,37 @@ func setTeachers(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, teach
 	return nil
 }
 
-// lockClasses makes changes to the classes wait for each other. Each must exist
-// and be active.
-func lockClasses(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids ...uuid.UUID) error {
-	rows, err := tx.Query(ctx, `
-		SELECT status FROM learning.classes WHERE organization_id = $1 AND id = ANY ($2) ORDER BY id FOR NO KEY UPDATE`,
-		orgID, ids)
-	if err != nil {
+// lockTeaching makes changes to the classes, lessons and enrollments of an
+// organization wait for each other. Take it before reading what the change
+// depends on. Lessons are made under it too, so there is only one lock to wait for.
+func lockTeaching(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) error {
+	if _, err := tx.Exec(ctx,
+		`SELECT pg_advisory_xact_lock(hashtextextended('learning.classes:' || $1, 0))`, orgID.String()); err != nil {
 		return fmt.Errorf("lock classes: %w", err)
+	}
+
+	return nil
+}
+
+// lockClasses is lockTeaching for a change to classes, which must exist and be
+// active.
+func lockClasses(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids ...uuid.UUID) error {
+	if err := lockTeaching(ctx, tx, orgID); err != nil {
+		return err
+	}
+
+	return checkActive(ctx, tx, orgID, ids...)
+}
+
+func checkActive(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids ...uuid.UUID) error {
+	rows, err := tx.Query(ctx, `SELECT status FROM learning.classes WHERE organization_id = $1 AND id = ANY ($2)`, orgID, ids)
+	if err != nil {
+		return fmt.Errorf("read classes: %w", err)
 	}
 
 	statuses, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		return fmt.Errorf("lock classes: %w", err)
+		return fmt.Errorf("read classes: %w", err)
 	}
 
 	if len(statuses) != len(ids) {
@@ -528,8 +546,8 @@ func lockClasses(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids ...uuid.UU
 	return nil
 }
 
-// changeClass answers a request that changes the class in the path: it locks
-// the class, and also those in with, runs change and sends the result.
+// changeClass answers a request that changes the class in the path, and perhaps
+// those in with: it locks them, runs change and sends the result.
 func (s *Service) changeClass(w http.ResponseWriter, r *http.Request, permission identity.Permission, status int,
 	change func(tx pgx.Tx, member identity.Member, classID uuid.UUID) error, with ...uuid.UUID,
 ) error {
@@ -662,12 +680,17 @@ func (s *Service) handleEndClass(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	return s.changeClass(w, r, identity.ClassManage, http.StatusOK, func(tx pgx.Tx, member identity.Member, id uuid.UUID) error {
-		return endClass(r.Context(), tx, member.OrganizationID, id, last)
+		return endClass(r.Context(), tx, member.OrganizationID, id, last, s.today())
 	})
 }
 
-func endClass(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUID, last time.Time) error {
-	if err := setSchedule(ctx, tx, orgID, id, schedulePlan{from: dayAfter(last)}); err != nil {
+func endClass(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUID, last, now time.Time) error {
+	if err := setSchedule(ctx, tx, orgID, id, schedulePlan{from: dayAfter(last)}, now); err != nil {
+		return err
+	}
+
+	// A lesson that moved past the last day must not be made again on its own day.
+	if err := extendSessions(ctx, tx, orgID, last); err != nil {
 		return err
 	}
 
