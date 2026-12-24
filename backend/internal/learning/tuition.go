@@ -290,15 +290,6 @@ func NextLesson(ctx context.Context, tx pgx.Tx, orgID, enrollment uuid.UUID, ski
 // LessonsHad counts the lessons that took place while each student was enrolled,
 // whether or not they came.
 func LessonsHad(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, enrollments []uuid.UUID) (map[uuid.UUID]int64, error) {
-	if len(enrollments) == 0 {
-		return map[uuid.UUID]int64{}, nil
-	}
-
-	// A schedule that was changed for the past leaves lessons to be made.
-	if err := extendSessions(ctx, tx, orgID, time.Now()); err != nil {
-		return nil, err
-	}
-
 	return countLessons(ctx, tx, `
 		SELECT e.id, count(*) FROM learning.enrollments e
 		JOIN learning.class_sessions s ON s.organization_id = e.organization_id AND s.class_id = e.class_id

@@ -47,6 +47,8 @@ ALTER TABLE finance.receivables ADD COLUMN recalculated_by bigint NOT NULL DEFAU
   CHECK (original_amount + recalculated_by >= 0);
 -- Số tiền tính lại mà người dùng đã xem và chọn giữ nguyên khoản cũ, để không báo lại đúng chênh lệch đó.
 ALTER TABLE finance.receivables ADD COLUMN declined_amount bigint;
+-- Phần kế toán chỉnh tay so với giá (cost trừ giá sau lần chỉnh gần nhất), để tính lại theo buổi mà vẫn giữ thỏa thuận.
+ALTER TABLE finance.receivables ADD COLUMN agreed_amount bigint NOT NULL DEFAULT 0;
 -- Khóa đã trả lại hoặc bảo lưu phần chưa học thì không làm lại lần nữa.
 ALTER TABLE finance.receivables ADD COLUMN settled_at timestamptz;
 -- Khoản đã đóng rồi mới giảm thì phần giảm vào số dư của học sinh; dòng số dư trỏ về khoản đó và có lý do như điều chỉnh.

@@ -139,6 +139,7 @@ test('works through what is left to do', async () => {
         packages: 1,
         sessions_left: 2,
         reserved: 0,
+        waits: false,
         sessions: 12,
         amount: 1_800_000,
       },
@@ -150,6 +151,7 @@ test('works through what is left to do', async () => {
         packages: 0,
         sessions_left: 0,
         reserved: 0,
+        waits: false,
         sessions: 12,
         amount: 1_800_000,
       },
@@ -165,6 +167,7 @@ test('works through what is left to do', async () => {
         sessions: 12,
         had: 5,
         unused: 7,
+        reserved: 0,
         on_leaving: '',
         course_name: 'Toán 6',
         amount: 1_050_000,
@@ -200,7 +203,7 @@ test('works through what is left to do', async () => {
   press('Phát hành cho 1 em, 1.800.000đ')
   await waitFor(() => expect(sent(calls)).toHaveLength(1))
 
-  press('Đóng gói của Trần Bình, Toán 6A')
+  press('Đóng gói, trả lại phần chưa học, Trần Bình, Toán 6A')
   expect(screen.getByText(/Giảm 50.000đ vào khoản còn nợ. Chuyển 1.000.000đ đã đóng vào số dư/)).toBeInTheDocument()
   press('Đóng gói')
   await waitFor(() => expect(sent(calls)).toHaveLength(2))
@@ -209,7 +212,7 @@ test('works through what is left to do', async () => {
   await waitFor(() => expect(sent(calls)).toHaveLength(3))
   expect(sent(calls)).toEqual([
     [`POST ${api}/tuition-charges`, { enrollments: [{ enrollment_id: 'e1', packages: 1, amount: 1_800_000 }] }],
-    [`POST ${api}/enrollments/e2/settlement`, { amount: 1_050_000, reserve: false }],
+    [`POST ${api}/enrollments/e2/settlement`, { amount: 1_050_000, leaving: 'REFUND' }],
     [`POST ${api}/charges/h1/recalculation`, { amount: 700_000, apply: true }],
   ])
 })
@@ -435,6 +438,7 @@ test('keeps the lessons that a student who left did not have', async () => {
         sessions: 24,
         had: 10,
         unused: 14,
+        reserved: 0,
         on_leaving: 'NONE',
         amount: 1_750_000,
         off_debt: 1_750_000,
@@ -455,9 +459,9 @@ test('keeps the lessons that a student who left did not have', async () => {
   open('/noi-day/c1/hoc-sinh/s1/hoc-phi')
 
   expect(await screen.findByText(/không trả lại khi nghỉ giữa khóa/)).toBeInTheDocument()
-  press('Bảo lưu 14 buổi của Nguyễn An, Toán 6A')
+  press('Bảo lưu 14 buổi, Nguyễn An, Toán 6A')
   expect(screen.getByText(/lớp khác của khóa Toán 6. Không trả lại tiền, khoản còn nợ giữ nguyên/)).toBeInTheDocument()
   press('Bảo lưu')
   expect(await screen.findByText('Còn 14 buổi của Toán 6A')).toBeInTheDocument()
-  expect(sent(calls)).toEqual([[`POST ${api}/enrollments/e1/settlement`, { amount: 1_750_000, reserve: true }]])
+  expect(sent(calls)).toEqual([[`POST ${api}/enrollments/e1/settlement`, { amount: 1_750_000, leaving: 'RESERVE' }]])
 })

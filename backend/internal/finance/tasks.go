@@ -55,6 +55,8 @@ func (s *Service) readTasks(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (ta
 		}
 	}
 
+	queue(found.ToCharge)
+
 	found.Changed, err = s.readChanges(ctx, tx, orgID, accounts)
 
 	return found, err
@@ -143,9 +145,24 @@ func (s *Service) chargeSeen(
 	return nil
 }
 
+// allows reports whether s can be closed by leaving. Packages always give back
+// what is left, and so does a course that goes on in another class.
+func (s settlement) allows(leaving string) bool {
+	switch leaving {
+	case leavingRefund:
+		return true
+	case leavingNone:
+		return s.Method == methodCourse && s.Reason != reasonTransferred
+	case leavingReserve:
+		return s.Method == methodCourse && s.Reason != reasonTransferred && s.Unused > 0
+	default:
+		return false
+	}
+}
+
 type settleRequest struct {
-	Amount  int64 `json:"amount"`
-	Reserve bool  `json:"reserve"`
+	Amount  int64  `json:"amount"`
+	Leaving string `json:"leaving"`
 }
 
 func (s *Service) handleSettle(w http.ResponseWriter, r *http.Request) error {
@@ -175,11 +192,11 @@ func (s *Service) handleSettle(w http.ResponseWriter, r *http.Request) error {
 			return studentTuition{}, errChanged
 		}
 
-		if request.Reserve && (task.Method != methodCourse || task.Reason == reasonTransferred || task.Unused == 0) {
-			return studentTuition{}, httpapi.ErrInvalidRequest.On("reserve")
+		if !task.allows(request.Leaving) {
+			return studentTuition{}, httpapi.ErrInvalidRequest.On("leaving")
 		}
 
-		if err := a.close(ctx, tx, member, task, request.Reserve); err != nil {
+		if err := a.close(ctx, tx, member, task, request.Leaving); err != nil {
 			return studentTuition{}, err
 		}
 

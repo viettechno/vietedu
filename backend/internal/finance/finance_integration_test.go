@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -798,7 +799,7 @@ func TestComingBack(t *testing.T) {
 
 	old := p.enroll(first, day(lastMonth(1)), an)["An"]
 	p.withdraw(first, old, days(-1))
-	p.post("/enrollments/"+old+"/settlement", object{"amount": 1_750_000, "reserve": true})
+	p.post("/enrollments/"+old+"/settlement", object{"amount": 1_750_000, "leaving": "RESERVE"})
 	p.enroll(second, days(0), an)
 
 	of := p.tuition(an)
@@ -824,19 +825,19 @@ func TestReservedLessons(t *testing.T) {
 	p.lessons(first, firstDays(10)...)
 	p.lessons(second, firstDays(6)...)
 
-	settle := func(enrollment string, amount int, reserve bool) object {
-		return p.post("/enrollments/"+enrollment+"/settlement", object{"amount": amount, "reserve": reserve})
+	settle := func(enrollment string, amount int, leaving string) object {
+		return p.post("/enrollments/"+enrollment+"/settlement", object{"amount": amount, "leaving": leaving})
 	}
 
 	old := p.enroll(first, day(lastMonth(1)), an)["An"]
-	p.refused(http.StatusConflict, "tuition_changed", http.MethodPost, "/enrollments/"+old+"/settlement", object{"amount": 0, "reserve": true})
+	p.refused(http.StatusConflict, "tuition_changed", http.MethodPost, "/enrollments/"+old+"/settlement", object{"amount": 0, "leaving": "RESERVE"})
 	p.withdraw(first, old, days(-1))
 
 	task := items(p.tasks()["to_settle"])[0]
 	assert.Equal(t, "RESERVE", task["on_leaving"])
 	assert.Equal(t, []int64{24, 10, 14}, numbers(task, "sessions", "had", "unused"))
 	assert.Equal(t, map[int]int{http.StatusOK: 1, http.StatusConflict: 4},
-		p.together(http.MethodPost, "/enrollments/"+old+"/settlement", object{"amount": 1_750_000, "reserve": true}))
+		p.together(http.MethodPost, "/enrollments/"+old+"/settlement", object{"amount": 1_750_000, "leaving": "RESERVE"}))
 	assert.Empty(t, p.tasks()["to_settle"])
 
 	of := p.tuition(an)
@@ -860,7 +861,7 @@ func TestReservedLessons(t *testing.T) {
 	task = items(p.tasks()["to_settle"])[0]
 	assert.Equal(t, []int64{18, 0, 18, 500_000}, numbers(task, "sessions", "had", "unused", "amount"))
 
-	of = settle(again, 500_000, false)
+	of = settle(again, 500_000, "REFUND")
 	assert.EqualValues(t, 3_000_000, number(of["owed"]))
 	assert.EqualValues(t, 14, number(items(of["reserved"])[0]["sessions"]))
 
@@ -900,7 +901,7 @@ func TestReservedLessonsAfterwards(t *testing.T) {
 	assert.EqualValues(t, 3_000_000+3_000_000+2_250_000, number(p.tuition(an)["owed"]))
 
 	// 14 of the 18 lessons of the second class are covered. The other course is not.
-	of := p.post("/enrollments/"+old+"/settlement", object{"amount": 1_750_000, "reserve": true})
+	of := p.post("/enrollments/"+old+"/settlement", object{"amount": 1_750_000, "leaving": "RESERVE"})
 	assert.EqualValues(t, 3_000_000+3_000_000+500_000, number(of["owed"]))
 	assert.Empty(t, of["reserved"])
 
@@ -914,8 +915,8 @@ func TestReservedLessonsAfterwards(t *testing.T) {
 	assert.Equal(t, []int64{18, 0, 18, 500_000}, numbers(task, "sessions", "had", "unused", "amount"))
 
 	path := "/enrollments/" + again + "/settlement"
-	p.refused(http.StatusBadRequest, "invalid_request", http.MethodPost, path, object{"amount": 500_000, "reserve": true})
-	of = p.post(path, object{"amount": 500_000})
+	p.refused(http.StatusBadRequest, "invalid_request", http.MethodPost, path, object{"amount": 500_000, "leaving": "RESERVE"})
+	of = p.post(path, object{"amount": 500_000, "leaving": "REFUND"})
 	assert.EqualValues(t, 3_000_000+3_000_000+250_000, number(of["owed"]), "2 of 16 lessons")
 	assert.Empty(t, of["reserved"])
 	a.sound()
@@ -934,12 +935,12 @@ func TestReservedLessonsStay(t *testing.T) {
 	an, binh := p.student("An"), p.student("Bình")
 	p.lessons(first, firstDays(10)...)
 	p.lessons(second, firstDays(10)...)
-	p.lessons(third, firstDays(6)...)
+	sessions := p.lessons(third, firstDays(6)...)
 
 	reserve := func(student object) {
 		old := p.enroll(first, day(lastMonth(1)), student)[text(student["full_name"])]
 		p.withdraw(first, old, days(-1))
-		p.post("/enrollments/"+old+"/settlement", object{"amount": 1_400_000, "reserve": true})
+		p.post("/enrollments/"+old+"/settlement", object{"amount": 1_400_000, "leaving": "RESERVE"})
 	}
 
 	// An uses all 14 and leaves again: the policy gives nothing back, but those lessons are asked about.
@@ -951,7 +952,7 @@ func TestReservedLessonsStay(t *testing.T) {
 
 	task := items(p.tasks()["to_settle"])[0]
 	assert.Equal(t, []int64{14, 0, 14, 0}, numbers(task, "sessions", "had", "unused", "amount"))
-	p.post("/enrollments/"+again+"/settlement", object{"amount": 0, "reserve": true})
+	p.post("/enrollments/"+again+"/settlement", object{"amount": 0, "leaving": "NONE"})
 	assert.EqualValues(t, 14, number(items(p.tuition(an)["reserved"])[0]["sessions"]))
 
 	// Bình starts earlier, which waits, and leaves after 6 lessons before anyone looked at it.
@@ -959,10 +960,22 @@ func TestReservedLessonsStay(t *testing.T) {
 	waiting := p.enroll(third, day(lastMonth(1)), binh)["Bình"]
 	assert.Equal(t, []int64{14, 10}, numbers(items(p.tasks()["to_charge"])[0], "reserved", "sessions"))
 	p.withdraw(third, waiting, days(-1))
-	assert.Equal(t, []int64{6, 0, 0}, numbers(items(p.tasks()["to_charge"])[0], "reserved", "sessions", "amount"))
+	assert.Empty(t, p.tasks()["to_charge"], "they never came")
+	p.mark(sessions[5], binh, "PRESENT")
+
+	// Where they come back to next waits until those six are taken off.
+	p.enroll(second, days(0), binh)
+	assert.Empty(t, p.tuition(binh)["charges"].([]any)[1:], "only the first course") //nolint:errcheck,forcetypeassert // A test may panic.
+
+	for _, task := range items(p.tasks()["to_charge"]) {
+		assert.Equal(t, task["class_name"] != "Lớp 3", task["waits"])
+	}
+
+	at := slices.IndexFunc(items(p.tasks()["to_charge"]), func(task object) bool { return task["waits"] == false })
+	assert.Equal(t, []int64{6, 0, 0}, numbers(items(p.tasks()["to_charge"])[at], "reserved", "sessions", "amount"))
 	p.post("/tuition-charges", object{"enrollments": list{object{"enrollment_id": waiting, "packages": 0, "amount": 0}}})
 	assert.EqualValues(t, 8, number(items(p.tuition(binh)["reserved"])[0]["sessions"]))
-	assert.Empty(t, p.tasks()["to_charge"])
+	assert.Equal(t, []int64{8, 6, 600_000}, numbers(items(p.tasks()["to_charge"])[0], "reserved", "sessions", "amount"))
 	a.sound()
 }
 
@@ -983,7 +996,7 @@ func TestReservedLessonsInAPause(t *testing.T) {
 	paused := p.enroll(second, days(0), an)["An"]
 	p.post(fmt.Sprintf("/classes/%v/enrollments/%s/changes", second["id"], paused), object{"action": "PAUSE", "on": days(0)})
 	p.withdraw(first, old, days(-1))
-	of := p.post("/enrollments/"+old+"/settlement", object{"amount": 1_400_000, "reserve": true})
+	of := p.post("/enrollments/"+old+"/settlement", object{"amount": 1_400_000, "leaving": "RESERVE"})
 	assert.EqualValues(t, 2_400_000+1_000_000, number(of["owed"]))
 	assert.Empty(t, of["reserved"])
 	a.sound()
@@ -1023,7 +1036,7 @@ func TestCoursesThatEndOtherwise(t *testing.T) {
 	task := items(p.tuition(an)["settlements"])[0]
 	assert.Equal(t, "ENDED", task["reason"])
 	assert.Equal(t, []int64{10, 4, 6, 600_000}, numbers(task, "sessions", "had", "unused", "amount"))
-	p.post("/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 600_000, "reserve": true})
+	p.post("/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 600_000, "leaving": "RESERVE"})
 	assert.EqualValues(t, 6, number(items(p.tuition(an)["reserved"])[0]["sessions"]))
 	a.sound()
 }
@@ -1054,6 +1067,11 @@ func TestAgreedPriceStays(t *testing.T) {
 	assert.EqualValues(t, 0, recalculate(8, 100_000))
 	assert.EqualValues(t, 100_000, recalculate(5, 400_000))
 	assert.EqualValues(t, 500_000, recalculate(1, 800_000))
+
+	// Agreeing on something else begins from there.
+	assert.EqualValues(t, 0, recalculate(8, 100_000))
+	p.post("/charges/"+charge+"/adjustments", object{"amount": 50_000, "reason": "Tài liệu", "cost": 0})
+	assert.EqualValues(t, 150_000, recalculate(7, 200_000))
 	a.sound()
 }
 
@@ -1075,7 +1093,7 @@ func TestExpiredPackage(t *testing.T) {
 	assert.Equal(t, "EXPIRED", task["reason"])
 	assert.Equal(t, []int64{2, 0, 200_000}, numbers(task, "sessions", "had", "amount"))
 
-	of := p.post("/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 200_000})
+	of := p.post("/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 200_000, "leaving": "REFUND"})
 	assert.EqualValues(t, 200_000, number(of["owed"]))
 	assert.EqualValues(t, 2, number(items(of["enrollments"])[0]["sessions_left"]))
 	assert.Empty(t, p.tasks()["to_settle"])
@@ -1180,17 +1198,17 @@ func TestLeavingWithSessionsLeft(t *testing.T) {
 	assert.Equal(t, []int64{12, 5, 700_000, 700_000, 0}, numbers(tasks[1], "sessions", "had", "amount", "off_debt", "to_credit"))
 
 	path := "/enrollments/" + enrolled["An"] + "/settlement"
-	p.refused(http.StatusConflict, "tuition_changed", http.MethodPost, path, object{"amount": 1})
-	assert.Equal(t, map[int]int{http.StatusOK: 1, http.StatusConflict: 4}, p.together(http.MethodPost, path, object{"amount": 700_000}))
+	p.refused(http.StatusConflict, "tuition_changed", http.MethodPost, path, object{"amount": 1, "leaving": "REFUND"})
+	assert.Equal(t, map[int]int{http.StatusOK: 1, http.StatusConflict: 4}, p.together(http.MethodPost, path, object{"amount": 700_000, "leaving": "REFUND"}))
 	assert.Equal(t, []int64{0, 700_000}, numbers(p.tuition(an), "owed", "credit"))
 
-	of := p.post("/enrollments/"+enrolled["Bình"]+"/settlement", object{"amount": 700_000})
+	of := p.post("/enrollments/"+enrolled["Bình"]+"/settlement", object{"amount": 700_000, "leaving": "REFUND"})
 	assert.Equal(t, []int64{500_000, 0}, numbers(of, "owed", "credit"))
 
 	// A lesson they were marked for by mistake can still be given back.
 	p.mark(sessions[0], an, "ABSENT")
 	assert.EqualValues(t, 100_000, number(items(p.tasks()["to_settle"])[0]["amount"]))
-	of = p.post(path, object{"amount": 100_000})
+	of = p.post(path, object{"amount": 100_000, "leaving": "REFUND"})
 	assert.EqualValues(t, 800_000, number(of["credit"]))
 	a.sound()
 }
@@ -1254,7 +1272,7 @@ func TestCourseInPart(t *testing.T) {
 	of = p.tuition(an)
 	assert.EqualValues(t, 2_250_000, number(of["owed"]))
 	assert.Equal(t, "KEPT", items(of["settlements"])[0]["reason"])
-	of = p.post("/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 1_750_000})
+	of = p.post("/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 1_750_000, "leaving": "REFUND"})
 	assert.EqualValues(t, 500_000, number(of["owed"]))
 	assert.Empty(t, of["settlements"])
 
@@ -1298,7 +1316,7 @@ func TestCourseTransfer(t *testing.T) {
 	tasks := items(p.tasks()["to_settle"])
 	require.Len(t, tasks, 1)
 	assert.Equal(t, []int64{10, 1_750_000}, numbers(tasks[0], "had", "amount"))
-	p.post("/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 1_750_000})
+	p.post("/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 1_750_000, "leaving": "REFUND"})
 	assert.EqualValues(t, 3_000_000, number(p.tuition(an)["owed"]))
 	a.sound()
 }
@@ -1332,7 +1350,7 @@ func TestCourse(t *testing.T) {
 
 	// Ten of 24 lessons took place: 1.250.000 is due, of which 1.000.000 was paid.
 	p.withdraw(class, enrolled["An"], days(-1))
-	of = p.post("/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 1_750_000})
+	of = p.post("/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 1_750_000, "leaving": "REFUND"})
 	assert.Equal(t, []int64{250_000, 0}, numbers(of, "owed", "credit"))
 	assert.Empty(t, p.tasks()["to_settle"])
 	a.sound()
@@ -1433,7 +1451,7 @@ func TestWhoManagesTuition(t *testing.T) {
 		{http.MethodGet, fmt.Sprintf("/classes/%v/tuition", class["id"]), nil},
 		{http.MethodPut, fmt.Sprintf("/classes/%v/tuition", class["id"]), object{"policy_id": nil, "period_day": 1}},
 		{http.MethodPut, "/enrollments/" + enrolled["An"] + "/tuition", discount},
-		{http.MethodPost, "/enrollments/" + enrolled["An"] + "/settlement", object{"amount": 1_200_000}},
+		{http.MethodPost, "/enrollments/" + enrolled["An"] + "/settlement", object{"amount": 1_200_000, "leaving": "REFUND"}},
 		{http.MethodGet, "/tuition-tasks", nil},
 		{http.MethodPost, "/tuition-charges", object{"enrollments": list{object{"enrollment_id": enrolled["An"], "packages": 1, "amount": 1}}}},
 		{http.MethodGet, "/tuition-months/" + monthOf(today()), nil},

@@ -89,10 +89,7 @@ function ToCharge({ tasks }: { tasks: ChargeTask[] }) {
       }),
     () => setChosen([]),
   )
-  // Kept lessons are used up by one class before what is left of them is known.
-  const waits = (task: ChargeTask) =>
-    task.reserved > 0 && tasks.find((one) => one.student_id === task.student_id && one.reserved > 0) !== task
-  const possible = tasks.filter((task) => !refused(task) && !waits(task))
+  const possible = tasks.filter((task) => !refused(task) && !task.waits)
   // As many as one request takes.
   const picked = possible.filter((task) => chosen.includes(task.enrollment_id)).slice(0, 300)
   return (
@@ -119,8 +116,10 @@ function ToCharge({ tasks }: { tasks: ChargeTask[] }) {
               {task.method === 'COURSE' && <Unclear task={task} />}
               {refused(task) ? (
                 <p className="text-sm">Phụ huynh không cho dùng dữ liệu của em nên không thu khoản mới.</p>
-              ) : waits(task) ? (
-                <p className="text-sm">Phát hành khoản ở lớp trước đã, vì hai lớp cùng dùng buổi bảo lưu của em.</p>
+              ) : task.waits ? (
+                <p className="text-sm">
+                  Phát hành khoản kia của em trước đã, vì hai lớp cùng dùng buổi bảo lưu của em.
+                </p>
               ) : (
                 <label className="flex min-h-11 cursor-pointer items-center gap-3">
                   <input

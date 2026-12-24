@@ -51,24 +51,45 @@ export function StudentLine({
 }
 
 /** Closes the packages or the course of someone and gives back what they did not use. */
+type Leaving = 'NONE' | 'REFUND' | 'RESERVE'
+
 export function Settle({ of }: { of: Settlement }) {
-  const [confirming, setConfirming] = useState<'refund' | 'reserve' | null>(null)
+  const [chosen, setChosen] = useState<Leaving | null>(null)
   const settle = useTuitionChange(
-    (id, reserve: boolean) => settleEnrollment(id, of.enrollment_id, { amount: of.amount, reserve }),
-    () => setConfirming(null),
+    (id, leaving: Leaving) => settleEnrollment(id, of.enrollment_id, { amount: of.amount, leaving }),
+    () => setChosen(null),
   )
   const what = of.method === 'PACKAGE' ? 'gói' : 'khóa'
-  const whose = `của ${of.full_name}, ${of.class_name}`
-  const canReserve = of.method === 'COURSE' && of.reason !== 'TRANSFERRED' && of.unused > 0
-  const reserve = canReserve && (
-    <Button
-      look={of.on_leaving === 'RESERVE' ? undefined : 'plain'}
-      aria-label={`Bảo lưu ${of.unused} buổi ${whose}`}
-      onClick={() => setConfirming('reserve')}
-    >
-      Bảo lưu {of.unused} buổi
-    </Button>
+  const free = of.method === 'COURSE' && of.reason !== 'TRANSFERRED'
+  const kept = of.reserved > 0 && `Giữ lại ${of.reserved} buổi bảo lưu từ trước mà em chưa học.`
+  const ways: { leaving: Leaving; label: string; effects: (string | false)[] }[] = [
+    {
+      leaving: 'RESERVE',
+      label: `Bảo lưu ${of.unused} buổi`,
+      effects: [
+        `Giữ ${of.unused} buổi, tự trừ khi em học lớp khác của khóa ${of.course_name}.`,
+        'Không trả lại tiền, khoản còn nợ giữ nguyên.',
+      ],
+    },
+    {
+      leaving: 'REFUND',
+      label: `Đóng ${what}, trả lại phần chưa học`,
+      effects: [
+        of.off_debt > 0 && `Giảm ${money(of.off_debt)} vào khoản còn nợ.`,
+        of.to_credit > 0 && `Chuyển ${money(of.to_credit)} đã đóng vào số dư của em.`,
+        kept,
+      ],
+    },
+    {
+      leaving: 'NONE',
+      label: `Đóng ${what}, không trả lại`,
+      effects: ['Không trả lại tiền, khoản còn nợ giữ nguyên.', kept],
+    },
+  ]
+  const offered = ways.filter(({ leaving }) =>
+    leaving === 'REFUND' ? of.amount > 0 || !free : free && (leaving === 'NONE' || of.unused > 0),
   )
+  const way = ways.find(({ leaving }) => leaving === chosen)
   return (
     <div className="space-y-3">
       <p>
@@ -90,40 +111,30 @@ export function Settle({ of }: { of: Settlement }) {
         <p className="text-sm text-slate-600">Em đã chuyển lớp, và lớp mới đã tính học phí các buổi còn lại.</p>
       )}
       <ErrorNote error={settle.error} />
-      {confirming ? (
+      {way ? (
         <>
-          <p>
-            {(confirming === 'reserve'
-              ? [
-                  `Giữ ${of.unused} buổi, tự trừ khi em học lớp khác của khóa ${of.course_name}.`,
-                  'Không trả lại tiền, khoản còn nợ giữ nguyên.',
-                ]
-              : [
-                  of.off_debt > 0 && `Giảm ${money(of.off_debt)} vào khoản còn nợ.`,
-                  of.to_credit > 0 && `Chuyển ${money(of.to_credit)} đã đóng vào số dư của em.`,
-                ]
-            )
-              .concat('Đóng rồi không mở lại được.')
-              .filter(Boolean)
-              .join(' ')}
-          </p>
+          <p>{[...way.effects, 'Đóng rồi không mở lại được.'].filter(Boolean).join(' ')}</p>
           <div className="grid grid-cols-2 gap-3">
-            <Button busy={settle.isPending} onClick={() => settle.mutate(confirming === 'reserve')}>
-              {confirming === 'reserve' ? 'Bảo lưu' : `Đóng ${what}`}
+            <Button busy={settle.isPending} onClick={() => settle.mutate(way.leaving)}>
+              {way.leaving === 'RESERVE' ? 'Bảo lưu' : `Đóng ${what}`}
             </Button>
-            <Button look="plain" onClick={() => setConfirming(null)}>
+            <Button look="plain" onClick={() => setChosen(null)}>
               Hủy
             </Button>
           </div>
         </>
       ) : (
         <div className="flex flex-wrap gap-3">
-          {reserve}
-          {(of.amount > 0 || !canReserve) && (
-            <Button look="plain" aria-label={`Đóng ${what} ${whose}`} onClick={() => setConfirming('refund')}>
-              Đóng {what}, trả lại phần chưa học
+          {offered.map(({ leaving, label }) => (
+            <Button
+              key={leaving}
+              look={leaving === of.on_leaving && leaving !== 'NONE' ? undefined : 'plain'}
+              aria-label={`${label}, ${of.full_name}, ${of.class_name}`}
+              onClick={() => setChosen(leaving)}
+            >
+              {label}
             </Button>
-          )}
+          ))}
         </div>
       )}
     </div>

@@ -31,6 +31,7 @@ type charge struct {
 	original     int64
 	adjusted     int64
 	recalculated int64
+	agreed       int64  // what someone added to the price, or took off it, when they last did
 	declined     *int64 // a recalculated amount that someone chose not to charge
 	settled      bool   // what was not used of a course has been given back
 	credited     int64  // paid, then moved to the credit of the student
@@ -59,7 +60,7 @@ type chargeFilter struct {
 func readCharges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, filter chargeFilter) ([]charge, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT r.id, r.student_id, r.enrollment_id, r.package_id, r.kind, coalesce(to_char(p.month, 'YYYY-MM'), ''), r.calculation,
-			to_char(r.due_on, 'YYYY-MM-DD'), r.original_amount, r.adjusted_amount, r.recalculated_by, r.declined_amount, r.settled_at IS NOT NULL,
+			to_char(r.due_on, 'YYYY-MM-DD'), r.original_amount, r.adjusted_amount, r.recalculated_by, r.agreed_amount, r.declined_amount, r.settled_at IS NOT NULL,
 			(SELECT coalesce(sum(delta), 0)::bigint FROM finance.student_credit_entries c
 				WHERE c.organization_id = r.organization_id AND c.receivable_id = r.id), r.paid_amount
 		FROM finance.receivables r
@@ -77,7 +78,7 @@ func readCharges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, filter chargeF
 		var c charge
 
 		return c, row.Scan(&c.ID, &c.studentID, &c.enrollmentID, &c.packageID, &c.kind, &c.month, &c.calculation, &c.dueOn,
-			&c.original, &c.adjusted, &c.recalculated, &c.declined, &c.settled, &c.credited, &c.paid)
+			&c.original, &c.adjusted, &c.recalculated, &c.agreed, &c.declined, &c.settled, &c.credited, &c.paid)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read charges: %w", err)
@@ -184,38 +185,13 @@ type change struct {
 const (
 	creditLeftover   = "PACKAGE_LEFTOVER"
 	creditAdjustment = "ADJUSTMENT"
-
-	// How the source keys of corrections begin: of those that change the price, and others.
-	sourceReprice = "reprice:"
-	sourceAdjust  = "adjust:"
 )
-
-// agreed is what was added to or taken off the price of c by hand. It stays when
-// the price is computed again, also if it was more than that price for a while.
-func (c *charge) agreed(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (int64, error) {
-	var sum int64
-
-	if err := tx.QueryRow(ctx, `
-		SELECT (SELECT coalesce(sum(amount), 0) FROM finance.adjustments
-				WHERE organization_id = $1 AND receivable_id = $2 AND source_key LIKE $3 || '%')
-			- (SELECT coalesce(sum(delta), 0) FROM finance.student_credit_entries
-				WHERE organization_id = $1 AND receivable_id = $2 AND source_key LIKE $3 || '%')`,
-		orgID, c.ID, sourceAdjust).Scan(&sum); err != nil {
-		return 0, fmt.Errorf("read adjustments: %w", err)
-	}
-
-	return sum, nil
-}
 
 // apply corrects c, in the database and in memory. What is taken off beyond what
 // is still owed was paid, and goes to the credit of the student: the payment and
 // what it paid for stay as they were.
 func (c *charge) apply(ctx context.Context, tx pgx.Tx, member identity.Member, correction change) error {
-	adjustment, credit, source := correction.by, int64(0), sourceAdjust
-	if correction.reprices != 0 {
-		source = sourceReprice
-	}
-
+	adjustment, credit := correction.by, int64(0)
 	if correction.by < 0 {
 		adjustment, credit = giveBack(-correction.by, c.owed(), c.cost())
 		adjustment = -adjustment
@@ -228,8 +204,8 @@ func (c *charge) apply(ctx context.Context, tx pgx.Tx, member identity.Member, c
 	if adjustment != 0 {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO finance.adjustments (organization_id, receivable_id, amount, reason, source_key, approved_by, created_at)
-			VALUES ($1, $2, $3, $4, $5 || uuidv7(), $6, clock_timestamp())`,
-			member.OrganizationID, c.ID, adjustment, correction.reason, source, member.UserID); err != nil {
+			VALUES ($1, $2, $3, $4, 'adjust:' || uuidv7(), $5, clock_timestamp())`,
+			member.OrganizationID, c.ID, adjustment, correction.reason, member.UserID); err != nil {
 			return fmt.Errorf("insert adjustment: %w", err)
 		}
 	}
@@ -238,23 +214,28 @@ func (c *charge) apply(ctx context.Context, tx pgx.Tx, member identity.Member, c
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO finance.student_credit_entries (organization_id, student_id, receivable_id, delta, kind, reason, source_key,
 				created_by, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7 || uuidv7(), $8, clock_timestamp())`,
-			member.OrganizationID, c.studentID, c.ID, credit, correction.credit, correction.reason, source, member.UserID); err != nil {
+			VALUES ($1, $2, $3, $4, $5, $6, 'adjust:' || uuidv7(), $7, clock_timestamp())`,
+			member.OrganizationID, c.studentID, c.ID, credit, correction.credit, correction.reason, member.UserID); err != nil {
 			return fmt.Errorf("insert credit: %w", err)
 		}
-	}
-
-	if _, err := tx.Exec(ctx, `
-		UPDATE finance.receivables SET adjusted_amount = adjusted_amount + $3, recalculated_by = recalculated_by + $4,
-			status = CASE WHEN original_amount + adjusted_amount + $3 = paid_amount THEN 'PAID'
-				WHEN paid_amount > 0 THEN 'PARTIALLY_PAID' ELSE 'OPEN' END
-		WHERE organization_id = $1 AND id = $2`, member.OrganizationID, c.ID, adjustment, correction.reprices); err != nil {
-		return fmt.Errorf("update charge: %w", err)
 	}
 
 	c.adjusted += adjustment
 	c.credited += credit
 	c.recalculated += correction.reprices
+
+	// A new price keeps what was agreed, also if that was more than it for a while.
+	if correction.reprices == 0 {
+		c.agreed = c.cost() - c.price()
+	}
+
+	if _, err := tx.Exec(ctx, `
+		UPDATE finance.receivables SET adjusted_amount = adjusted_amount + $3, recalculated_by = recalculated_by + $4, agreed_amount = $5,
+			status = CASE WHEN original_amount + adjusted_amount + $3 = paid_amount THEN 'PAID'
+				WHEN paid_amount > 0 THEN 'PARTIALLY_PAID' ELSE 'OPEN' END
+		WHERE organization_id = $1 AND id = $2`, member.OrganizationID, c.ID, adjustment, correction.reprices, c.agreed); err != nil {
+		return fmt.Errorf("update charge: %w", err)
+	}
 
 	return audit.Record(ctx, tx, audit.Entry{
 		Action: "tuition.adjust", EntityType: entityCharge, EntityID: c.ID,

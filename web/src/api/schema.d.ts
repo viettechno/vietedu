@@ -1786,6 +1786,8 @@ export interface components {
             sessions_left: number;
             /** @description Số buổi bảo lưu được trừ. Khi vẫn còn buổi phải thu, khoản này chờ kế toán xem vì có thể ngày bắt đầu chưa đúng */
             reserved: number;
+            /** @description Một khoản khác của em cùng dùng buổi bảo lưu và phải phát hành trước */
+            waits: boolean;
             /** @description Số buổi của gói sẽ phát hành. Em đã nghỉ mà học vượt gói thì chỉ gồm các buổi còn nợ */
             sessions: number;
             amount: number;
@@ -1813,6 +1815,8 @@ export interface components {
             had: number;
             /** @description Số buổi chưa học */
             unused: number;
+            /** @description Số buổi bảo lưu từ trước mà em chưa học. Luôn được giữ lại */
+            reserved: number;
             on_leaving: components["schemas"]["OnLeaving"];
             /** @description Phần chưa học trả lại */
             amount: number;
@@ -1851,10 +1855,10 @@ export interface components {
             /** @description amount của bản đang xem */
             amount: number;
             /**
-             * @description Chỉ với COURSE: bảo lưu số buổi chưa học thay vì trả lại tiền
-             * @default false
+             * @description Cách xử lý phần chưa học. Gói buổi và em đã chuyển lớp chỉ nhận REFUND. NONE là đóng khóa mà không trả lại; buổi bảo lưu từ trước mà em chưa học vẫn được giữ.
+             * @enum {string}
              */
-            reserve: boolean;
+            leaving: "NONE" | "REFUND" | "RESERVE";
         };
         MonthLine: components["schemas"]["StudentName"] & {
             /** Format: uuid */

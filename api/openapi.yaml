@@ -2127,7 +2127,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/StudentName"
         - type: object
-          required: [enrollment_id, class_id, class_name, method, packages, sessions_left, reserved, sessions, amount]
+          required: [enrollment_id, class_id, class_name, method, packages, sessions_left, reserved, waits, sessions, amount]
           properties:
             enrollment_id: { type: string, format: uuid }
             class_id: { type: string, format: uuid }
@@ -2136,13 +2136,14 @@ components:
             packages: { type: integer, description: Số gói đã phát hành. Là 0 khi chưa có gói nào }
             sessions_left: { type: integer }
             reserved: { type: integer, description: "Số buổi bảo lưu được trừ. Khi vẫn còn buổi phải thu, khoản này chờ kế toán xem vì có thể ngày bắt đầu chưa đúng" }
+            waits: { type: boolean, description: Một khoản khác của em cùng dùng buổi bảo lưu và phải phát hành trước }
             sessions: { type: integer, description: Số buổi của gói sẽ phát hành. Em đã nghỉ mà học vượt gói thì chỉ gồm các buổi còn nợ }
             amount: { type: integer }
     Settlement:
       allOf:
         - $ref: "#/components/schemas/StudentName"
         - type: object
-          required: [enrollment_id, class_id, class_name, course_name, method, reason, expires_on, sessions, had, unused, on_leaving, amount, off_debt, to_credit]
+          required: [enrollment_id, class_id, class_name, course_name, method, reason, expires_on, sessions, had, unused, reserved, on_leaving, amount, off_debt, to_credit]
           properties:
             enrollment_id: { type: string, format: uuid }
             class_id: { type: string, format: uuid }
@@ -2154,6 +2155,7 @@ components:
             sessions: { type: integer, description: Số buổi của các gói còn buổi hoặc của khóa }
             had: { type: integer, description: Số buổi đã học trong đó }
             unused: { type: integer, description: Số buổi chưa học }
+            reserved: { type: integer, description: Số buổi bảo lưu từ trước mà em chưa học. Luôn được giữ lại }
             on_leaving: { $ref: "#/components/schemas/OnLeaving" }
             amount: { type: integer, description: Phần chưa học trả lại }
             off_debt: { type: integer, description: Phần trừ vào khoản còn nợ }
@@ -2193,10 +2195,15 @@ components:
               amount: { type: integer, description: Số tiền của bản đang xem }
     SettleRequest:
       type: object
-      required: [amount]
+      required: [amount, leaving]
       properties:
         amount: { type: integer, description: amount của bản đang xem }
-        reserve: { type: boolean, default: false, description: "Chỉ với COURSE: bảo lưu số buổi chưa học thay vì trả lại tiền" }
+        leaving:
+          type: string
+          enum: [NONE, REFUND, RESERVE]
+          description: >
+            Cách xử lý phần chưa học. Gói buổi và em đã chuyển lớp chỉ nhận REFUND. NONE là đóng khóa mà không trả lại;
+            buổi bảo lưu từ trước mà em chưa học vẫn được giữ.
     MonthLine:
       allOf:
         - $ref: "#/components/schemas/StudentName"
