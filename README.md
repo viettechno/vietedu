@@ -29,6 +29,7 @@ Backend cần `PUBLIC_URL` để tạo link. Khi `MAIL_PROVIDER` để trống, 
 | `make test-integration` | Mọi kiểm thử, kể cả trên PostgreSQL thật |
 | `make test-web`, `make lint-web` | Kiểm thử và kiểm tra code web |
 | `make run-docs` | Xem trang tài liệu ở http://localhost:4321 |
+| `make run-help` | Xem trang hướng dẫn sử dụng ở http://localhost:4321 |
 | `make lint` | golangci-lint đúng phiên bản của CI, tự cài vào `./bin` ở lần đầu |
 | `make smoke` | Build image và chạy thử cả hệ thống trên database trống, không đụng dữ liệu dev |
 | `make docker-clean` | Xóa database ở máy dev |
@@ -53,6 +54,7 @@ backend/migrations/       migration SQL, nhúng vào chương trình
 web/                      ứng dụng web: React, Vite, Tailwind; Caddy phục vụ
 docs/vi/                  tài liệu thiết kế
 docs-site/                trang web nội bộ hiển thị docs/vi, xem docs-site/README.md
+help-site/                trang web hướng dẫn sử dụng, công khai, xem help-site/README.md
 ```
 
 Trang giới thiệu (Astro), triển khai lên VM và sao lưu chưa có.

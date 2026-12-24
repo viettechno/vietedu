@@ -72,6 +72,18 @@ jobs:
           cache-dependency-path: docs-site/package-lock.json
       - run: make lint-docs build-docs
 
+  help:
+    name: Help site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: help-site/package-lock.json
+      - run: make lint-help build-help
+
   stack:
     name: Docker stack starts
     runs-on: ubuntu-latest

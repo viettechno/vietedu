@@ -1,0 +1,19 @@
+---
+title: Vai trò và quyền
+description: Chủ, quản trị, kế toán, lễ tân và giáo viên làm được những gì.
+---
+
+| Việc                                  | Chủ | Quản trị        | Kế toán | Lễ tân | Giáo viên            |
+| ------------------------------------- | --- | --------------- | ------- | ------ | -------------------- |
+| Đổi tên, cài đặt trung tâm            | Có  | Không           | Không   | Không  | Không                |
+| Mời và ngừng nhân viên                | Có  | Có, trừ kế toán | Không   | Không  | Không                |
+| Thêm, sửa hồ sơ học sinh, xếp vào lớp | Có  | Có              | Chỉ xem | Có     | Chỉ xem lớp mình dạy |
+| Tạo lớp, đổi lịch                     | Có  | Có              | Chỉ xem | Có     | Chỉ xem lớp mình dạy |
+| Điểm danh, xếp học bù                 | Có  | Có              | Chỉ xem | Có     | Lớp mình dạy         |
+| Cách tính, chốt học phí, công nợ      | Có  | Có              | Có      | Không  | Không                |
+
+- Giáo viên thấy học sinh đang học lớp mình dạy, kể cả liên hệ của phụ huynh. Họ không thấy lớp khác và không thấy học phí.
+- Lễ tân không xem được số tiền. Khi lễ tân thêm em vào lớp thu theo gói hoặc theo khóa, khoản học phí vẫn được tạo để kế toán xem.
+- Giáo viên tự do là chủ của nơi mình dạy nên làm được mọi việc.
+
+Bạn thiếu một mục trong hướng dẫn này? Nhờ chủ hoặc quản trị kiểm tra vai trò của bạn ở phần [nhân viên](/bat-dau/nhan-vien/).
