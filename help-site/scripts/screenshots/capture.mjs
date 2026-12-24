@@ -393,7 +393,7 @@ for (const lesson of past(luyen)) await markLesson(lesson)
   const { page, open } = owner
   await open(`${home}/hoc-phi`)
   await page.getByLabel(/Thu 12 buổi/).check()
-  await shot(page, 'hoc-phi/goi-buoi-va-khoa/01-can-thu', { height: 630 })
+  await shot(page, 'hoc-phi/goi-buoi-va-khoa/01-can-thu', { height: 690 })
   await shot(page, 'hoc-phi/nghi-giua-chung/01-con-buoi-chua-hoc', {
     from: heading(page, /^Còn buổi chưa học/),
     height: 425,

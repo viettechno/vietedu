@@ -23,5 +23,5 @@ Nếu Zalo chỉ nhận ảnh QR, hãy dán tin nhắn vào sau ảnh. Tin đã 
 
 - Số tiền trong tin và mã QR là số còn nợ lúc bạn mở tin. Em vừa đóng thêm thì mở lại tin mới, đừng gửi lại ảnh cũ.
 - Dặn phụ huynh giữ nguyên nội dung chuyển khoản. Đó là mã phiếu, giúp bạn biết tiền của em nào.
-- Dòng "Đã mở tin để gửi" chỉ cho biết có người đã mở tin. Phần mềm không biết tin đã gửi hay chưa.
+- Dòng "Đã mở tin để gửi" hiện khi có người đã bấm chia sẻ, sao chép hoặc tải ảnh QR. Phần mềm không biết tin đã gửi hay chưa.
 - Phụ huynh chuyển khoản xong, phần mềm chưa tự biết. Bạn xem app ngân hàng rồi [ghi tiền đã nhận](/hoc-phi/ghi-tien/).

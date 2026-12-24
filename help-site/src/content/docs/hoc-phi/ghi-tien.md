@@ -37,7 +37,7 @@ Khoản lễ tân hoặc quản trị ghi nằm ở **Chờ xác nhận**, đầ
 ## Ghi nhầm
 
 - Khoản còn chờ xác nhận: bấm **Bỏ**. Người ghi tự bỏ được khoản của mình.
-- Khoản đã xác nhận: chủ hoặc kế toán bấm **Hủy xác nhận** và ghi lý do. Em nợ lại số tiền đó. Khoản nằm ở **Các khoản gần đây**, hoặc **Các khoản đã ghi** trong trang thu tiền của em.
+- Khoản đã xác nhận: chủ hoặc kế toán bấm **Hủy xác nhận** và ghi lý do. Em nợ lại phần đã trừ vào nợ. Số dư có từ khoản này cũng mất, và khoản nào đã trả bằng số dư đó thì nợ lại. Tìm khoản cần hủy ở **Các khoản gần đây**, hoặc **Các khoản đã ghi** trong trang thu tiền của em.
 
 Khoản đã bỏ hoặc đã hủy vẫn còn trong danh sách, kèm người làm và lý do.
 
