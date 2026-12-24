@@ -157,7 +157,7 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 - **Hồ sơ có thể trùng** là cùng tên không dấu, và cùng ngày sinh hoặc cùng liên hệ. Hai ngày sinh khác nhau và tên khác dấu (An, Ân) thì tính là hai em. Hệ thống chỉ cảnh báo, người dùng quyết định.
 - **Phụ huynh có nhiều con:** nhập cùng tên, số điện thoại và email thì các em dùng chung một liên hệ. Sửa liên hệ sẽ đổi cho mọi em, màn hình có báo trước.
 - **Đồng ý** chỉ thêm dòng, giữ tên và quan hệ của người trả lời lúc đó, và trỏ tới đúng phiên bản mẫu. Câu trả lời gần nhất là trạng thái hiện tại. Chỉ cha, mẹ hoặc người giám hộ đồng ý được. Nội dung mẫu ở `backend/internal/learning/consent_form_v1.txt` là **bản nháp, cần luật sư xem**; đổi nội dung thì thêm phiên bản mới.
-- **Từ chối hoặc rút đồng ý** hiện chỉ được ghi lại và cảnh báo. Có tự ngừng điểm danh và phiếu mới hay không (CON-04) thì còn chờ Akagi chốt; cột `processing_stopped_at` chưa dùng.
+- **Từ chối hoặc rút đồng ý** hiện chỉ được ghi lại và cảnh báo. Akagi đã chốt ngày 24/12/2026 (CON-04): hệ thống ngừng tạo điểm danh và phiếu học phí mới cho em đó. Việc này làm cùng phần điểm danh và học phí; cột `processing_stopped_at` chưa dùng.
 - **Nhập Excel** gồm hai lần gửi cùng một file: xem trước, rồi nhập. Server không giữ file hay nội dung xem trước, nên không có bản sao dữ liệu cá nhân bị bỏ quên. Lần nhập đọc và kiểm tra lại từ đầu, bỏ qua dòng lỗi và dòng có thể trùng mà người dùng không chọn. Sau khi nhập chỉ lưu dạng băm của file và dòng nào thành học sinh nào.
 - **Giới hạn file:** `.xlsx`, 2 MB, 1000 học sinh, 16 MB sau khi giải nén. Hai file được đọc cùng lúc.
 - **Chưa có:** xuất và xóa hoặc ẩn danh hồ sơ một học sinh (PRD mục 9.2); nhập lớp, số dư và số buổi đầu kỳ.
@@ -176,7 +176,7 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 - **Chuyển lớp** kết thúc ghi danh cũ vào ngày hôm trước và mở ghi danh mới; lớp mới cần duyệt thì ghi danh mới là PENDING. Học phí riêng của ghi danh cũ không tự chuyển theo.
 - **Kết thúc lớp** không mở lại được: ghi danh thành COMPLETED, ghi danh chờ duyệt bị từ chối, các buổi sau ngày cuối bị bỏ.
 - **Học sinh còn ở trong lớp** (kể cả đã báo nghỉ nhưng ngày học cuối còn ở phía trước) thì chưa chuyển sang “đã ngừng” được, phải cho nghỉ lớp trước.
-- **Đồng ý của phụ huynh** chỉ hiện nhãn cảnh báo trong lớp, không chặn ghi danh. Trường hợp từ chối hoặc rút đồng ý còn chờ Akagi chốt (CON-04).
+- **Đồng ý của phụ huynh** chỉ hiện nhãn cảnh báo trong lớp, không chặn ghi danh. Từ chối hoặc rút đồng ý sẽ ngừng điểm danh và phiếu học phí mới (CON-04), làm cùng phần điểm danh.
 - **Chưa có:** nhập lớp từ Excel, hủy nhiều buổi cùng lúc (nghỉ Tết), màn hình đặt mặc định chờ duyệt cho cả tổ chức.
 
 ### Tiền và số buổi
