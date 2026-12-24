@@ -1,3 +1,9 @@
+---
+title: Phiên bản công nghệ
+sidebar:
+  label: Phiên bản công nghệ
+---
+
 # Phiên bản công nghệ
 
 Lấy theo `vietgara-backend` và `vietgara-infra`, xem ngày 24/12/2026.
@@ -12,6 +18,7 @@ Lấy theo `vietgara-backend` và `vietgara-infra`, xem ngày 24/12/2026.
 | Alpine | 3.24 | `backend/Dockerfile` |
 | Node | 26 | `web/Dockerfile`, `.github/workflows/ci.yml` |
 | React, Vite, TypeScript, Tailwind CSS | 19.3, 8.4, 6.0, 4.3 | `web/package.json` |
+| Astro, Starlight (trang tài liệu) | 7.5, 0.43 | `docs-site/package.json` |
 | Caddy | 2.11 | `web/Dockerfile` |
 | golang.org/x/crypto (argon2id) | 0.58.0 | `backend/go.mod` |
 | golang.org/x/text (chuẩn hóa dấu tiếng Việt) | 0.43.0 | `backend/go.mod` |

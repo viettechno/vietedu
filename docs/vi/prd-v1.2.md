@@ -1,3 +1,9 @@
+---
+title: VietClass PRD v1.2
+sidebar:
+  label: PRD v1.2
+---
+
 # VietClass PRD v1.2
 
 Bản chép ngày 24/12/2026 từ [Claude Docs](https://claude.ai/artifact/XWEj5DE7SkmatLorTJNBFv).

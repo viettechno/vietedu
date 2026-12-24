@@ -1,0 +1,12 @@
+/* Wider reading column: the documents have many tables and diagrams. */
+:root {
+  --sl-content-width: 54rem;
+}
+
+/* Wide Mermaid diagrams scroll instead of shrinking to unreadable text. */
+.mermaid {
+  overflow-x: auto;
+}
+.mermaid svg {
+  min-width: 640px;
+}
