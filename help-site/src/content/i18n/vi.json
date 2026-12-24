@@ -1,0 +1,10 @@
+{
+  "pagefind.clear_search": "Xóa",
+  "pagefind.load_more": "Xem thêm kết quả",
+  "pagefind.search_label": "Tìm trong hướng dẫn",
+  "pagefind.filters_label": "Bộ lọc",
+  "pagefind.zero_results": "Không có kết quả cho [SEARCH_TERM]",
+  "pagefind.many_results": "[COUNT] kết quả cho [SEARCH_TERM]",
+  "pagefind.one_result": "[COUNT] kết quả cho [SEARCH_TERM]",
+  "page.lastUpdated": "Cập nhật lần cuối:"
+}

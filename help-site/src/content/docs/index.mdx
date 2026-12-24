@@ -1,0 +1,53 @@
+---
+title: Hướng dẫn sử dụng
+description: Hướng dẫn từng bước quản lý học sinh, lớp học, điểm danh và học phí cho trung tâm và giáo viên.
+template: splash
+hero:
+  tagline: Từ danh sách học sinh đầu tiên đến học phí cuối tháng, từng bước một, kèm ảnh màn hình.
+  image:
+    file: ../../assets/trang-chu/diem-danh.png
+    alt: Màn hình điểm danh một lớp trên điện thoại
+  actions:
+    - text: Bắt đầu
+      link: /bat-dau/tong-quan/
+      icon: right-arrow
+    - text: Cách điểm danh
+      link: /diem-danh/diem-danh/
+      variant: secondary
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components'
+
+## Bạn làm việc gì?
+
+<CardGrid>
+  <LinkCard
+    title="Chủ trung tâm, quản trị"
+    description="Tạo trung tâm, mời nhân viên, chọn cách tính học phí."
+    href="/bat-dau/tao-noi-day/"
+  />
+  <LinkCard
+    title="Giáo viên"
+    description="Xem lịch, điểm danh và xếp học bù cho lớp mình dạy."
+    href="/diem-danh/diem-danh/"
+  />
+  <LinkCard
+    title="Lễ tân"
+    description="Thêm học sinh, xếp lớp, đổi lịch, xin đồng ý của phụ huynh."
+    href="/hoc-sinh/them-hoc-sinh/"
+  />
+  <LinkCard
+    title="Kế toán"
+    description="Chốt học phí tháng, thu gói buổi và khóa, theo dõi công nợ."
+    href="/hoc-phi/chot-thang/"
+  />
+</CardGrid>
+
+## Hay tìm
+
+<CardGrid>
+  <LinkCard title="Nhập danh sách học sinh từ Excel" href="/hoc-sinh/nhap-excel/" />
+  <LinkCard title="Đổi lịch, dời hoặc hủy một buổi" href="/lop/lich-hoc/" />
+  <LinkCard title="Học sinh nghỉ giữa chừng" href="/hoc-phi/nghi-giua-chung/" />
+  <LinkCard title="Thông báo lỗi thường gặp" href="/tro-giup/thong-bao-loi/" />
+</CardGrid>

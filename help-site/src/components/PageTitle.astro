@@ -1,0 +1,16 @@
+---
+import Default from '@astrojs/starlight/components/PageTitle.astro'
+
+const { audience } = Astro.locals.starlightRoute.entry.data
+---
+
+<Default {...Astro.props}><slot /></Default>
+{audience && audience.length > 0 && <p class="audience">Dành cho: {audience.join(', ')}</p>}
+
+<style>
+  .audience {
+    margin-top: 0.75rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+  }
+</style>

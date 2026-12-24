@@ -1,0 +1,69 @@
+/* Colours follow web/src/styles.css, so the guide looks like the app. */
+@import '@fontsource/be-vietnam-pro/400.css';
+@import '@fontsource/be-vietnam-pro/600.css';
+@import '@fontsource/be-vietnam-pro/700.css';
+
+:root {
+  --sl-font: 'Be Vietnam Pro', system-ui, sans-serif;
+  --sl-line-height: 1.7;
+  --sl-content-width: 46rem;
+  --sl-text-h1: 2rem;
+  --sl-text-h2: 1.45rem;
+  --sl-text-h3: 1.15rem;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #ccfbf1;
+  --sl-color-accent: #0f766e;
+  --sl-color-accent-high: #134e4a;
+  --sl-color-text-accent: #0f766e;
+}
+
+:root[data-theme='dark'] {
+  --sl-color-accent-low: #134e4a;
+  --sl-color-accent: #0f766e;
+  --sl-color-accent-high: #99f6e4;
+  --sl-color-text-accent: #5eead4;
+}
+
+/* Every image is a phone screenshot: never wider than a phone, and side by side where there is room. */
+.sl-markdown-content p:has(> img) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1.25rem;
+}
+
+.sl-markdown-content p > img {
+  width: 100%;
+  max-width: 20rem;
+  margin: 0;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.75rem;
+}
+
+.hero > img {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 1rem;
+}
+
+/* On a phone the links matter more than a picture of a phone. */
+@media (max-width: 49.99rem) {
+  .hero > img {
+    display: none;
+  }
+}
+
+/* Room for "Tự động", which is longer than "Auto". */
+starlight-theme-select select {
+  width: 9.5em;
+}
+
+.sl-markdown-content table {
+  font-size: var(--sl-text-sm);
+}
+
+/* Wide tables scroll sideways on a phone; keep their first column readable. */
+.sl-markdown-content table:has(th:nth-child(4)) th:first-child {
+  min-width: 9rem;
+}
