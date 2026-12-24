@@ -1,0 +1,52 @@
+---
+import '../styles/site.css'
+import { guide, product } from '../product.mjs'
+
+interface Props {
+  title: string
+  description: string
+}
+const { title, description } = Astro.props
+---
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {!product.indexed && <meta name="robots" content="noindex" />}
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+  </head>
+  <body>
+    <a class="skip" href="#noi-dung">Tới nội dung chính</a>
+    <header class="top wrap">
+      <a class="name" href="/">{product.name}</a>
+      <nav aria-label="Các phần của trang">
+        <a href="/#mot-thang">Cách dùng</a>
+        <a href="/#cach-tinh">Cách tính học phí</a>
+        <a href="/#vai-tro">Ai thấy gì</a>
+        <a href="/#cau-hoi">Câu hỏi</a>
+      </nav>
+      <a class="guide" href={guide()}>Hướng dẫn sử dụng</a>
+    </header>
+    <main id="noi-dung"><slot /></main>
+    <footer class="foot">
+      <div class="wrap">
+        <p><b>{product.name}</b> Quản lý lớp, điểm danh và học phí cho trung tâm và giáo viên.</p>
+        <ul>
+          <li><a href={guide('/bat-dau/tong-quan/')}>Bắt đầu từ đâu</a></li>
+          <li><a href={guide('/phu-huynh/nhan-link/')}>Dành cho phụ huynh</a></li>
+          <li><a href={guide('/tro-giup/cau-hoi-thuong-gap/')}>Trợ giúp</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

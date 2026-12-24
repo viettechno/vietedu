@@ -1,0 +1,242 @@
+---
+// The class register of the hero: tap a session and the fee is worked out again.
+import { explain, type Mark, marks, money, monthlyFee } from '../fee.ts'
+
+const price = 800_000
+const days = [3, 6, 10, 13, 17, 20, 24, 27]
+const rows: { name: string; marks: Mark[] }[] = [
+  { name: 'Đỗ Gia Hân', marks: ['x', 'x', 'x', 'x', 'x', 'x', 'x', 'x'] },
+  { name: 'Vũ Đức Khôi', marks: ['x', 'x', 'K', 'x', 'x', 'x', 'x', 'x'] },
+  { name: 'Bùi Ngọc Mai', marks: ['x', 'x', 'x', 'x', 'x', 'P', 'x', 'x'] },
+  { name: 'Trịnh Bảo Nam', marks: [null, null, null, 'x', 'x', 'x', 'x', 'x'] },
+]
+const total = rows.reduce((sum, row) => sum + monthlyFee(price, row.marks).amount, 0)
+---
+
+<figure class="ledger" data-price={price}>
+  <figcaption>
+    <b>Lớp Văn 7A, tháng 11/2026</b>
+    <span>Dữ liệu mẫu. Bấm vào một buổi để đổi điểm danh.</span>
+  </figcaption>
+  <div class="days" aria-hidden="true">{days.map((day) => <span>{day}</span>)}</div>
+  <ul>
+    {
+      rows.map((row) => (
+        <li>
+          <b>{row.name}</b>
+          <div class="cells" role="group" aria-label={`Điểm danh của ${row.name}`}>
+            {row.marks.map((mark, i) =>
+              mark ? (
+                <button type="button" data-mark={mark} data-day={days[i]}>
+                  <span aria-hidden="true">{mark}</span>
+                  <span class="sr">{`Ngày ${days[i]}: ${marks[mark]}`}</span>
+                </button>
+              ) : (
+                <i data-none />
+              ),
+            )}
+          </div>
+          <output class="fee">{money(monthlyFee(price, row.marks).amount)}</output>
+          <small>{explain(price, row.marks)}</small>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="sum"><span>Học phí cả lớp</span> <output>{money(total)}</output></p>
+  <p class="key">
+    <span><b>x</b> có mặt</span>
+    <span><b class="p">P</b> có phép, lớp này chọn giảm tiền</span>
+    <span><b class="k">K</b> không phép</span>
+  </p>
+</figure>
+
+<script>
+  import { explain, type Mark, marks, money, monthlyFee, nextMark } from '../fee.ts'
+
+  for (const ledger of document.querySelectorAll<HTMLElement>('.ledger')) {
+    const price = Number(ledger.dataset.price)
+    const rows = [...ledger.querySelectorAll('li')]
+    const read = (row: Element) =>
+      [...row.querySelectorAll<HTMLElement>('.cells > *')].map((cell) => (cell.dataset.mark ?? null) as Mark)
+
+    ledger.addEventListener('click', (event) => {
+      const cell = (event.target as Element).closest<HTMLButtonElement>('button[data-mark]')
+      const row = cell?.closest('li')
+      if (!cell || !row) return
+
+      const mark = nextMark(cell.dataset.mark as keyof typeof marks)
+      cell.dataset.mark = mark
+      cell.children[0].textContent = mark
+      cell.children[1].textContent = `Ngày ${cell.dataset.day}: ${marks[mark]}`
+
+      const now = read(row)
+      row.querySelector('.fee')!.textContent = money(monthlyFee(price, now).amount)
+      row.querySelector('small')!.textContent = explain(price, now)
+      ledger.querySelector('.sum output')!.textContent = money(
+        rows.reduce((sum, one) => sum + monthlyFee(price, read(one)).amount, 0),
+      )
+    })
+  }
+</script>
+
+<style>
+  /* Vietnamese exercise-book paper: purple squares, purple ink, red pen. */
+  .ledger {
+    --rule: #d9d3ee;
+    --ink: #43268c;
+    --red: #c3221b;
+    --cols: minmax(0, 1fr) minmax(0, 21.5rem) 6.2rem;
+    margin: 0;
+    padding: 22px 24px 18px;
+    border-radius: 6px;
+    background: #fff;
+    background-image:
+      linear-gradient(#efecf9 1px, transparent 1px), linear-gradient(90deg, #efecf9 1px, transparent 1px);
+    background-size: 12px 12px;
+    color: #1c1733;
+    box-shadow: 0 30px 50px -28px rgb(2 32 29 / 0.8);
+  }
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 20px;
+    margin-bottom: 14px;
+  }
+  figcaption b {
+    font-size: 18px;
+  }
+  figcaption span,
+  small,
+  .key {
+    font-size: 13px;
+    color: #554f6e;
+  }
+  .days,
+  li {
+    display: grid;
+    grid-template-columns: var(--cols);
+    column-gap: 16px;
+  }
+  .days {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    width: 21.5rem;
+    margin-left: auto;
+    margin-right: calc(6.2rem + 16px);
+    text-align: center;
+    font-size: 13px;
+    color: #554f6e;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    align-items: center;
+    padding-block: 8px 10px;
+    border-top: 1.5px solid var(--rule);
+  }
+  li small {
+    grid-column: 1 / -1;
+    text-align: right;
+    min-height: 1.5em;
+  }
+  .cells {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    background: #fff;
+    border: 1px solid #a99bd6;
+  }
+  .cells > * {
+    height: 44px;
+    border: 0;
+    border-left: 1px solid #a99bd6;
+  }
+  .cells > :first-child {
+    border-left: 0;
+  }
+  button {
+    padding: 0;
+    background: none;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:hover {
+    background: #f1edfc;
+  }
+  button:focus-visible {
+    position: relative;
+    outline: 3px solid var(--ink);
+    outline-offset: -1px;
+  }
+  button[data-mark='P'] {
+    background: var(--ink);
+    color: #fff;
+  }
+  button[data-mark='K'] {
+    background: #fdeae8;
+    color: var(--red);
+  }
+  [data-none] {
+    background: repeating-linear-gradient(135deg, #fff 0 4px, #dcd6ee 4px 5px);
+  }
+  output {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .sum {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 0;
+    padding-top: 12px;
+    border-top: 3px double #7b66bd;
+    font-weight: 600;
+  }
+  .sum output {
+    font-size: 28px;
+    color: var(--ink);
+  }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 18px;
+    margin: 8px 0 0;
+  }
+  .key b {
+    color: var(--ink);
+  }
+  .key .k {
+    color: var(--red);
+  }
+
+  @media (max-width: 700px) {
+    .ledger {
+      padding: 18px 14px 14px;
+    }
+    .days {
+      width: 100%;
+      margin: 0;
+      padding-bottom: 6px;
+    }
+    li {
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 6px;
+    }
+    .cells {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    li small {
+      text-align: left;
+    }
+  }
+</style>

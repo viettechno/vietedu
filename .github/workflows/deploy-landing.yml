@@ -1,0 +1,55 @@
+name: Deploy landing
+
+# Đưa trang giới thiệu lên Cloudflare Pages (project vietedu-landing). Trang này công khai.
+# Chỉ chạy tay: tên sản phẩm chưa chốt, nên phát hành release không được tự đăng trang.
+# Cách cài đặt: landing-site/README.md
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag cần đăng
+        required: true
+
+concurrency:
+  group: deploy-landing
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build and deploy to Cloudflare Pages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the repository secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            [ -n "${!name}" ] || { echo "::error::Chưa đặt secret $name, xem landing-site/README.md"; exit 1; }
+          done
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: landing-site/package-lock.json
+      - run: make lint-landing build-landing
+      - name: Create the Pages project if it is missing
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: help-site/scripts/ensure-project.sh vietedu-landing landing-site/src/product.mjs
+      - name: Deploy
+        # Ghim đúng commit vì action này nhận token Cloudflare.
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          wranglerVersion: 4.177.0
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # `main` là nhãn nhánh production của project Pages, không phải nhánh Git.
+          command: pages deploy landing-site/dist --project-name=vietedu-landing --branch=main --commit-dirty=true
