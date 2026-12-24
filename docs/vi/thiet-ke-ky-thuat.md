@@ -182,7 +182,7 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 
 ### Điểm danh
 
-Đã có trong module `learning`, không cần migration mới. Các điểm dưới đây là đề xuất, trừ CON-04 và các quy tắc ở PRD mục 6.3.
+Đã có trong module `learning`. Các điểm dưới đây là đề xuất, trừ CON-04 và các quy tắc ở PRD mục 6.3.
 
 - **Ai điểm danh:** người có `attendance.mark` điểm danh mọi lớp, người chỉ có `attendance.mark_own` (giáo viên) điểm danh lớp mình dạy, người có `attendance.view` (kế toán) chỉ xem. Giáo viên thấy tên, mã và trạng thái đồng ý của các em trong danh sách của buổi, kể cả em đã nghỉ lớp sau buổi đó, vì vẫn phải điểm danh bù được. Liên hệ phụ huynh thì không.
 - **Danh sách của một buổi** tính theo ngày ghi danh như ở mục trên (`attendsOn`), cộng với em đã được điểm danh. Cho nghỉ lớp lùi ngày không xóa điểm danh đã có.
@@ -192,7 +192,14 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 - **Trạng thái buổi:** điểm danh em đầu tiên thì buổi thành COMPLETED, không dời hay hủy được nữa, và người dạy của lớp được chép vào `session_teachers`, số phút bằng thời lượng buổi. Khi đổi người dạy của lớp, các buổi đã qua chưa điểm danh giữ người dạy cũ, nên điểm danh trễ vẫn tính đúng người. Bỏ hết điểm danh, ví dụ vì chọn nhầm buổi, thì buổi về lại SCHEDULED; buổi chưa bắt đầu mà lịch đã đổi, hoặc lớp đã kết thúc và không còn em nào học, thì chuyển thành đã hủy. Lịch sử điểm danh không xóa được, nên khi đổi lịch hoặc kết thúc lớp, buổi như vậy chuyển thành đã hủy thay vì bị bỏ.
 - **Chưa điểm danh** (ATT-01) không phải là vắng. `unmarked` của một buổi đếm các em còn phải điểm danh khi buổi đã bắt đầu hoặc đã điểm danh em đầu tiên; lịch học hiện số này và phần chốt kỳ sẽ dùng lại.
 - **Đồng ý:** chưa trả lời thì chỉ hiện nhãn. Phụ huynh từ chối hoặc rút thì em đó không được điểm danh mới ở bất kỳ buổi nào, kể cả buổi trước ngày từ chối, và không tính vào `unmarked`. Điểm danh đã có vẫn sửa hoặc bỏ được để số buổi đúng. Ghi đồng ý và điểm danh cùng khóa dòng học sinh, nên hai việc xảy ra cùng lúc vẫn đúng thứ tự.
-- **Chưa có:** học bù, đổi người dạy thay của một buổi, điểm danh ngoại tuyến, báo có phép trước ngày học.
+- **Học bù:** em vắng, có phép hoặc không, hay có buổi bị trung tâm hủy, được xếp vào một buổi khác, kể cả buổi đã qua. Lượt xếp là một dòng `attendance_records` ở buổi bù, trạng thái NOT_MARKED, `makeup_for_session_id` trỏ tới buổi vắng, `enrollment_id` là ghi danh gốc nên số buổi tính cho lớp gốc. Index ở migration `000006_makeups`.
+  - Người xếp phải điểm danh được cả hai buổi: giáo viên chỉ xếp giữa các lớp mình dạy. Bỏ lượt xếp thì chỉ cần quyền ở buổi vắng.
+  - Mỗi buổi vắng có một lượt bù được tính. Vắng cả buổi bù thì xếp lượt khác được. Đang có lượt bù thì không sửa buổi vắng thành có mặt được. Lượt đã điểm danh thì phải bỏ điểm danh mới hủy được.
+  - Buổi hủy vì lịch đổi hoặc lớp kết thúc (`retired`) không tính là em vắng. Vắng ở buổi bù thì xếp lại từ buổi vắng ban đầu.
+  - Yêu cầu gửi kèm buổi bù đang thấy; đồng nghiệp vừa xếp khác thì server trả `attendance_changed`.
+  - Phụ huynh đã từ chối hoặc rút đồng ý thì không xếp mới (CON-04).
+  - Lượt chưa điểm danh tự được bỏ khi buổi bù bị hủy, khi em ghi danh vào chính lớp của buổi bù, khi hồ sơ em ngừng học, hoặc khi em nghỉ hay bảo lưu trước buổi bị hủy. Màn hình chưa báo riêng việc này; buổi vắng hiện lại nút xếp học bù.
+- **Chưa có:** danh sách các em còn nợ buổi bù, đổi người dạy thay của một buổi, điểm danh ngoại tuyến, báo có phép trước ngày học.
 
 ### Học phí và công nợ
 

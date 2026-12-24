@@ -728,6 +728,10 @@ func endClass(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUID, last, now tim
 		return fmt.Errorf("complete enrollments: %w", err)
 	}
 
+	if err := freeMootMakeups(ctx, tx, orgID); err != nil {
+		return err
+	}
+
 	if _, err := tx.Exec(ctx,
 		`UPDATE learning.classes SET status = 'ENDED' WHERE organization_id = $1 AND id = $2`, orgID, id); err != nil {
 		return fmt.Errorf("end class: %w", err)

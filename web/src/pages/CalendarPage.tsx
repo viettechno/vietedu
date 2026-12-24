@@ -153,6 +153,16 @@ function SessionCard({ session, edit }: { session: Session; edit?: () => void })
           {canMark ? 'Điểm danh' : 'Xem điểm danh'}
         </LinkButton>
       )}
+      {canceled && !session.retired && canMark && (
+        <LinkButton
+          to={`/noi-day/${id}/lich/${session.id}/diem-danh`}
+          look="plain"
+          className="w-full"
+          aria-label={`Xếp học bù: ${session.class_name}, ${time}`}
+        >
+          Xếp học bù
+        </LinkButton>
+      )}
       {edit && session.status === 'SCHEDULED' && (
         <Button look="plain" aria-label={`Dời hoặc hủy: ${session.class_name}, ${time}`} onClick={edit}>
           Dời hoặc hủy

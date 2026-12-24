@@ -61,9 +61,13 @@ const (
 // in which someone was marked before that.
 // Someone whose guardian refused consent cannot be.
 var unmarked = `CASE WHEN s.status = 'CANCELLED' OR (s.status = 'SCHEDULED' AND s.starts_at > now()) THEN 0 ELSE (
-	SELECT count(*) FROM learning.enrollments e JOIN learning.students v ON v.organization_id = e.organization_id AND v.id = e.student_id
-	WHERE e.organization_id = s.organization_id AND e.class_id = s.class_id AND ` + attendsOn(sessionDay) + `
-	  AND NOT EXISTS (SELECT FROM learning.attendance_records a WHERE a.organization_id = s.organization_id
+	SELECT count(*) FROM (
+		SELECT e.student_id FROM learning.enrollments e
+		WHERE e.organization_id = s.organization_id AND e.class_id = s.class_id AND ` + attendsOn(sessionDay) + `
+		UNION SELECT a.student_id FROM learning.attendance_records a
+		WHERE a.organization_id = s.organization_id AND a.session_id = s.id AND a.makeup_for_session_id IS NOT NULL) e
+	JOIN learning.students v ON v.organization_id = s.organization_id AND v.id = e.student_id
+	WHERE NOT EXISTS (SELECT FROM learning.attendance_records a WHERE a.organization_id = s.organization_id
 		AND a.session_id = s.id AND a.student_id = e.student_id AND a.status <> 'NOT_MARKED')
 	  AND ` + consentOf("v") + ` NOT ` + refused + `) END`
 
@@ -76,10 +80,18 @@ type attendance struct {
 	Version   int       `json:"version"`
 	Markable  bool      `json:"markable"`
 	MarkedBy  string    `json:"marked_by"`
+	// Missed: they were absent, or the center canceled the lesson. Whoever misses a
+	// makeup still makes up for the first lesson, not for that one.
+	Missed    bool          `json:"missed"`
+	Makeup    *makeup       `json:"makeup"`
+	MakeupFor *missedLesson `json:"makeup_for"`
 
 	recordID     *uuid.UUID
 	enrollmentID uuid.UUID
 	marker       *uuid.UUID
+	archived     bool
+	// owed: the lesson that MakeupFor names is still missed.
+	owed bool
 }
 
 type correction struct {
@@ -97,6 +109,7 @@ type attendanceSheet struct {
 	Session     session      `json:"session"`
 	CanMark     bool         `json:"can_mark"`
 	Ended       bool         `json:"ended"`
+	CanMakeUp   bool         `json:"can_make_up"`
 	Students    []attendance `json:"students"`
 	Corrections []correction `json:"corrections"`
 }
@@ -134,19 +147,23 @@ func findSession(ctx context.Context, tx pgx.Tx, member identity.Member, id uuid
 	return found, nil
 }
 
-// readAttendance lists who has a session, and who was marked in it although
-// their enrollment has changed since. It does not go through visibleStudents: a
-// teacher must be able to mark a past lesson of someone who has left meanwhile.
+// readAttendance lists who has a session, who makes up for another one there, and
+// who was marked in it although their enrollment has changed since. It does not go
+// through visibleStudents: a teacher must be able to mark a past lesson of someone
+// who has left meanwhile.
 func readAttendance(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, of taughtSession) ([]attendance, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT v.id, v.code, v.full_name, `+consentOf("v")+`, coalesce(a.status, 'NOT_MARKED'), coalesce(a.version, 0),
-			a.id, CASE WHEN a.status <> 'NOT_MARKED' THEN a.enrollment_id ELSE e.id END, a.marked_by
+			a.id, CASE WHEN a.status <> 'NOT_MARKED' OR a.makeup_for_session_id IS NOT NULL THEN a.enrollment_id ELSE e.id END, a.marked_by,
+			v.archived_at IS NULL AND a.makeup_for_session_id IS NULL
+				AND ((s.status = 'CANCELLED' AND NOT s.retired) OR coalesce(a.status IN ('ABSENT', 'EXCUSED'), false)),
+			`+makeupOf+`, `+missedBy+`, `+stillOwed+`, v.archived_at IS NOT NULL
 		FROM learning.students v
 		JOIN learning.class_sessions s ON s.organization_id = v.organization_id AND s.id = $2
 		LEFT JOIN learning.attendance_records a ON a.organization_id = v.organization_id AND a.session_id = s.id AND a.student_id = v.id
 		LEFT JOIN learning.enrollments e ON e.organization_id = v.organization_id AND e.class_id = s.class_id
 			AND e.student_id = v.id AND `+attendsOn(sessionDay)+`
-		WHERE v.organization_id = $1 AND (e.id IS NOT NULL OR a.status <> 'NOT_MARKED')
+		WHERE v.organization_id = $1 AND (e.id IS NOT NULL OR a.status <> 'NOT_MARKED' OR a.makeup_for_session_id IS NOT NULL)
 		ORDER BY substring(v.name_key FROM '[^ ]+$'), v.name_key, v.id`, orgID, of.id)
 	if err != nil {
 		return nil, fmt.Errorf("read attendance: %w", err)
@@ -158,7 +175,7 @@ func readAttendance(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, of taughtSe
 		var found attendance
 
 		err := row.Scan(&found.StudentID, &found.Code, &found.FullName, &found.Consent, &found.Status, &found.Version,
-			&found.recordID, &found.enrollmentID, &found.marker)
+			&found.recordID, &found.enrollmentID, &found.marker, &found.Missed, &found.Makeup, &found.MakeupFor, &found.owed, &found.archived)
 		found.Markable = found.Status != markNone || !consentStops(found.Consent)
 
 		if found.marker != nil && found.Status != markNone {
@@ -243,13 +260,14 @@ func (s *Service) readSheet(ctx context.Context, tx pgx.Tx, member identity.Memb
 		return attendanceSheet{}, err
 	}
 
-	if member.Can(identity.AttendanceMarkOwn) && s.checkMarkable(found) == nil {
+	if member.Can(identity.AttendanceMarkOwn) {
 		_, err := findSession(ctx, tx, member, id, member.Can(identity.AttendanceMark))
 		if err != nil && !errors.Is(err, httpapi.ErrNotFound) {
 			return attendanceSheet{}, err
 		}
 
-		sheet.CanMark = err == nil
+		sheet.CanMakeUp = err == nil
+		sheet.CanMark = sheet.CanMakeUp && s.checkMarkable(found) == nil
 	}
 
 	if sheet.Students, err = readAttendance(ctx, tx, member.OrganizationID, found); err != nil {
@@ -373,16 +391,13 @@ func (s *Service) markAttendance(ctx context.Context, tx pgx.Tx, member identity
 		return err
 	}
 
-	// Recording consent locks the student too, so a refusal is either seen here
-	// or comes after this.
 	ids := make([]uuid.UUID, 0, len(request.Marks))
 	for _, mark := range request.Marks {
 		ids = append(ids, mark.StudentID)
 	}
 
-	if _, err := tx.Exec(ctx, `
-		SELECT FROM learning.students WHERE organization_id = $1 AND id = ANY ($2) ORDER BY id FOR SHARE`, orgID, ids); err != nil {
-		return fmt.Errorf("lock students: %w", err)
+	if err := lockStudents(ctx, tx, orgID, ids...); err != nil {
+		return err
 	}
 
 	students, err := readAttendance(ctx, tx, orgID, found)
@@ -401,11 +416,7 @@ func (s *Service) markAttendance(ctx context.Context, tx pgx.Tx, member identity
 		}
 	}
 
-	if err := settleSession(ctx, tx, orgID, found); err != nil {
-		return err
-	}
-
-	if err := s.attended(ctx, tx, member, changes); err != nil {
+	if err := s.followMarks(ctx, tx, member, found, changes); err != nil {
 		return err
 	}
 
@@ -413,6 +424,31 @@ func (s *Service) markAttendance(ctx context.Context, tx pgx.Tx, member identity
 	return audit.Record(ctx, tx, audit.Entry{
 		Action: "attendance.mark", EntityType: entitySession, EntityID: id, After: map[string]int{"students": len(changes)},
 	})
+}
+
+// followMarks makes makeups, the session and tuition follow changes.
+func (s *Service) followMarks(ctx context.Context, tx pgx.Tx, member identity.Member, of taughtSession, changes []markChange) error {
+	// A mark kept a makeup that had become the student's own lesson meanwhile.
+	if err := freeMootMakeups(ctx, tx, member.OrganizationID); err != nil {
+		return err
+	}
+
+	if err := settleSession(ctx, tx, member.OrganizationID, of); err != nil {
+		return err
+	}
+
+	return s.attended(ctx, tx, member, changes)
+}
+
+// lockStudents keeps the consent of students as it is. Recording an answer locks
+// the student too, so a refusal is either seen after this or comes later.
+func lockStudents(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids ...uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `
+		SELECT FROM learning.students WHERE organization_id = $1 AND id = ANY ($2) ORDER BY id FOR SHARE`, orgID, ids); err != nil {
+		return fmt.Errorf("lock students: %w", err)
+	}
+
+	return nil
 }
 
 // markChange gives a student of a session a new status.
@@ -435,19 +471,24 @@ func changedMarks(students []attendance, request attendanceRequest, ended bool) 
 	for _, mark := range request.Marks {
 		student, ok := current[mark.StudentID]
 
-		switch {
-		case !ok && mark.Status == markNone:
+		if !ok && mark.Status == markNone {
 			continue // Taken back already, and with it the student left the list.
-		case !ok:
+		}
+
+		if !ok {
 			// Not in this class on that day, perhaps since a moment ago.
 			return nil, errAttendanceChanged
-		case mark.Status == student.Status:
+		}
+
+		if mark.Status == student.Status {
 			continue
-		case mark.Version != student.Version:
-			return nil, errAttendanceChanged
-		case !student.Markable:
-			return nil, errConsentRefused
-		case ended && student.Status != markNone && request.Reason == "":
+		}
+
+		if err := student.checkMark(mark); err != nil {
+			return nil, err
+		}
+
+		if ended && student.Status != markNone && request.Reason == "" {
 			return nil, httpapi.ErrRequired.On(fieldReason)
 		}
 
@@ -455,6 +496,23 @@ func changedMarks(students []attendance, request attendanceRequest, ended bool) 
 	}
 
 	return changes, nil
+}
+
+// checkMark reports why a student cannot get a new mark.
+func (a attendance) checkMark(mark attendanceMark) error {
+	switch {
+	case mark.Version != a.Version:
+		return errAttendanceChanged
+	case !a.Markable:
+		return errConsentRefused
+	case a.Makeup.stands() && !absent(mark.Status):
+		// They cannot have been there and make up for it as well.
+		return errHasMakeup
+	case a.MakeupFor != nil && !a.owed && !absent(mark.Status) && mark.Status != markNone:
+		return errNotMissed // The other way round: they were there after all.
+	default:
+		return nil
+	}
 }
 
 func (c markChange) store(ctx context.Context, tx pgx.Tx, member identity.Member, sessionID uuid.UUID, reason string) error {
@@ -467,7 +525,9 @@ func (c markChange) store(ctx context.Context, tx pgx.Tx, member identity.Member
 		ON CONFLICT (organization_id, session_id, student_id) DO UPDATE SET enrollment_id = excluded.enrollment_id,
 			status = excluded.status, version = excluded.version, marked_by = excluded.marked_by, marked_at = excluded.marked_at
 		RETURNING id`,
-		member.OrganizationID, sessionID, c.StudentID, c.enrollmentID, c.next, c.Version+1, member.UserID).Scan(&recordID); err != nil {
+		member.OrganizationID, sessionID, c.StudentID, c.enrollmentID, c.next, c.Version+1, member.UserID).Scan(&recordID); violates(err, "one_makeup_per_missed") {
+		return errAlreadyMadeUp // In another session, after this one had been missed.
+	} else if err != nil {
 		return fmt.Errorf("store attendance: %w", err)
 	}
 
@@ -534,6 +594,8 @@ func retireSession(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, of taughtSes
 		WHERE s.organization_id = $1 AND s.id = $2 AND k.organization_id = s.organization_id AND k.id = s.class_id
 		  AND CASE WHEN k.status = 'ENDED' THEN NOT EXISTS (SELECT FROM learning.enrollments e
 				WHERE e.organization_id = s.organization_id AND e.class_id = s.class_id AND `+attendsOn(sessionDay)+`)
+				AND NOT EXISTS (SELECT FROM learning.attendance_records a WHERE a.organization_id = s.organization_id
+					AND a.session_id = s.id AND a.makeup_for_session_id IS NOT NULL)
 			ELSE s.starts_at > now() AND s.starts_at = (s.planned_date + s.planned_time) AT TIME ZONE 'Asia/Ho_Chi_Minh'
 				AND NOT EXISTS (SELECT FROM learning.class_schedules c WHERE c.organization_id = s.organization_id
 					AND c.id = s.schedule_id AND coalesce(c.valid_to >= s.planned_date, true)) END`, orgID, of.id)
@@ -543,6 +605,10 @@ func retireSession(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, of taughtSes
 
 	if tag.RowsAffected() == 0 {
 		return nil
+	}
+
+	if err := freeMootMakeups(ctx, tx, orgID); err != nil {
+		return err
 	}
 
 	// The lesson of the new schedule was not made while this one stood for it.

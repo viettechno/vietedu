@@ -55,6 +55,10 @@ const messages: Record<ErrorCode, string> = {
   invalid_amount: 'Số tiền chưa đúng, hoặc nằm ngoài khoảng cho phép.',
   installments_mismatch: 'Các đợt đóng phải theo thứ tự ngày và cộng lại đúng bằng phí cả khóa.',
   tuition_changed: 'Số liệu vừa có thay đổi và đã được tải lại. Kiểm tra lại rồi làm tiếp nhé.',
+  not_missed: 'Có em không còn vắng buổi gốc nên không cần học bù. Xem lại điểm danh của buổi đó nhé.',
+  already_made_up: 'Buổi vắng này đã có một lượt học bù khác được tính. Xem lại các lượt học bù của em nhé.',
+  has_makeup: 'Có em đang được xếp học bù cho buổi này. Bỏ lượt học bù trước rồi mới sửa thành có mặt.',
+  already_in_session: 'Em đã có trong danh sách của buổi đó. Chọn buổi khác nhé.',
   internal: 'Máy chủ gặp lỗi. Thử lại sau ít phút.',
 }
 

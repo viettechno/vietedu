@@ -980,6 +980,41 @@ func TestChangesAroundIssuedMonths(t *testing.T) {
 	assert.Equal(t, []string{"Bình 300000 READY"}, lines(p.month(monthOf(month))), "at the price when they left")
 }
 
+// A lesson that is made up in another class is one of the student's own class.
+func TestMakeups(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	monthly, prepaid := p.class("6A", p.monthly(800_000, "excused_absence_reduces")), p.class("6B", p.packages(100_000, 12))
+	an, binh := p.student("An"), p.student("Bình")
+	month := monthOf(lastMonth(1))
+
+	sessions := p.lessons(monthly, firstDays(8)...)
+	others := p.lessons(prepaid, lastMonth(10), lastMonth(11))
+	p.enroll(monthly, day(lastMonth(1)), an)
+	p.enroll(prepaid, day(lastMonth(1)), binh)
+
+	book := func(missed string, student object, in string) {
+		p.put("/sessions/"+missed+"/attendance/"+text(student["id"])+"/makeup", object{"session_id": in})
+	}
+
+	p.mark(sessions[0], an, "EXCUSED")
+	assert.Contains(t, lines(p.month(month))[0], "An 700000")
+	book(sessions[0], an, others[0])
+	assert.Contains(t, lines(p.month(month))[0], "An 800000", "made up, so not taken off")
+	p.mark(others[0], an, "PRESENT")
+	assert.Contains(t, lines(p.month(month))[0], "An 800000")
+
+	// Bình has a session taken for the lesson that they made up, and none for the one they missed.
+	p.mark(others[1], binh, "ABSENT")
+	book(others[1], binh, sessions[7])
+	p.mark(sessions[7], binh, "PRESENT")
+	assert.EqualValues(t, 11, number(items(p.tuition(binh)["enrollments"])[0]["sessions_left"]))
+	assert.Empty(t, p.tuition(an)["enrollments"])
+	a.sound()
+}
+
 // Leaving gives back the sessions not used, at the price paid for them.
 func TestLeavingWithSessionsLeft(t *testing.T) {
 	t.Parallel()

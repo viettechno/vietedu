@@ -347,9 +347,10 @@ const (
 
 	// periodLessons counts the lessons of a month. One that the center canceled is
 	// made up and never taken off, so it counts until a lesson is added for it.
-	// Lessons outside of the weekly schedule have no planned_time.
+	// Lessons outside of the weekly schedule have no planned_time, and a retired one
+	// was replaced by the schedule.
 	periodLessons = heldLessons + ` + greatest(0,
-		count(*) FILTER (WHERE s.status = 'CANCELLED' AND s.planned_time IS NOT NULL)
+		count(*) FILTER (WHERE s.status = 'CANCELLED' AND NOT s.retired AND s.planned_time IS NOT NULL)
 		- count(*) FILTER (WHERE s.status <> 'CANCELLED' AND s.planned_time IS NULL))`
 	heldLessons = `count(*) FILTER (WHERE s.status <> 'CANCELLED')`
 )
