@@ -128,6 +128,17 @@ const teacher = await person()
   await heading(teacher.page, 'Chào Nguyễn Văn Bình').waitFor()
 }
 
+const receptionist = await person()
+{
+  const email = `dao.${run}@example.com`
+  const { link } = await owner.call('POST', `${api}/invitations`, { email, role: 'RECEPTIONIST' })
+  await receptionist.call('POST', '/v1/invitations/accept', {
+    token: new URL(link).hash.slice(1),
+    display_name: 'Phan Thị Đào',
+    password,
+  })
+}
+
 // ---------------------------------------------------------------- Students
 
 const form = await owner.call('GET', `${api}/consent-form`)
@@ -175,7 +186,7 @@ for (const [index, [full_name, birth_date, parent, relation, decision]] of peopl
   await shot(page, 'hoc-sinh/nhap-excel/02-xem-truoc', { height: 1010 })
 
   await open(`${home}/hoc-sinh/${students['Hoàng Tuấn Dũng']}`)
-  await shot(page, 'hoc-sinh/ho-so/01-ho-so', { height: 1060 })
+  await shot(page, 'hoc-sinh/ho-so/01-ho-so', { height: 1080 })
   await button(page, 'Ghi câu trả lời của phụ huynh').click()
   await heading(page, 'Mẫu xin đồng ý').waitFor()
   await shot(page, 'hoc-sinh/dong-y-phu-huynh/01-mau-xin-dong-y', { height: 375 })
@@ -382,7 +393,7 @@ for (const lesson of past(luyen)) await markLesson(lesson)
   const { page, open } = owner
   await open(`${home}/hoc-phi`)
   await page.getByLabel(/Thu 12 buổi/).check()
-  await shot(page, 'hoc-phi/goi-buoi-va-khoa/01-can-thu', { height: 630 })
+  await shot(page, 'hoc-phi/goi-buoi-va-khoa/01-can-thu', { height: 690 })
   await shot(page, 'hoc-phi/nghi-giua-chung/01-con-buoi-chua-hoc', {
     from: heading(page, /^Còn buổi chưa học/),
     height: 425,
@@ -393,11 +404,64 @@ for (const lesson of past(luyen)) await markLesson(lesson)
   await open(`${home}/hoc-phi/cong-no`)
   await shot(page, 'hoc-phi/cong-no/01-cong-no', { height: 750 })
   await open(`${home}/hoc-sinh/${students['Lê Hoàng Bách']}/hoc-phi`)
-  await shot(page, 'hoc-phi/cong-no/02-hoc-phi-cua-em', { height: 1000 })
+  await shot(page, 'hoc-phi/cong-no/02-hoc-phi-cua-em', { height: 970 })
   await button(page, /^Điều chỉnh Học phí tháng/).click()
   await page.getByLabel('Số tiền').fill('50000')
   await page.getByLabel('Lý do').fill('Bớt cho em học hai lớp')
   await shot(page, 'hoc-phi/cong-no/03-dieu-chinh', { height: 640 })
+}
+
+// ---------------------------------------------------------------- Money coming in
+
+{
+  const { page, open } = owner
+  await open(`${home}/cai-dat/tai-khoan`)
+  await button(page, 'Thêm tài khoản').click()
+  await page.getByLabel('Ngân hàng').selectOption({ label: 'Vietcombank' })
+  await page.getByLabel('Số tài khoản').fill('0000000000')
+  await page.getByLabel('Tên chủ tài khoản').fill('TRAN THU HA')
+  await shot(page, 'hoc-phi/tai-khoan-nhan-tien/01-them-tai-khoan')
+  await button(page, 'Lưu').click()
+  await button(page, 'Đổi tài khoản').waitFor()
+
+  // What the receptionist wrote down, waiting for the owner.
+  const { statements } = await owner.call('GET', `${api}/open-statements`)
+  const paid = statements.find((one) => one.full_name === 'Phạm Thảo Chi')
+  await receptionist.call('POST', `${api}/payments`, {
+    confirmed: false,
+    method: 'CASH',
+    received_on: today,
+    payments: [{ student_id: paid.student_id, statement_id: paid.id, amount: paid.owed, revision: paid.revision }],
+  })
+  await open(`${home}/thu-tien`)
+  await shot(page, 'hoc-phi/ghi-tien/01-cho-xac-nhan', { height: 480 })
+  await shot(page, 'hoc-phi/nhac-phi/01-con-phai-thu', { from: heading(page, /^Còn phải thu/), height: 760 })
+  for (const name of ['Nguyễn Minh An', 'Đặng Quang Minh']) await page.getByLabel(`${name}: Đã nhận đủ`).first().check()
+  await button(page, /^Xác nhận 2 phiếu/).click()
+  await shot(page, 'hoc-phi/ghi-tien/02-nhan-nhieu-phieu')
+
+  const minh = statements.find((one) => one.full_name === 'Nguyễn Minh An')
+  await open(`${home}/thu-tien/${minh.id}`)
+  // A code that works must not be on a public page.
+  await page.getByRole('img', { name: /^Mã VietQR/ }).evaluate(async (code) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 512
+    const draw = canvas.getContext('2d')
+    draw.drawImage(code, 0, 0, 512, 512)
+    draw.fillStyle = '#fff'
+    draw.fillRect(0, 176, 512, 160)
+    draw.fillStyle = '#0f766e'
+    draw.font = '600 60px sans-serif'
+    draw.textAlign = 'center'
+    draw.fillText('Mã QR mẫu', 256, 276)
+    code.src = canvas.toDataURL()
+    await code.decode()
+  })
+  await shot(page, 'hoc-phi/nhac-phi/02-tin-nhac', { height: 1050 })
+
+  await open(`${home}/hoc-sinh/${students['Lê Hoàng Bách']}/thu-tien`)
+  await button(page, 'Ghi tiền đã nhận').click()
+  await shot(page, 'hoc-phi/ghi-tien/03-ghi-tien', { height: 695 })
 }
 
 await browser.close()

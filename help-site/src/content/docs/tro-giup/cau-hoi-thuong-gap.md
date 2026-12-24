@@ -50,3 +50,11 @@ Em không học đủ các buổi của kỳ, hoặc được giảm giá. Dòng
 ### Giảm giá rồi mà khoản cũ không đổi
 
 Giảm giá chỉ áp dụng cho khoản phát hành sau. Dùng [Điều chỉnh](/hoc-phi/cong-no/#điều-chỉnh-một-khoản) cho khoản đã có.
+
+### Phụ huynh đã chuyển khoản mà em vẫn còn nợ
+
+Phần mềm chưa nối với ngân hàng nên không tự biết tiền về. Chủ hoặc kế toán [xác nhận tiền đã nhận](/hoc-phi/ghi-tien/) thì nợ mới giảm.
+
+### Tin nhắc phí không có mã QR
+
+Trung tâm chưa có tài khoản nhận tiền. Chủ [thêm tài khoản](/hoc-phi/tai-khoan-nhan-tien/) trong phần **Cài đặt**.
