@@ -37,9 +37,10 @@ Tìm đúng câu trên màn hình bằng ô tìm kiếm ở đầu trang.
 
 ## Học phí
 
-| Thông báo                                                                      | Cách xử lý                                              |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------- |
-| _"Các đợt đóng phải theo thứ tự ngày và cộng lại đúng bằng phí cả khóa."_      | Kiểm tra số tiền và ngày của từng đợt                   |
-| _"Đã phát hành học phí theo cách cũ nên không đổi được. …"_                    | Mở lớp mới với cách tính mới, rồi chuyển các em sang    |
-| _"Số liệu vừa có thay đổi và đã được tải lại. Kiểm tra lại rồi làm tiếp nhé."_ | Xem lại số tiền rồi bấm lại                             |
-| _"Có em mà phụ huynh không cho dùng dữ liệu nên không làm được việc này. …"_   | Xem [đồng ý của phụ huynh](/hoc-sinh/dong-y-phu-huynh/) |
+| Thông báo                                                                      | Cách xử lý                                                                 |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| _"Các đợt đóng phải theo thứ tự ngày và cộng lại đúng bằng phí cả khóa."_      | Kiểm tra số tiền và ngày của từng đợt                                      |
+| _"Đã phát hành học phí theo cách cũ nên không đổi được. …"_                    | Mở lớp mới với cách tính mới, rồi chuyển các em sang                       |
+| _"Số liệu vừa có thay đổi và đã được tải lại. Kiểm tra lại rồi làm tiếp nhé."_ | Xem lại số tiền rồi bấm lại                                                |
+| _"Có em mà phụ huynh không cho dùng dữ liệu nên không làm được việc này. …"_   | Xem [đồng ý của phụ huynh](/hoc-sinh/dong-y-phu-huynh/)                    |
+| _"Số tài khoản gồm 4 đến 19 chữ số hoặc chữ cái không dấu."_                   | Ghi lại [số tài khoản](/hoc-phi/tai-khoan-nhan-tien/), bỏ dấu chấm và gạch |

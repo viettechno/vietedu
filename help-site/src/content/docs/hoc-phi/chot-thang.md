@@ -22,7 +22,7 @@ Mỗi em có một phiếu, gồm học phí của mọi lớp và nợ cũ đã
 - Buổi chưa điểm danh chỉ là cảnh báo, bạn vẫn phát hành được.
 - Lớp thu cuối tháng nằm ở mục **Chưa phát hành được** cho tới ngày cuối của kỳ.
 
-Khoản đã phát hành hiện ngay trong [công nợ](/hoc-phi/cong-no/).
+Khoản đã phát hành hiện ngay trong [công nợ](/hoc-phi/cong-no/). Bước tiếp theo là [nhắc phí](/hoc-phi/nhac-phi/).
 
 ## Khi học phí bị lệch
 
