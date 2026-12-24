@@ -465,6 +465,226 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/class-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /** Môn, khóa đã có và người dạy được, để điền form lớp */
+        get: operations["getClassOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /** Danh sách lớp. Giáo viên chỉ thấy lớp mình dạy */
+        get: operations["listClasses"];
+        put?: never;
+        /** Tạo lớp, có thể kèm lịch học hằng tuần */
+        post: operations["createClass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/classes/{classId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        /** Lớp, lịch học và danh sách ghi danh */
+        get: operations["getClass"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Sửa thông tin lớp */
+        patch: operations["updateClass"];
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/classes/{classId}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Thay lịch hằng tuần kể từ một ngày. Buổi đã dời, đã hủy hoặc đã điểm danh giữ nguyên */
+        put: operations["setClassSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/classes/{classId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kết thúc lớp. Ghi danh thành COMPLETED và các buổi sau ngày đó bị bỏ */
+        post: operations["endClass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/classes/{classId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Thêm một buổi ngoài lịch hằng tuần */
+        post: operations["addSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/classes/{classId}/enrollments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ghi danh học sinh. Lớp cần duyệt thì ghi danh là PENDING */
+        post: operations["enrollStudents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/classes/{classId}/enrollments/{enrollmentId}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+                enrollmentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duyệt, tạm nghỉ, học lại, chuyển lớp hoặc nghỉ hẳn */
+        post: operations["changeEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /** Lịch học trong tối đa 42 ngày. Giáo viên chỉ thấy lớp mình dạy */
+        get: operations["listSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Dời buổi học. Mã buổi giữ nguyên */
+        patch: operations["moveSession"];
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/sessions/{sessionId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hủy buổi học. Không lấy lại được, chỉ thêm buổi khác */
+        post: operations["cancelSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/invitations/lookup": {
         parameters: {
             query?: never;
@@ -513,7 +733,7 @@ export interface components {
             field?: string;
         };
         /** @enum {string} */
-        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "internal";
+        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "internal";
         Email: string;
         /** @description Không nhận mật khẩu quá phổ biến hoặc trùng email */
         Password: string;
@@ -720,6 +940,8 @@ export interface components {
             address: components["schemas"]["Address"];
             /** @description Mới nhất trước */
             consents: components["schemas"]["ConsentRecord"][];
+            /** @description Các lớp đã và đang học, mới nhất trước. Giáo viên chỉ thấy lớp mình dạy */
+            enrollments: components["schemas"]["StudentEnrollment"][];
         };
         ConsentRecord: {
             /** Format: uuid */
@@ -798,6 +1020,196 @@ export interface components {
             added: number;
             duplicates_skipped: number;
             errors_skipped: number;
+        };
+        /**
+         * Format: date
+         * @description Theo giờ Việt Nam, dạng 2027-01-05
+         */
+        Date: string;
+        /** @description Dạng 2027-01-05. Chuỗi rỗng là không có */
+        OptionalDate: string;
+        ClassName: string;
+        /** @enum {string} */
+        ClassStatus: "ACTIVE" | "ENDED";
+        /**
+         * @description MAIN là người dạy chính, ASSISTANT là trợ giảng
+         * @enum {string}
+         */
+        TeacherRole: "MAIN" | "ASSISTANT";
+        TeacherInput: {
+            /** Format: uuid */
+            membership_id: string;
+            role: components["schemas"]["TeacherRole"];
+        };
+        ClassTeacher: {
+            /** Format: uuid */
+            membership_id: string;
+            display_name: string;
+            role: components["schemas"]["TeacherRole"];
+            /** @description false là đã ngừng làm việc ở đây */
+            active: boolean;
+        };
+        ClassOptions: {
+            subjects: {
+                name: string;
+                courses: string[];
+            }[];
+            /** @description Mọi người đang làm việc ở đây, vì chủ hay quản trị cũng có thể dạy */
+            teachers: {
+                /** Format: uuid */
+                membership_id: string;
+                display_name: string;
+                role: components["schemas"]["Role"];
+                is_self: boolean;
+            }[];
+        };
+        /** @description Giờ Việt Nam, dạng 18:30 */
+        TimeOfDay: string;
+        /** @description Số phút */
+        Duration: number;
+        /** @description 1 là thứ Hai */
+        Weekday: number;
+        Slot: {
+            weekday: components["schemas"]["Weekday"];
+            start_time: components["schemas"]["TimeOfDay"];
+            duration_minutes: components["schemas"]["Duration"];
+        };
+        ScheduledSlot: components["schemas"]["Slot"] & {
+            valid_from: components["schemas"]["Date"];
+            valid_to: components["schemas"]["OptionalDate"];
+        };
+        ScheduleInput: {
+            from: components["schemas"]["Date"];
+            to: components["schemas"]["OptionalDate"];
+            /** @description Rỗng là từ ngày đó không còn lịch hằng tuần */
+            slots: components["schemas"]["Slot"][];
+        };
+        CreateClassRequest: {
+            name: components["schemas"]["ClassName"];
+            /** @description Môn, ví dụ Toán. Chưa có thì tạo mới */
+            subject: string;
+            /** @description Khóa, ví dụ Toán 6 nâng cao. Để trống thì lấy tên môn */
+            course?: string;
+            teachers: components["schemas"]["TeacherInput"][];
+            /** @description Ghi danh mới phải chờ duyệt. Không gửi thì theo cài đặt của tổ chức */
+            needs_approval?: boolean;
+            schedule?: components["schemas"]["ScheduleInput"];
+        };
+        /** @description Trường không gửi thì giữ nguyên. teachers thay cả danh sách; đổi môn hoặc khóa thì gửi cả hai */
+        UpdateClassRequest: {
+            name?: components["schemas"]["ClassName"];
+            subject?: string;
+            course?: string;
+            teachers?: components["schemas"]["TeacherInput"][];
+            needs_approval?: boolean;
+        };
+        EndClassRequest: {
+            /**
+             * Format: date
+             * @description Ngày cuối của lớp, không ở tương lai
+             */
+            on: string;
+        };
+        ClassSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            subject: string;
+            course: string;
+            status: components["schemas"]["ClassStatus"];
+            teachers: components["schemas"]["ClassTeacher"][];
+            /** @description Lịch hằng tuần còn hiệu lực từ hôm nay trở đi, kể cả lịch chưa bắt đầu */
+            schedule: components["schemas"]["ScheduledSlot"][];
+            /** @description Số em đang ở trong lớp */
+            students: number;
+            /** @description Số ghi danh chờ duyệt */
+            pending: number;
+        };
+        ClassList: {
+            classes: components["schemas"]["ClassSummary"][];
+        };
+        Class: components["schemas"]["ClassSummary"] & {
+            needs_approval: boolean;
+            /** @description Theo tên. Giáo viên không thấy ghi danh chờ duyệt, bị từ chối hoặc đã nghỉ */
+            enrollments: components["schemas"]["Enrollment"][];
+        };
+        /**
+         * @description Trạng thái đổi ngay khi bấm; ngày cho biết buổi nào được tính. Ví dụ WITHDRAWN với ends_on là cuối tháng thì em vẫn học tới hết ngày đó.
+         * @enum {string}
+         */
+        EnrollmentStatus: "PENDING" | "ACTIVE" | "REJECTED" | "SUSPENDED" | "COMPLETED" | "WITHDRAWN";
+        EnrollmentPeriod: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["EnrollmentStatus"];
+            starts_on: components["schemas"]["Date"];
+            /** @description Ngày học cuối. Rỗng khi COMPLETED hoặc WITHDRAWN là chưa học ngày nào */
+            ends_on: string;
+            /** @description Lần tạm nghỉ gần nhất, rỗng là chưa từng nghỉ */
+            paused_from: string;
+            /** @description Ngày cuối của lần tạm nghỉ đó, rỗng là chưa hẹn ngày học lại */
+            paused_to: string;
+        };
+        Enrollment: components["schemas"]["EnrollmentPeriod"] & {
+            /** Format: uuid */
+            student_id: string;
+            code: string;
+            full_name: string;
+            consent: components["schemas"]["ConsentStatus"];
+        };
+        StudentEnrollment: components["schemas"]["EnrollmentPeriod"] & {
+            /** Format: uuid */
+            class_id: string;
+            class_name: string;
+        };
+        EnrollRequest: {
+            student_ids: string[];
+            starts_on: components["schemas"]["Date"];
+        };
+        EnrollmentChange: {
+            /** @enum {string} */
+            action: "APPROVE" | "REJECT" | "PAUSE" | "RESUME" | "TRANSFER" | "COMPLETE" | "WITHDRAW";
+            /**
+             * Format: date
+             * @description Bắt buộc, trừ APPROVE và REJECT. PAUSE: ngày nghỉ đầu tiên. RESUME: ngày học lại đầu tiên, gửi lại được để sửa ngày đã hẹn. TRANSFER: ngày đầu ở lớp mới. COMPLETE, WITHDRAW: ngày học cuối.
+             */
+            on?: string;
+            /**
+             * Format: uuid
+             * @description Chỉ dùng với TRANSFER
+             */
+            to_class_id?: string;
+        };
+        SessionTime: {
+            date: components["schemas"]["Date"];
+            start_time: components["schemas"]["TimeOfDay"];
+            duration_minutes: components["schemas"]["Duration"];
+        };
+        CancelSessionRequest: {
+            reason: string;
+        };
+        Session: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            class_id: string;
+            class_name: string;
+            /** @description Tên người dạy của lớp, dạy chính trước */
+            teachers: string[];
+            date: components["schemas"]["Date"];
+            start_time: components["schemas"]["TimeOfDay"];
+            duration_minutes: number;
+            /**
+             * Format: date
+             * @description Ngày gốc theo lịch. Khác date là buổi đã dời sang ngày khác
+             */
+            planned_date: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "COMPLETED" | "CANCELLED";
+            cancel_reason: string;
+        };
+        SessionList: {
+            sessions: components["schemas"]["Session"][];
         };
     };
     responses: {
@@ -1649,6 +2061,405 @@ export interface operations {
             409: components["responses"]["E409"];
             413: components["responses"]["E413"];
             429: components["responses"]["E429"];
+        };
+    };
+    getClassOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Các lựa chọn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassOptions"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    listClasses: {
+        parameters: {
+            query?: {
+                /** @description true là chỉ lớp đã kết thúc */
+                ended?: boolean;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Các lớp, theo tên */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassList"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    createClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateClassRequest"];
+            };
+        };
+        responses: {
+            /** @description Đã tạo */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Class"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    getClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lớp */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Class"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    updateClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateClassRequest"];
+            };
+        };
+        responses: {
+            /** @description Đã sửa */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Class"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    setClassSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description Đã sửa */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Class"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    endClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndClassRequest"];
+            };
+        };
+        responses: {
+            /** @description Đã kết thúc */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Class"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    addSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionTime"];
+            };
+        };
+        responses: {
+            /** @description Đã thêm */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    enrollStudents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollRequest"];
+            };
+        };
+        responses: {
+            /** @description Đã ghi danh */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Class"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    changeEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+                enrollmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollmentChange"];
+            };
+        };
+        responses: {
+            /** @description Lớp sau khi đổi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Class"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    listSessions: {
+        parameters: {
+            query: {
+                from: string;
+                /** @description Tính cả ngày này. Không quá một năm kể từ hôm nay */
+                to: string;
+                class_id?: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Các buổi, theo giờ học */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionList"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    moveSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionTime"];
+            };
+        };
+        responses: {
+            /** @description Đã dời */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    cancelSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Đã hủy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
         };
     };
     lookupInvitation: {

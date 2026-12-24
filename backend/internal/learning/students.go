@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -43,8 +45,9 @@ type studentSummary struct {
 type student struct {
 	studentSummary
 
-	Address  string          `json:"address"`
-	Consents []consentRecord `json:"consents"`
+	Address     string              `json:"address"`
+	Consents    []consentRecord     `json:"consents"`
+	Enrollments []studentEnrollment `json:"enrollments"`
 }
 
 type studentPage struct {
@@ -67,7 +70,7 @@ const visibleStudents = `(
 		SELECT FROM learning.enrollments e
 		JOIN learning.classes k ON k.organization_id = e.organization_id AND k.id = e.class_id
 		JOIN learning.class_teachers t ON t.organization_id = k.organization_id AND t.class_id = k.id
-		WHERE e.organization_id = s.organization_id AND e.student_id = s.id AND e.status IN ('ACTIVE', 'SUSPENDED')
+		WHERE e.organization_id = s.organization_id AND e.student_id = s.id AND ` + currentEnrollment + `
 		  AND k.status = 'ACTIVE' AND t.membership_id = $2)))`
 
 const summaryColumns = `id, code, full_name, coalesce(to_char(birth_date, 'YYYY-MM-DD'), ''), archived_at IS NOT NULL,
@@ -209,24 +212,7 @@ func listStudents(ctx context.Context, tx pgx.Tx, member identity.Member, filter
 }
 
 func (s *Service) handleGetStudent(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "studentId")
-	if err != nil {
-		return err
-	}
-
-	var found student
-
-	if err := s.inOrg(r, identity.StudentViewOwn, func(tx pgx.Tx, member identity.Member) error {
-		found, err = readStudent(r.Context(), tx, member, id)
-
-		return err
-	}); err != nil {
-		return err
-	}
-
-	httpapi.WriteJSON(w, http.StatusOK, found)
-
-	return nil
+	return sendOne(s, w, r, "studentId", identity.StudentViewOwn, readStudent)
 }
 
 func readStudent(ctx context.Context, tx pgx.Tx, member identity.Member, id uuid.UUID) (student, error) {
@@ -254,7 +240,12 @@ func readStudent(ctx context.Context, tx pgx.Tx, member identity.Member, id uuid
 		return student{}, err
 	}
 
-	return student{studentSummary: found[0], Address: found[0].address, Consents: consents}, nil
+	enrollments, err := readStudentEnrollments(ctx, tx, member, id)
+	if err != nil {
+		return student{}, err
+	}
+
+	return student{studentSummary: found[0], Address: found[0].address, Consents: consents, Enrollments: enrollments}, nil
 }
 
 // changeStudent answers a request that changes the student in the path: it
@@ -587,7 +578,12 @@ func (s *Service) updateStudent(ctx context.Context, tx pgx.Tx, member identity.
 
 	archived := current.Archived
 	if change.Archived != nil && *change.Archived != archived {
+		today := s.today().Format(time.DateOnly)
+
 		archived = *change.Archived
+		if archived && slices.ContainsFunc(current.Enrollments, func(e studentEnrollment) bool { return e.open(today) }) {
+			return errStillEnrolled
+		}
 
 		changed = append(changed, "archived")
 	}

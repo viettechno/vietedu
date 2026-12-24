@@ -157,10 +157,27 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 - **Hồ sơ có thể trùng** là cùng tên không dấu, và cùng ngày sinh hoặc cùng liên hệ. Hai ngày sinh khác nhau và tên khác dấu (An, Ân) thì tính là hai em. Hệ thống chỉ cảnh báo, người dùng quyết định.
 - **Phụ huynh có nhiều con:** nhập cùng tên, số điện thoại và email thì các em dùng chung một liên hệ. Sửa liên hệ sẽ đổi cho mọi em, màn hình có báo trước.
 - **Đồng ý** chỉ thêm dòng, giữ tên và quan hệ của người trả lời lúc đó, và trỏ tới đúng phiên bản mẫu. Câu trả lời gần nhất là trạng thái hiện tại. Chỉ cha, mẹ hoặc người giám hộ đồng ý được. Nội dung mẫu ở `backend/internal/learning/consent_form_v1.txt` là **bản nháp, cần luật sư xem**; đổi nội dung thì thêm phiên bản mới.
-- **Từ chối hoặc rút đồng ý** hiện chỉ được ghi lại và cảnh báo. Có tự ngừng điểm danh và phiếu mới hay không (CON-04) thì còn chờ Akagi chốt; cột `processing_stopped_at` chưa dùng.
+- **Từ chối hoặc rút đồng ý** hiện chỉ được ghi lại và cảnh báo. Akagi đã chốt ngày 24/12/2026 (CON-04): hệ thống ngừng tạo điểm danh và phiếu học phí mới cho em đó. Việc này làm cùng phần điểm danh và học phí; cột `processing_stopped_at` chưa dùng.
 - **Nhập Excel** gồm hai lần gửi cùng một file: xem trước, rồi nhập. Server không giữ file hay nội dung xem trước, nên không có bản sao dữ liệu cá nhân bị bỏ quên. Lần nhập đọc và kiểm tra lại từ đầu, bỏ qua dòng lỗi và dòng có thể trùng mà người dùng không chọn. Sau khi nhập chỉ lưu dạng băm của file và dòng nào thành học sinh nào.
 - **Giới hạn file:** `.xlsx`, 2 MB, 1000 học sinh, 16 MB sau khi giải nén. Hai file được đọc cùng lúc.
-- **Chưa có:** xuất và xóa hoặc ẩn danh hồ sơ một học sinh (PRD mục 9.2); nhập lớp, số dư và số buổi đầu kỳ, sẽ thêm khi có lớp và học phí.
+- **Chưa có:** xuất và xóa hoặc ẩn danh hồ sơ một học sinh (PRD mục 9.2); nhập lớp, số dư và số buổi đầu kỳ.
+
+### Lớp, lịch học và ghi danh
+
+Đã có trong module `learning` và migration `000005_classes`. Các điểm dưới đây là đề xuất, trừ phần đã chốt ở PRD.
+
+- **Môn và khóa** tạo ngay khi gõ tên lúc tạo lớp; khác nhau chữ hoa, chữ thường vẫn là một, khác dấu là hai. Khóa để trống thì lấy tên môn. Hai lớp đang mở không được trùng tên trong một chi nhánh.
+- **Ai thấy gì:** người chỉ có `class.view_own` thấy lớp mình dạy, và trong đó chỉ thấy học sinh đang học, kể cả em đã báo nghỉ nhưng chưa tới ngày học cuối. Mọi truy vấn đi qua `visibleClasses` và `visibleStudents`. Xếp ai dạy một lớp là cho người đó xem học sinh của lớp. Ghi danh cần `student.manage`, lớp và lịch cần `class.manage`.
+- **Buổi học được sinh khi có người xem lịch**, tới ngày cuối của khoảng đang xem, nên không cần tác vụ nền. `classes.generated_to` ghi đã sinh tới đâu. Phần code khác cần các buổi của một khoảng thời gian, ví dụ chốt kỳ, phải gọi `extendSessions` trước khi đếm. Buổi nào còn thiếu do hàm thuần `missingLessons` quyết định. Mọi thay đổi về lớp, lịch và ghi danh của một trung tâm lần lượt chờ một khóa chung (`lockTeaching`).
+- **Đổi lịch** áp dụng từ một ngày. Buổi của lịch cũ từ ngày đó bị bỏ, trừ buổi đã dời, đã hủy, thêm lẻ hoặc đã điểm danh. Giờ học không đổi thì giữ nguyên mã buổi. Mỗi buổi đã dời, đã hủy hoặc đã điểm danh của lịch cũ thay cho một buổi của lịch mới trong cùng ngày gốc, là buổi gần giờ nhất, nên lịch mới không sinh lại buổi đó, và không sinh buổi chồng giờ với buổi khác của lớp; buổi kia được dời hoặc hủy thì buổi theo lịch hiện ra. Buổi hôm nay đã bắt đầu thì không bị bỏ. Database không cho ứng dụng xóa buổi đã hủy hoặc đã dạy.
+- **Dời và hủy** chỉ làm được với buổi SCHEDULED. Hủy thì không lấy lại được, chỉ thêm buổi khác. Một lớp không có hai buổi chồng giờ khi dời hoặc thêm lẻ; trùng giờ giữa các lớp của một giáo viên chưa được cảnh báo.
+- **Người dạy** hiện gắn với lớp. `session_teachers` chưa có dữ liệu; phần điểm danh sẽ chép người dạy vào từng buổi khi buổi hoàn thành, và là chỗ để đổi người dạy thay.
+- **Ghi danh:** trạng thái đổi ngay khi bấm, còn ngày quyết định buổi nào được tính. Học sinh thuộc một buổi ngày `d` khi `starts_on <= d`, không trong khoảng tạm nghỉ, và ghi danh đang ACTIVE, SUSPENDED, hoặc đã COMPLETED, WITHDRAWN với `ends_on >= d`. COMPLETED hoặc WITHDRAWN mà không có `ends_on` là chưa học buổi nào.
+- **Chuyển lớp** kết thúc ghi danh cũ vào ngày hôm trước và mở ghi danh mới; lớp mới cần duyệt thì ghi danh mới là PENDING. Học phí riêng của ghi danh cũ không tự chuyển theo.
+- **Kết thúc lớp** không mở lại được: ghi danh thành COMPLETED, ghi danh chờ duyệt bị từ chối, các buổi sau ngày cuối bị bỏ.
+- **Học sinh còn ở trong lớp** (kể cả đã báo nghỉ nhưng ngày học cuối còn ở phía trước) thì chưa chuyển sang “đã ngừng” được, phải cho nghỉ lớp trước.
+- **Đồng ý của phụ huynh** chỉ hiện nhãn cảnh báo trong lớp, không chặn ghi danh. Từ chối hoặc rút đồng ý sẽ ngừng điểm danh và phiếu học phí mới (CON-04), làm cùng phần điểm danh.
+- **Chưa có:** nhập lớp từ Excel, hủy nhiều buổi cùng lúc (nghỉ Tết), màn hình đặt mặc định chờ duyệt cho cả tổ chức.
 
 ### Tiền và số buổi
 

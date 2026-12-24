@@ -23,6 +23,7 @@ const an: Student = {
     { id: 'g2', full_name: 'Bà Sáu', relation: 'OTHER', phone: '0900000001', email: '', other_students: 0 },
   ],
   consents: [],
+  enrollments: [],
 }
 const page = (...students: StudentPage['students']): StudentPage => ({
   students,

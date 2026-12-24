@@ -1,6 +1,7 @@
 package learning
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -42,6 +43,7 @@ var (
 	errPossibleDuplicate = &httpapi.Error{Status: http.StatusConflict, Code: "possible_duplicate"}
 	errConsentOrder      = &httpapi.Error{Status: http.StatusConflict, Code: "consent_out_of_order", Field: "decided_on"}
 	errLastGuardian      = &httpapi.Error{Status: http.StatusConflict, Code: "last_guardian"}
+	errStillEnrolled     = &httpapi.Error{Status: http.StatusConflict, Code: "still_enrolled"}
 	errGuardianConsent   = &httpapi.Error{Status: http.StatusConflict, Code: "guardian_has_consent"}
 )
 
@@ -59,7 +61,8 @@ type Options struct {
 	Now func() time.Time
 }
 
-// Service manages students, their guardians and consent.
+// Service manages students, their guardians and consent, classes, lessons and
+// enrollments.
 type Service struct {
 	Options
 
@@ -90,6 +93,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	const (
 		org     = "/v1/organizations/{organizationId}"
 		student = org + "/students/{studentId}"
+		class   = org + "/classes/{classId}"
+		session = org + "/sessions/{sessionId}"
 	)
 
 	handle("GET "+org+"/students", s.handleListStudents)
@@ -104,6 +109,19 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /v1/student-import-template", s.handleImportTemplate)
 	handle("POST "+org+"/student-imports/preview", s.handlePreviewImport)
 	handle("POST "+org+"/student-imports", s.handleImport)
+	handle("GET "+org+"/class-options", s.handleClassOptions)
+	handle("GET "+org+"/classes", s.handleListClasses)
+	handle("POST "+org+"/classes", s.handleCreateClass)
+	handle("GET "+class, s.handleGetClass)
+	handle("PATCH "+class, s.handleUpdateClass)
+	handle("PUT "+class+"/schedule", s.handleSetSchedule)
+	handle("POST "+class+"/end", s.handleEndClass)
+	handle("POST "+class+"/sessions", s.handleAddSession)
+	handle("POST "+class+"/enrollments", s.handleEnroll)
+	handle("POST "+class+"/enrollments/{enrollmentId}/changes", s.handleChangeEnrollment)
+	handle("GET "+org+"/sessions", s.handleListSessions)
+	handle("PATCH "+session, s.handleMoveSession)
+	handle("POST "+session+"/cancel", s.handleCancelSession)
 }
 
 // inOrg runs fn in a transaction of the organization in the path, if the
@@ -126,6 +144,30 @@ func (s *Service) inOrg(r *http.Request, permission identity.Permission, fn func
 	})
 }
 
+// sendOne answers with what read finds under the ID called name in the path.
+func sendOne[T any](s *Service, w http.ResponseWriter, r *http.Request, name string, permission identity.Permission,
+	read func(context.Context, pgx.Tx, identity.Member, uuid.UUID) (T, error),
+) error {
+	id, err := pathID(r, name)
+	if err != nil {
+		return err
+	}
+
+	var found T
+
+	if err := s.inOrg(r, permission, func(tx pgx.Tx, member identity.Member) error {
+		found, err = read(r.Context(), tx, member, id)
+
+		return err
+	}); err != nil {
+		return err
+	}
+
+	httpapi.WriteJSON(w, http.StatusOK, found)
+
+	return nil
+}
+
 // pathID reads a UUID from the path. A malformed one names nothing.
 func pathID(r *http.Request, name string) (uuid.UUID, error) {
 	id, err := uuid.Parse(r.PathValue(name))
@@ -134,20 +176,6 @@ func pathID(r *http.Request, name string) (uuid.UUID, error) {
 	}
 
 	return id, nil
-}
-
-// vietnam has had no daylight saving time since 1975, and a fixed zone needs no
-// time zone files on the server.
-var vietnam = time.FixedZone("ICT", 7*60*60)
-
-// parseDate reads a required date that is not in the future.
-func (s *Service) parseDate(field, text string) (time.Time, error) {
-	date, err := time.ParseInLocation(time.DateOnly, text, vietnam)
-	if err != nil || date.Year() < 1900 || date.After(s.Now()) {
-		return time.Time{}, errInvalidDate.On(field)
-	}
-
-	return date, nil
 }
 
 // violates reports whether err breaks the constraint called name.

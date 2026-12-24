@@ -1,8 +1,9 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { listStudents, type StudentFilter, type StudentSummary } from '../api/client'
 import { useOrganization } from '../lib/organization'
+import { useSettled } from '../lib/useSettled'
 import { relationNames } from '../lib/students'
 import { Button, LinkButton, Loading, LoadError, Page, TextLink } from '../ui'
 import { ConsentBadge } from '../ui/students'
@@ -12,16 +13,6 @@ const views: { view: StudentFilter['view']; name: string }[] = [
   { view: 'missing', name: 'Cần xin đồng ý' },
   { view: 'archived', name: 'Đã ngừng' },
 ]
-
-/** The text once typing pauses. */
-function useSettled(text: string) {
-  const [settled, setSettled] = useState(text)
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(text), 300)
-    return () => clearTimeout(timer)
-  }, [text])
-  return settled
-}
 
 export function StudentsPage() {
   const { organization_id: id, permissions } = useOrganization()

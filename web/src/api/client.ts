@@ -23,6 +23,17 @@ export type ConsentStatus = Schemas['ConsentStatus']
 export type ConsentMethod = Schemas['ConsentMethod']
 export type ConsentRecord = Schemas['ConsentRecord']
 export type ConsentForm = Schemas['ConsentForm']
+export type Class = Schemas['Class']
+export type ClassSummary = Schemas['ClassSummary']
+export type ClassOptions = Schemas['ClassOptions']
+export type TeacherInput = Schemas['TeacherInput']
+export type Slot = Schemas['Slot']
+export type ScheduleInput = Schemas['ScheduleInput']
+export type EnrollmentPeriod = Schemas['EnrollmentPeriod']
+export type Enrollment = Schemas['Enrollment']
+export type EnrollmentChange = Schemas['EnrollmentChange']
+export type Session = Schemas['Session']
+export type SessionTime = Schemas['SessionTime']
 export type ImportColumn = Schemas['ImportColumn']
 export type ImportRow = Schemas['ImportRow']
 export type ImportPreview = Schemas['ImportPreview']
@@ -43,7 +54,7 @@ export class ApiError extends Error {
   }
 }
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 /** The JSON body an operation takes. */
 type Body<Id extends keyof operations> = operations[Id] extends {
@@ -157,3 +168,44 @@ export const importStudents = (id: string, file: Blob, addDuplicates: number[]) 
     `${organization(id)}/student-imports${addDuplicates.length > 0 ? `?add_duplicates=${addDuplicates.join(',')}` : ''}`,
     file,
   )
+
+const classUrl = (id: string, classId: string) => `${organization(id)}/classes/${encodeURIComponent(classId)}`
+const sessionUrl = (id: string, sessionId: string) => `${organization(id)}/sessions/${encodeURIComponent(sessionId)}`
+
+export const listClasses = async (id: string, ended: boolean, signal?: AbortSignal) =>
+  (
+    await send<Schemas['ClassList']>(
+      'GET',
+      `${organization(id)}/classes${ended ? '?ended=true' : ''}`,
+      undefined,
+      signal,
+    )
+  ).classes
+export const getClassOptions = (id: string, signal?: AbortSignal) =>
+  send<ClassOptions>('GET', `${organization(id)}/class-options`, undefined, signal)
+export const createClass = (id: string, body: Body<'createClass'>) =>
+  send<Class>('POST', `${organization(id)}/classes`, body)
+export const getClass = (id: string, classId: string, signal?: AbortSignal) =>
+  send<Class>('GET', classUrl(id, classId), undefined, signal)
+export const updateClass = (id: string, classId: string, body: Body<'updateClass'>) =>
+  send<Class>('PATCH', classUrl(id, classId), body)
+export const setClassSchedule = (id: string, classId: string, body: ScheduleInput) =>
+  send<Class>('PUT', `${classUrl(id, classId)}/schedule`, body)
+export const endClass = (id: string, classId: string, body: Body<'endClass'>) =>
+  send<Class>('POST', `${classUrl(id, classId)}/end`, body)
+export const enrollStudents = (id: string, classId: string, body: Body<'enrollStudents'>) =>
+  send<Class>('POST', `${classUrl(id, classId)}/enrollments`, body)
+export const changeEnrollment = (id: string, classId: string, enrollmentId: string, body: EnrollmentChange) =>
+  send<Class>('POST', `${classUrl(id, classId)}/enrollments/${enrollmentId}/changes`, body)
+
+export const listSessions = async (id: string, from: string, to: string, classId: string, signal?: AbortSignal) => {
+  const query = new URLSearchParams({ from, to, ...(classId && { class_id: classId }) })
+  return (await send<Schemas['SessionList']>('GET', `${organization(id)}/sessions?${query}`, undefined, signal))
+    .sessions
+}
+export const addSession = (id: string, classId: string, body: SessionTime) =>
+  send<Session>('POST', `${classUrl(id, classId)}/sessions`, body)
+export const moveSession = (id: string, sessionId: string, body: SessionTime) =>
+  send<Session>('PATCH', sessionUrl(id, sessionId), body)
+export const cancelSession = (id: string, sessionId: string, body: Body<'cancelSession'>) =>
+  send<Session>('POST', `${sessionUrl(id, sessionId)}/cancel`, body)

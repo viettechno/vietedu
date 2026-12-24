@@ -128,6 +128,23 @@ export function Page({ title, children }: { title: string; children: ReactNode }
   )
 }
 
+export function SaveButtons({ busy, close, back = 'Hủy' }: { busy: boolean; close: () => void; back?: string }) {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <Button type="submit" busy={busy}>
+        Lưu
+      </Button>
+      <Button look="plain" onClick={close}>
+        {back}
+      </Button>
+    </div>
+  )
+}
+
+export function Card({ children }: { children: ReactNode }) {
+  return <div className="space-y-3 rounded-xl border border-slate-300 p-4">{children}</div>
+}
+
 export function Loading() {
   return <p role="status">Đang tải…</p>
 }
