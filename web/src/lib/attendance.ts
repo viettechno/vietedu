@@ -1,5 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ApiError,
   getAttendance,
@@ -28,7 +27,16 @@ export function useAttendance(sessionId: string) {
   const { organization_id: id } = useOrganization()
   const client = useQueryClient()
   const queryKey = ['attendance', id, sessionId]
-  const [draft, setDraft] = useState<Draft>({})
+  // In the cache, not in the page: leaving before saving, as with the phone's
+  // back button, loses nothing. Signing out clears it.
+  const draftKey = ['attendance-draft', id, sessionId]
+  const { data: draft = {} } = useQuery<Draft>({
+    queryKey: draftKey,
+    queryFn: skipToken,
+    initialData: {},
+    staleTime: Infinity,
+    gcTime: Infinity,
+  })
   const sheet = useQuery({ queryKey, queryFn: ({ signal }) => getAttendance(id, sessionId, signal) })
 
   // Once someone else has changed a student, what was tapped before no longer counts.
@@ -53,6 +61,7 @@ export function useAttendance(sessionId: string) {
     onSuccess: async (saved: AttendanceSheet) => {
       await client.cancelQueries({ queryKey })
       client.setQueryData(queryKey, saved)
+      client.setQueryData<Draft>(draftKey, {})
       void client.invalidateQueries({ queryKey: ['sessions', id] })
     },
     onError: (error) => {
@@ -62,7 +71,7 @@ export function useAttendance(sessionId: string) {
 
   const mark = (students: Attendance[], status: AttendanceStatus) => {
     if (save.isSuccess) save.reset()
-    setDraft((before) => ({
+    client.setQueryData<Draft>(draftKey, (before) => ({
       ...before,
       ...Object.fromEntries(students.map((s) => [s.student_id, { status, version: s.version }])),
     }))

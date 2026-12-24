@@ -181,9 +181,14 @@ type storedSlot struct {
 	validFrom time.Time
 }
 
-// notMarked holds for a session s without attendance.
+// notMarked holds for a session s that never had attendance.
 const notMarked = `NOT EXISTS (SELECT FROM learning.attendance_records a
 	WHERE a.organization_id = s.organization_id AND a.session_id = s.id)`
+
+// retired cancels a planned session that would be deleted, but whose attendance
+// was taken and taken back: that history stays. Without a slot and a time of
+// its own, it does not stand for a lesson of the next schedule.
+const retired = `status = 'CANCELLED', cancel_reason = 'Lịch học đã đổi', schedule_id = NULL, planned_time = NULL`
 
 // setSchedule makes plan the weekly schedule of a class from plan.from on. The
 // caller has locked the class.
@@ -307,14 +312,21 @@ func trimSlot(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUID, last time.Tim
 // still as the slot made them. Today's stay once they have begun: a change that
 // applies from today is made after them.
 func dropUntouched(ctx context.Context, tx pgx.Tx, orgID, slotID uuid.UUID, last time.Time) error {
-	if _, err := tx.Exec(ctx, `
-		DELETE FROM learning.class_sessions s USING learning.class_schedules c
-		WHERE c.organization_id = $1 AND c.id = $2 AND s.organization_id = c.organization_id AND s.schedule_id = c.id
+	const untouched = `
+		c.organization_id = $1 AND c.id = $2 AND s.organization_id = c.organization_id AND s.schedule_id = c.id
 		  AND s.planned_date > $3 AND s.status = 'SCHEDULED'
 		  AND s.starts_at = (s.planned_date + c.start_time) AT TIME ZONE 'Asia/Ho_Chi_Minh'
 		  AND s.ends_at = s.starts_at + make_interval(mins => c.duration_minutes)
-		  AND (s.planned_date <> `+sqlToday+` OR s.starts_at > now()) AND `+notMarked, orgID, slotID, last); err != nil {
+		  AND (s.planned_date <> ` + sqlToday + ` OR s.starts_at > now())`
+
+	if _, err := tx.Exec(ctx, `DELETE FROM learning.class_sessions s USING learning.class_schedules c WHERE `+untouched+` AND `+notMarked,
+		orgID, slotID, last); err != nil {
 		return fmt.Errorf("drop planned sessions: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `UPDATE learning.class_sessions s SET `+retired+` FROM learning.class_schedules c WHERE `+untouched,
+		orgID, slotID, last); err != nil {
+		return fmt.Errorf("cancel planned sessions: %w", err)
 	}
 
 	return nil

@@ -1235,7 +1235,7 @@ export interface components {
              */
             status: "SCHEDULED" | "COMPLETED" | "CANCELLED";
             cancel_reason: string;
-            /** @description Số em còn phải điểm danh. Luôn là 0 khi buổi chưa bắt đầu hoặc đã hủy */
+            /** @description Số em còn phải điểm danh. Là 0 khi buổi đã hủy, hoặc chưa bắt đầu và chưa điểm danh em nào */
             unmarked: number;
         };
         SessionList: {

@@ -57,9 +57,10 @@ const (
 	refused = `IN ('DECLINED', 'WITHDRAWN')`
 )
 
-// unmarked counts who still has to be marked in a session s that has begun.
+// unmarked counts who still has to be marked in a session s that has begun, or
+// in which someone was marked before that.
 // Someone whose guardian refused consent cannot be.
-var unmarked = `CASE WHEN s.status = 'CANCELLED' OR s.starts_at > now() THEN 0 ELSE (
+var unmarked = `CASE WHEN s.status = 'CANCELLED' OR (s.status = 'SCHEDULED' AND s.starts_at > now()) THEN 0 ELSE (
 	SELECT count(*) FROM learning.enrollments e JOIN learning.students v ON v.organization_id = e.organization_id AND v.id = e.student_id
 	WHERE e.organization_id = s.organization_id AND e.class_id = s.class_id AND ` + attendsOn(sessionDay) + `
 	  AND NOT EXISTS (SELECT FROM learning.attendance_records a WHERE a.organization_id = s.organization_id

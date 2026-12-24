@@ -1531,7 +1531,7 @@ components:
         planned_date: { type: string, format: date, description: Ngày gốc theo lịch. Khác date là buổi đã dời sang ngày khác }
         status: { type: string, enum: [SCHEDULED, COMPLETED, CANCELLED], description: COMPLETED là đã có em được điểm danh }
         cancel_reason: { type: string }
-        unmarked: { type: integer, description: "Số em còn phải điểm danh. Luôn là 0 khi buổi chưa bắt đầu hoặc đã hủy" }
+        unmarked: { type: integer, description: "Số em còn phải điểm danh. Là 0 khi buổi đã hủy, hoặc chưa bắt đầu và chưa điểm danh em nào" }
     SessionList:
       type: object
       required: [sessions]

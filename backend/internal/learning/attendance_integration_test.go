@@ -115,6 +115,7 @@ func TestAttendance(t *testing.T) {
 	// During the lesson no reason is asked.
 	p.must(http.StatusOK, http.MethodPost, p.attendance(today), marking("", mark(an, "ABSENT", 0)))
 	p.must(http.StatusOK, http.MethodPost, p.attendance(today), marking("", mark(an, "LATE", 1)))
+	assert.InDelta(t, 1, p.sessions(0, 0, "")[0]["unmarked"], 0, "Bình, also before it begins once someone is marked")
 
 	// A lesson that took place is neither moved, canceled nor dropped by a new schedule.
 	p.refused(http.StatusConflict, "conflict", "", http.MethodPost, fmt.Sprintf("%s/sessions/%v/cancel", p.org, yesterday["id"]), object{"reason": "x"})
@@ -178,6 +179,41 @@ func TestTakingAttendanceBack(t *testing.T) {
 	assert.InDelta(t, 0, canceled["unmarked"], 0)
 	assert.Equal(t, false, p.sheet(lesson)["can_mark"])
 	p.refused(http.StatusConflict, "conflict", "", http.MethodPost, p.attendance(lesson), marking("", mark(an, "PRESENT", 2)))
+}
+
+// The history of attendance that was taken back cannot be deleted, but its lesson
+// does not get in the way of a new schedule or of the end of the class.
+func TestLessonWithoutAttendanceIsDropped(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	an := p.add(newStudent("An", "0911111111"))
+
+	prepare := func(name string) object {
+		class := p.class(name, daily())
+		p.enroll(class, date(-1), an)
+
+		lesson := p.sessions(0, 0, fmt.Sprintf("&class_id=%v", class["id"]))[0]
+		p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("", mark(an, "PRESENT", 0)))
+		p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("", mark(an, "NOT_MARKED", 1)))
+
+		return class
+	}
+	today := func(class object) []string {
+		return sorted(times(p.sessions(0, 0, fmt.Sprintf("&class_id=%v", class["id"]))))
+	}
+
+	changed := prepare("6A")
+	p.must(http.StatusOK, http.MethodPut, p.classPath(changed)+"/schedule", schedule(date(0), "", slot(0, "23:15")))
+	assert.Equal(t, []string{date(0) + " 23:15", date(0) + " 23:30 CANCELLED"}, today(changed))
+
+	// The old time again: the canceled lesson does not stand for it.
+	p.must(http.StatusOK, http.MethodPut, p.classPath(changed)+"/schedule", schedule(date(0), "", slot(0, "23:30")))
+	assert.Equal(t, []string{date(0) + " 23:30", date(0) + " 23:30 CANCELLED"}, today(changed))
+
+	ended := prepare("6B")
+	p.must(http.StatusOK, http.MethodPost, p.classPath(ended)+"/end", object{"on": date(-1)})
+	assert.Equal(t, []string{date(0) + " 23:30 CANCELLED"}, today(ended))
 }
 
 // Who has a lesson follows from the days of their enrollment, not from its status now.

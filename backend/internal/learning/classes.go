@@ -703,6 +703,13 @@ func endClass(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUID, last, now tim
 	}
 
 	if _, err := tx.Exec(ctx, `
+		UPDATE learning.class_sessions SET `+retired+`
+		WHERE organization_id = $1 AND class_id = $2 AND status = 'SCHEDULED' AND starts_at >= $3`,
+		orgID, id, dayAfter(last)); err != nil {
+		return fmt.Errorf("cancel later sessions: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `
 		UPDATE learning.enrollments SET
 			status = CASE WHEN status = 'PENDING' THEN 'REJECTED' WHEN status = 'WITHDRAWN' OR starts_on > $3 THEN 'WITHDRAWN'
 				ELSE 'COMPLETED' END,

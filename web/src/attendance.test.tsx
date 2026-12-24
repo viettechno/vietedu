@@ -109,6 +109,23 @@ test('a second tap takes a mark back', async () => {
   expect(screen.queryByRole('button', { name: /Lưu điểm danh/ })).not.toBeInTheDocument()
 })
 
+test('what was not saved is still there after leaving the page', async () => {
+  serve({
+    ...signedIn,
+    [`GET ${api}/classes`]: [[200, { classes: [] }]],
+    [`GET ${api}/sessions?from=2026-12-21&to=2026-12-27`]: [[200, { sessions: [session] }]],
+    [`GET ${url}`]: [[200, sheet([an, binh])]],
+  })
+  open('/noi-day/c1/lich/b1/diem-danh')
+  await screen.findByRole('group', { name: 'Nguyễn An' })
+  choose('Nguyễn An', 'Vắng')
+  fireEvent.click(screen.getByRole('link', { name: 'Về lịch học' }))
+  fireEvent.click(await screen.findByRole('link', { name: /^Điểm danh: / }))
+  await screen.findByRole('group', { name: 'Nguyễn An' })
+  expect(pressed('Nguyễn An')).toEqual(['Vắng'])
+  expect(screen.getByRole('button', { name: 'Lưu điểm danh 1 em' })).toBeInTheDocument()
+})
+
 test('correcting a lesson that is over asks for a reason', async () => {
   const before = { ...an, status: 'PRESENT', version: 1 } as Attendance
   const calls = serve({
