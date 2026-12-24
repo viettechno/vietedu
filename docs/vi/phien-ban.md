@@ -16,6 +16,7 @@ Lấy theo `vietgara-backend` và `vietgara-infra`, xem ngày 24/12/2026.
 | golang.org/x/crypto (argon2id) | 0.58.0 | `backend/go.mod` |
 | golang.org/x/text (chuẩn hóa dấu tiếng Việt) | 0.43.0 | `backend/go.mod` |
 | excelize (đọc và tạo file Excel) | 2.11.1 | `backend/go.mod` |
+| rsc.io/qr (tạo ảnh mã QR) | 0.2.0 | `backend/go.mod` |
 | Mailpit (hộp thư giả ở máy dev) | 1.35.1 | `docker-compose.yml` |
 | golangci-lint | 2.15.0 | `make/install.mk` |
 

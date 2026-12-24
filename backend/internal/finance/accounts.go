@@ -914,7 +914,7 @@ func (a *account) close(ctx context.Context, tx pgx.Tx, member identity.Member, 
 
 	return audit.Record(ctx, tx, audit.Entry{
 		Action: "tuition.settle", EntityType: "enrollment", EntityID: a.EnrollmentID,
-		After: map[string]any{"method": of.Method, "had": of.Had, "sessions": of.Sessions, "amount": of.Amount, "leaving": leaving},
+		After: map[string]any{"method": of.Method, "had": of.Had, "sessions": of.Sessions, fieldAmount: of.Amount, "leaving": leaving},
 	})
 }
 

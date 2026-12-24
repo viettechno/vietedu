@@ -57,6 +57,15 @@ export type MonthLine = Schemas['MonthLine']
 export type Charge = Schemas['Charge']
 export type StudentTuition = Schemas['StudentTuition']
 export type DebtList = Schemas['DebtList']
+export type PaymentAccount = Schemas['PaymentAccount']
+export type PaymentAccountSetting = Schemas['PaymentAccountSetting']
+export type OpenStatement = Schemas['OpenStatement']
+export type Reminder = Schemas['Reminder']
+export type Payment = Schemas['Payment']
+export type PaymentMethod = Schemas['PaymentMethod']
+export type PaymentStatus = Schemas['PaymentStatus']
+export type StudentPayments = Schemas['StudentPayments']
+export type PaymentDecision = Schemas['DecidePaymentRequest']['action']
 
 /** The server answered with an error status. */
 export class ApiError extends Error {
@@ -270,3 +279,26 @@ export const listDebts = (id: string, overdue: boolean, signal?: AbortSignal) =>
   send<DebtList>('GET', `${organization(id)}/debts${overdue ? '?overdue=true' : ''}`, undefined, signal)
 export const getStudentTuition = (id: string, studentId: string, signal?: AbortSignal) =>
   send<StudentTuition>('GET', `${student(id, studentId)}/tuition`, undefined, signal)
+
+export const getPaymentAccount = (id: string, signal?: AbortSignal) =>
+  send<PaymentAccountSetting>('GET', `${organization(id)}/payment-account`, undefined, signal)
+export const setPaymentAccount = (id: string, body: Body<'setPaymentAccount'>) =>
+  send<PaymentAccountSetting>('PUT', `${organization(id)}/payment-account`, body)
+export const listOpenStatements = async (id: string, signal?: AbortSignal) =>
+  (await send<Schemas['OpenStatementList']>('GET', `${organization(id)}/open-statements`, undefined, signal)).statements
+const reminderUrl = (id: string, statementId: string) =>
+  `${organization(id)}/statements/${encodeURIComponent(statementId)}/reminder`
+export const draftReminder = (id: string, statementId: string, signal?: AbortSignal) =>
+  send<Reminder>('GET', reminderUrl(id, statementId), undefined, signal)
+export const openReminder = (id: string, statementId: string, body: Body<'openReminder'>) =>
+  send('POST', reminderUrl(id, statementId), body)
+export const listPayments = async (id: string, signal?: AbortSignal) =>
+  (await send<Schemas['PaymentList']>('GET', `${organization(id)}/payments`, undefined, signal)).payments
+export const recordPayments = (id: string, body: Body<'recordPayments'>) =>
+  send<Schemas['PaymentList']>('POST', `${organization(id)}/payments`, body)
+export const decidePayment = (id: string, paymentId: string, body: Body<'decidePayment'>) =>
+  send<Payment>('POST', `${organization(id)}/payments/${paymentId}/decision`, body)
+export const getStudentPayments = (id: string, studentId: string, signal?: AbortSignal) =>
+  send<StudentPayments>('GET', `${student(id, studentId)}/payments`, undefined, signal)
+export const spendCredit = (id: string, studentId: string, body: Body<'useCredit'>) =>
+  send<StudentPayments>('POST', `${student(id, studentId)}/credit-use`, body)

@@ -983,6 +983,167 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/payment-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /** Tài khoản nhận học phí của trung tâm */
+        get: operations["getPaymentAccount"];
+        /**
+         * Đổi tài khoản nhận học phí. Chỉ chủ trung tâm
+         * @description Mã QR soạn từ lúc này dùng tài khoản mới. Tin đã gửi trước đó vẫn trỏ về tài khoản cũ.
+         */
+        put: operations["setPaymentAccount"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/open-statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Các phiếu còn phải thu, để nhắc phí và ghi nhận tiền
+         * @description Một khoản nằm trên nhiều phiếu thì chỉ tính vào phiếu mới nhất, nên cộng các phiếu lại không thu trùng.
+         */
+        get: operations["listOpenStatements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/statements/{statementId}/reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                statementId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Soạn tin nhắc phí và mã VietQR theo số còn nợ lúc này (REM-01)
+         * @description Phiếu đã đóng đủ, hoặc các khoản đã chuyển sang phiếu mới hơn thì trả tuition_changed.
+         */
+        get: operations["draftReminder"];
+        put?: never;
+        /**
+         * Ghi là đã mở tin để gửi
+         * @description Hệ thống không biết tin có được gửi hay không. Số tiền đã khác bản đang xem thì trả tuition_changed.
+         */
+        post: operations["openReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /** Các khoản chờ xác nhận và 100 khoản gần nhất */
+        get: operations["listPayments"];
+        put?: never;
+        /**
+         * Ghi tiền đã nhận, cho một hoặc nhiều học sinh
+         * @description Được hết hoặc không ghi gì. Khoản chờ xác nhận không làm giảm công nợ (PAY-02). Khoản đã xác nhận trả cho các khoản trong phiếu trước, rồi tới khoản khác đến hạn sớm nhất, phần dư vào số dư của học sinh (PAY-05). Có người vừa ghi hoặc thu của em đó thì revision khác đi và server trả tuition_changed, nên bấm hai lần không ghi hai lần (PAY-04).
+         */
+        post: operations["recordPayments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/payments/{paymentId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Xác nhận, bỏ, hoặc hủy xác nhận một khoản
+         * @description CONFIRM và REJECT chỉ cho khoản PENDING, REVERSE chỉ cho khoản CONFIRMED; khác thì trả tuition_changed. Cần payment.confirm, trừ khi REJECT khoản do chính mình ghi.
+         */
+        post: operations["decidePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/students/{studentId}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        /** Số còn nợ, các phiếu còn phải thu và mọi khoản đã ghi của một học sinh */
+        get: operations["getStudentPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/students/{studentId}/credit-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trừ số dư của học sinh vào các khoản còn nợ
+         * @description Trừ khoản đến hạn sớm nhất trước, tới khi hết số dư hoặc hết nợ.
+         */
+        post: operations["useCredit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/sessions/{sessionId}/attendance/{studentId}/makeup": {
         parameters: {
             query?: never;
@@ -1054,7 +1215,7 @@ export interface components {
             field?: string;
         };
         /** @enum {string} */
-        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "policy_name_taken" | "policy_in_use" | "invalid_amount" | "installments_mismatch" | "tuition_changed" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "internal";
+        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "policy_name_taken" | "policy_in_use" | "invalid_amount" | "installments_mismatch" | "tuition_changed" | "invalid_account_number" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "internal";
         Email: string;
         /** @description Không nhận mật khẩu quá phổ biến hoặc trùng email */
         Password: string;
@@ -1996,6 +2157,136 @@ export interface components {
             owed: number;
             overdue: number;
             credit: number;
+        };
+        Bank: {
+            /** @description Mã ngân hàng 6 chữ số trong mã VietQR */
+            bin: string;
+            name: string;
+        };
+        PaymentAccount: {
+            /** Format: uuid */
+            id: string;
+            bank_bin: string;
+            bank_name: string;
+            account_number: string;
+            /** @description Chữ hoa không dấu, như app ngân hàng hiện */
+            account_holder: string;
+        };
+        PaymentAccountSetting: {
+            account: components["schemas"]["PaymentAccount"] | null;
+            banks: components["schemas"]["Bank"][];
+        };
+        SetPaymentAccountRequest: {
+            bank_bin: string;
+            /** @description 4 đến 19 chữ số hoặc chữ cái không dấu; khoảng trắng được bỏ đi */
+            account_number: string;
+            account_holder: string;
+        };
+        OwedCharge: {
+            class_name: string;
+            /** @description Dạng 2027-01, rỗng khi không phải khoản theo tháng */
+            month: string;
+            calculation: components["schemas"]["Calculation"];
+            owed: number;
+            due_on: components["schemas"]["Date"];
+        };
+        OpenStatement: components["schemas"]["StudentName"] & {
+            /** Format: uuid */
+            id: string;
+            ref_code: string;
+            due_on: components["schemas"]["Date"];
+            /** @description Phần đã quá hạn */
+            overdue: number;
+            /** @description Còn phải đóng của phiếu lúc này, cũng là số tiền trong mã QR */
+            owed: number;
+            charges: components["schemas"]["OwedCharge"][];
+            /** @description Tiền của học sinh đã ghi nhưng chưa ai xác nhận */
+            pending: number;
+            /** @description Số dư của học sinh */
+            credit: number;
+            /** @description Lần cuối mở tin để gửi, rỗng là chưa */
+            reminded_at: string;
+            /** @description Gửi lại khi ghi tiền của học sinh này */
+            revision: string;
+        };
+        OpenStatementList: {
+            statements: components["schemas"]["OpenStatement"][];
+        };
+        Reminder: {
+            statement: components["schemas"]["OpenStatement"];
+            /** @description Tin soạn sẵn. Người dùng sửa được trước khi gửi */
+            text: string;
+            account: components["schemas"]["PaymentAccount"] | null;
+            /** @description Nội dung mã VietQR, rỗng khi chưa có tài khoản nhận tiền */
+            qr_content: string;
+            /** @description Ảnh PNG của mã đó */
+            qr_png: string;
+        };
+        OpenReminderRequest: {
+            /** @description owed của phiếu đang xem */
+            amount: number;
+        };
+        /** @enum {string} */
+        PaymentMethod: "CASH" | "BANK_TRANSFER";
+        /** @enum {string} */
+        PaymentStatus: "PENDING" | "CONFIRMED" | "REJECTED" | "REVERSED";
+        Payment: components["schemas"]["StudentName"] & {
+            /** Format: uuid */
+            id: string;
+            amount: number;
+            method: components["schemas"]["PaymentMethod"];
+            status: components["schemas"]["PaymentStatus"];
+            received_on: components["schemas"]["Date"];
+            /** @description Mã của phiếu được đóng, rỗng khi không chọn phiếu */
+            ref_code: string;
+            recorded_by: string;
+            /** Format: date-time */
+            recorded_at: string;
+            /** @description Do người đang xem ghi */
+            mine: boolean;
+            confirmed_by: string;
+            /** @description Người bỏ hoặc hủy xác nhận, rỗng nếu chưa */
+            closed_by: string;
+            closed_reason: string;
+        };
+        PaymentList: {
+            payments: components["schemas"]["Payment"][];
+        };
+        RecordPaymentsRequest: {
+            /** @description true là đã thấy tiền về, cần payment.confirm. false là chờ người khác xác nhận */
+            confirmed: boolean;
+            method: components["schemas"]["PaymentMethod"];
+            /** @description Ngày nhận tiền, trong một năm qua */
+            received_on: components["schemas"]["Date"];
+            payments: {
+                /** Format: uuid */
+                student_id: string;
+                /**
+                 * Format: uuid
+                 * @description Phiếu được đóng. null là không theo phiếu nào
+                 */
+                statement_id: string | null;
+                amount: number;
+                /** @description revision của học sinh đang xem */
+                revision: string;
+            }[];
+        };
+        DecidePaymentRequest: {
+            /** @enum {string} */
+            action: "CONFIRM" | "REJECT" | "REVERSE";
+            /** @description Bắt buộc, trừ CONFIRM */
+            reason: string;
+        };
+        StudentPayments: components["schemas"]["StudentName"] & {
+            /** @description Tổng còn nợ, gồm cả khoản chưa đến hạn */
+            owed: number;
+            credit: number;
+            revision: string;
+            statements: components["schemas"]["OpenStatement"][];
+            payments: components["schemas"]["Payment"][];
+        };
+        UseCreditRequest: {
+            revision: string;
         };
     };
     responses: {
@@ -3748,6 +4039,290 @@ export interface operations {
             401: components["responses"]["E401"];
             403: components["responses"]["E403"];
             404: components["responses"]["E404"];
+        };
+    };
+    getPaymentAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tài khoản đang dùng và các ngân hàng chọn được */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentAccountSetting"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    setPaymentAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPaymentAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Tài khoản mới */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentAccountSetting"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    listOpenStatements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Theo tên học sinh */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenStatementList"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    draftReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                statementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chưa ghi gì */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reminder"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    openReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                statementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenReminderRequest"];
+            };
+        };
+        responses: {
+            /** @description Đã ghi */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    listPayments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mới ghi trước */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentList"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    recordPayments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordPaymentsRequest"];
+            };
+        };
+        responses: {
+            /** @description Các khoản vừa ghi */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentList"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    decidePayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecidePaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Khoản đó sau khi đổi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    getStudentPayments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mới nhất trước */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentPayments"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    useCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseCreditRequest"];
+            };
+        };
+        responses: {
+            /** @description Sau khi trừ */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentPayments"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
         };
     };
     bookMakeup: {

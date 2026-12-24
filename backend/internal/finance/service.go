@@ -76,11 +76,28 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST "+org+"/charges/{chargeId}/adjustments", s.handleAdjust)
 	handle("GET "+org+"/debts", s.handleListDebts)
 	handle("GET "+org+"/students/{studentId}/tuition", s.handleGetStudent)
+	handle("GET "+org+"/payment-account", s.handleGetAccount)
+	handle("PUT "+org+"/payment-account", s.handleSetAccount)
+	handle("GET "+org+"/open-statements", s.handleListOpen)
+	handle("GET "+org+"/statements/{statementId}/reminder", s.handleDraftReminder)
+	handle("POST "+org+"/statements/{statementId}/reminder", s.handleOpenReminder)
+	handle("GET "+org+"/payments", s.handleListPayments)
+	handle("POST "+org+"/payments", s.handleRecordPayments)
+	handle("POST "+org+"/payments/{paymentId}/decision", s.handleDecidePayment)
+	handle("GET "+org+"/students/{studentId}/payments", s.handleGetPayments)
+	handle("POST "+org+"/students/{studentId}/credit-use", s.handleUseCredit)
 }
 
 // answer runs fn in a transaction of the organization in the path, for a member
 // who manages tuition there, and sends what it returns.
 func answer[T any](s *Service, w http.ResponseWriter, r *http.Request, status int,
+	fn func(ctx context.Context, tx pgx.Tx, member identity.Member) (T, error),
+) error {
+	return answerFor(s, w, r, status, identity.TuitionManage, fn)
+}
+
+// answerFor is answer for a member with some other permission.
+func answerFor[T any](s *Service, w http.ResponseWriter, r *http.Request, status int, permission identity.Permission,
 	fn func(ctx context.Context, tx pgx.Tx, member identity.Member) (T, error),
 ) error {
 	orgID, err := pathID(r, "organizationId")
@@ -93,7 +110,7 @@ func answer[T any](s *Service, w http.ResponseWriter, r *http.Request, status in
 	var found T
 
 	if err := s.DB.InOrg(ctx, orgID, userID, func(tx pgx.Tx) error {
-		member, err := identity.Authorize(ctx, tx, orgID, userID, identity.TuitionManage)
+		member, err := identity.Authorize(ctx, tx, orgID, userID, permission)
 		if err != nil {
 			return err
 		}
@@ -105,7 +122,11 @@ func answer[T any](s *Service, w http.ResponseWriter, r *http.Request, status in
 		return err
 	}
 
-	httpapi.WriteJSON(w, status, found)
+	if status == http.StatusNoContent {
+		w.WriteHeader(status)
+	} else {
+		httpapi.WriteJSON(w, status, found)
+	}
 
 	return nil
 }

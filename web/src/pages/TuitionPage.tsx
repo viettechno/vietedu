@@ -29,6 +29,9 @@ export function TuitionPage() {
         <LinkButton to={`thang/${today().slice(0, 7)}`} className="w-full">
           Chốt học phí tháng
         </LinkButton>
+        <LinkButton to={`/noi-day/${id}/thu-tien`} look="plain" className="w-full">
+          Thu tiền và nhắc phí
+        </LinkButton>
         <LinkButton to="cong-no" look="plain" className="w-full">
           Công nợ
         </LinkButton>

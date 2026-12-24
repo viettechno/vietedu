@@ -396,11 +396,17 @@ func (p *person) tasks() object {
 	return p.get("/tuition-tasks")
 }
 
-// pay stands in for payments, which are not built yet.
+// pay confirms money for the latest statement that a charge is on.
 func (p *person) pay(charge any, amount int) {
 	p.app.t.Helper()
-	p.app.exec(`UPDATE finance.receivables SET paid_amount = paid_amount + $2,
-		status = CASE WHEN balance = $2 THEN 'PAID' ELSE 'PARTIALLY_PAID' END WHERE id = $1`, charge, amount)
+
+	var student, statement string
+
+	p.app.scan(&student, `SELECT student_id::text FROM finance.receivables WHERE id = $1`, charge)
+	p.app.scan(&statement, `
+		SELECT s.id::text FROM finance.tuition_statements s JOIN finance.statement_items i ON i.statement_id = s.id
+		WHERE i.receivable_id = $1 ORDER BY s.issued_at DESC, s.id DESC LIMIT 1`, charge)
+	p.record(true, p.line(student, statement, amount))
 }
 
 // sound checks that stored totals match the lines they are made of.
@@ -417,6 +423,15 @@ func (a *app) sound() {
 		SELECT count(*) FROM finance.session_packages p WHERE status <> 'CLOSED' AND (status = 'ACTIVE') <>
 			((SELECT coalesce(sum(delta), 0) FROM finance.session_ledger_entries l WHERE l.package_id = p.id) > 0)`)
 	assert.Zero(a.t, wrong, "status of packages")
+	a.scan(&wrong, `SELECT count(*) FROM finance.receivable_mismatches`)
+	assert.Zero(a.t, wrong, "paid amounts")
+	a.scan(&wrong, `
+		SELECT count(*) FROM finance.payments p WHERE CASE WHEN status = 'CONFIRMED' THEN amount ELSE 0 END <>
+			(SELECT coalesce(sum(amount), 0) FROM finance.payment_allocations x WHERE x.payment_id = p.id)
+			+ (SELECT coalesce(sum(delta), 0) FROM finance.student_credit_entries x WHERE x.payment_id = p.id)`)
+	assert.Zero(a.t, wrong, "where payments went")
+	a.scan(&wrong, `SELECT count(*) FROM (SELECT FROM finance.student_credit_entries GROUP BY student_id HAVING sum(delta) < 0) x`)
+	assert.Zero(a.t, wrong, "credit below zero")
 }
 
 // together sends the same request several times at once and counts the answers.

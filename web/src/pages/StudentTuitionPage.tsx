@@ -14,7 +14,20 @@ import {
   useTuition,
   useTuitionChange,
 } from '../lib/tuition'
-import { Button, Card, ErrorNote, Field, Loading, LoadError, More, Page, SaveButtons, Select, TextLink } from '../ui'
+import {
+  Button,
+  Card,
+  ErrorNote,
+  Field,
+  LinkButton,
+  Loading,
+  LoadError,
+  More,
+  Page,
+  SaveButtons,
+  Select,
+  TextLink,
+} from '../ui'
 import { ConsentBadge } from '../ui/students'
 import { MoneyField, Settle } from '../ui/tuition'
 
@@ -47,6 +60,9 @@ export function StudentTuitionPage() {
         {tuition.overdue > 0 && <p className="font-medium text-red-700">Quá hạn {money(tuition.overdue)}</p>}
         {tuition.credit > 0 && <p>Số dư {money(tuition.credit)}</p>}
         {tuition.consent !== 'GRANTED' && <ConsentBadge status={tuition.consent} />}
+        <LinkButton to={`/noi-day/${id}/hoc-sinh/${studentId}/thu-tien`} className="w-full">
+          Thu tiền và nhắc phí
+        </LinkButton>
       </Card>
       {(tuition.enrollments.length > 0 || tuition.settlements.length > 0) && (
         <section className="space-y-3">

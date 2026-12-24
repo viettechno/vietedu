@@ -6,6 +6,7 @@ import { CalendarPage } from './pages/CalendarPage'
 import { ClassesPage } from './pages/ClassesPage'
 import { ClassTuitionPage } from './pages/ClassTuitionPage'
 import { ClassPage } from './pages/ClassPage'
+import { CollectPage } from './pages/CollectPage'
 import { DebtsPage } from './pages/DebtsPage'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/EmailLinkPages'
 import { EnrollPage } from './pages/EnrollPage'
@@ -13,13 +14,16 @@ import { HomePage } from './pages/HomePage'
 import { NewClassPage } from './pages/NewClassPage'
 import { NewOrganizationPage } from './pages/NewOrganizationPage'
 import { OrganizationLayout, OrganizationPage } from './pages/OrganizationPage'
+import { PaymentAccountPage } from './pages/PaymentAccountPage'
 import { PoliciesPage } from './pages/PoliciesPage'
+import { ReminderPage } from './pages/ReminderPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ImportStudentsPage } from './pages/ImportStudentsPage'
 import { LoginPage, RegisterPage } from './pages/SignInPages'
 import { StaffPage } from './pages/StaffPage'
 import { NewStudentPage } from './pages/NewStudentPage'
 import { StudentPage } from './pages/StudentPage'
+import { StudentPaymentsPage } from './pages/StudentPaymentsPage'
 import { StudentsPage } from './pages/StudentsPage'
 import { StudentTuitionPage } from './pages/StudentTuitionPage'
 import { TuitionMonthPage } from './pages/TuitionMonthPage'
@@ -60,7 +64,11 @@ export function App() {
               <Route path="hoc-phi/thang/:month" element={<TuitionMonthPage />} />
               <Route path="lop/:classId/hoc-phi" element={<ClassTuitionPage />} />
               <Route path="hoc-sinh/:studentId/hoc-phi" element={<StudentTuitionPage />} />
+              <Route path="hoc-sinh/:studentId/thu-tien" element={<StudentPaymentsPage />} />
+              <Route path="thu-tien" element={<CollectPage />} />
+              <Route path="thu-tien/:statementId" element={<ReminderPage />} />
               <Route path="cai-dat" element={<SettingsPage />} />
+              <Route path="cai-dat/tai-khoan" element={<PaymentAccountPage />} />
             </Route>
           </Route>
           <Route path="*" element={<p>Không tìm thấy trang này.</p>} />

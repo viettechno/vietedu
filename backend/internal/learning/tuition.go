@@ -15,7 +15,8 @@ import (
 
 // This file is what the finance module needs to know about classes: who has
 // which lessons, and how each enrollment is charged. It checks no permissions.
-// The caller has authorized a member who manages tuition, or calls from Billing.
+// The caller has authorized a member who manages tuition or records payments, or
+// calls from Billing.
 
 // Billing is told about what changes tuition, in the same transaction, which
 // holds Lock.
@@ -81,6 +82,34 @@ func StudentNames(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.UU
 	names, err := pgx.CollectRows(rows, pgx.RowToStructByPos[StudentName])
 	if err != nil {
 		return nil, fmt.Errorf("read student names: %w", err)
+	}
+
+	return names, nil
+}
+
+// ClassNamesOf returns the names of the classes of enrollments.
+func ClassNamesOf(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, enrollments []uuid.UUID) (map[uuid.UUID]string, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT e.id, k.name FROM learning.enrollments e
+		JOIN learning.classes k ON k.organization_id = e.organization_id AND k.id = e.class_id
+		WHERE e.organization_id = $1 AND e.id = ANY ($2)`, orgID, enrollments)
+	if err != nil {
+		return nil, fmt.Errorf("read class names: %w", err)
+	}
+
+	names := map[uuid.UUID]string{}
+
+	var (
+		id   uuid.UUID
+		name string
+	)
+
+	if _, err := pgx.ForEachRow(rows, []any{&id, &name}, func() error {
+		names[id] = name
+
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("read class names: %w", err)
 	}
 
 	return names, nil

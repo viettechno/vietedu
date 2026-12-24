@@ -72,7 +72,7 @@ Chỉ thêm Redis khi chạy nhiều bản ứng dụng và cần cache hoặc g
 
 - Đường dẫn bắt đầu bằng `/v1`. Web và Flutter dùng chung API.
 - Web đăng nhập bằng cookie `HttpOnly`. Flutter dùng token. Cả hai trỏ về cùng một bảng phiên đăng nhập, nên khóa tài khoản có hiệu lực ngay.
-- Xác nhận tiền gửi kèm `Idempotency-Key`. Gửi lại chỉ nhận về kết quả cũ.
+- Ghi tiền đã nhận gửi kèm `revision` của học sinh (số lần đã ghi tiền, số còn nợ, số dư) thay cho `Idempotency-Key`. Bấm hai lần, hoặc hai người cùng ghi, thì lần sau nhận `tuition_changed` và không ghi gì (PAY-04). Xác nhận một khoản chờ thì dựa vào trạng thái của chính khoản đó.
 - Phát hành học phí không cần `Idempotency-Key`: người dùng gửi lại con số đang xem (tiền, số gói hoặc `revision` của tháng). Con số đã khác, ví dụ vì bấm hai lần, thì server trả `tuition_changed` và không ghi gì. Khóa nguồn duy nhất trong database là lớp chặn cuối.
 - Điểm danh dùng số phiên bản của từng học sinh thay cho `Idempotency-Key`: gửi lại cùng trạng thái thì không ghi thêm gì, còn sửa dựa trên bản cũ thì bị từ chối. Khi làm ngoại tuyến, server cũng nhờ đó phát hiện được hai người sửa cùng một học sinh.
 
@@ -218,7 +218,21 @@ Module `finance`, migration `000007_tuition`. Công thức ở PRD mục 6.4; c�
 - **Bảo lưu:** sổ `course_reserve_entries` giữ số buổi, chỉ thêm dòng, không giữ tiền và không có hạn. Buổi bảo lưu tự trừ khi tính học phí một lớp cùng khóa (`classes.course_id`), hoặc trừ ngay vào lớp cùng khóa mà em đang học đã bị tính đủ. Khi ghi danh lại mà lớp còn nhiều buổi hơn số bảo lưu, hệ thống không tự thu phần chênh: khoản đó nằm trong danh sách việc để kế toán xem, vì có thể ngày bắt đầu chưa đúng. Em vào lớp đã học đủ số buổi của khóa cũng chờ kế toán xem như vậy. Nghỉ lần nữa thì buổi bảo lưu coi như dùng trước, phần chưa dùng quay lại sổ. Buổi bảo lưu đi theo khóa hiện nay của lớp đã nghỉ, nên đặt lại tên khóa cho lớp thì buổi bảo lưu theo khóa mới. Lớp bỏ trống tên khóa thì khóa là tên môn, nên trung tâm có nhiều khóa cùng môn cần đặt tên khóa; giao diện ghi rõ tên khóa trước khi bảo lưu.
 - **Giảm giá** đặt sau khi ghi danh không áp dụng cho gói đầu hoặc học phí khóa đã tạo lúc ghi danh; kế toán giảm khoản đó bằng điều chỉnh có lý do.
 - **Giảm và trả lại tiền:** trừ vào phần còn nợ trước bằng dòng điều chỉnh, phần đã đóng thì vào số dư (`student_credit_entries`), trỏ về khoản cũ và có lý do. Không sửa thanh toán đã có.
-- **Chưa có:** VietQR, xác nhận tiền, dùng số dư để trừ vào phiếu mới, hoàn tiền mặt, soạn tin nhắc; nhập nợ và số buổi đầu kỳ; cảnh báo chưa đóng tiền ở màn hình điểm danh; chuyển buổi còn lại sang lớp khác.
+- **Chưa có:** nhập nợ và số buổi đầu kỳ; cảnh báo chưa đóng tiền ở màn hình điểm danh; chuyển buổi còn lại sang lớp khác.
+
+### Thu tiền và nhắc phí
+
+Module `finance` (tài khoản nhận tiền, thanh toán) và `notify` (soạn tin, nhật ký nhắc), migration `000008_payments`. Các điểm dưới đây là đề xuất, trừ phần PRD ghi là đã chốt.
+
+- **Ai làm:** `payment.record` (chủ, quản trị, kế toán, lễ tân) xem phiếu còn phải thu, soạn tin nhắc và ghi khoản chờ xác nhận. `payment.confirm` (chủ, kế toán, quản trị được ủy quyền) xác nhận, bỏ, hủy xác nhận và dùng số dư. Người ghi tự bỏ được khoản chờ của mình. Vì vậy lễ tân nay xem được số tiền còn nợ, nhưng vẫn không vào được các màn hình học phí.
+- **Tài khoản nhận tiền:** mỗi tổ chức dùng một tài khoản một lúc, chỉ chủ đổi được. Tài khoản cũ được giữ lại vì thanh toán trỏ tới nó, và mã QR đã gửi vẫn chuyển vào đó. Tổ chức từng đổi tài khoản, hoặc nhận tiền trước ngày khai báo tài khoản, thì khoản chuyển tiền không ghi vào tài khoản nào, chờ sao kê xác định. Nhật ký chỉ ghi mã dòng, không ghi số tài khoản.
+- **Mã VietQR** tự sinh ở `platform/vietqr` theo chuẩn EMVCo của NAPAS, gồm ngân hàng, số tài khoản, số tiền còn nợ và mã phiếu. Không gọi dịch vụ bên ngoài. Danh sách ngân hàng nằm trong code; ngân hàng đổi mã thì sửa ở đó. Cần quét thử bằng app thật trước khi dùng (PAY-01).
+- **Phiếu còn phải thu:** một khoản nằm trên nhiều phiếu thì chỉ tính ở phiếu mới nhất, để không đòi hai lần. Phiếu cũ đã được thay hoặc đã đóng đủ thì trả `tuition_changed`. Khoản từng miễn phí mà sau đó tăng tiền thì tự có phiếu, trừ khi phụ huynh đã từ chối hoặc rút đồng ý (CON-04).
+- **Tin nhắc** lấy số còn nợ lúc soạn (REM-01) và chỉ có tên gọi của em. Bấm sao chép, chia sẻ hoặc tải ảnh QR thì ghi “đã mở để gửi” vào `platform.reminder_logs`; hệ thống không biết tin đã gửi hay chưa.
+- **Khoản chờ xác nhận** không làm giảm nợ (PAY-02). Mọi khoản tiền, kể cả từ API ngân hàng sau này, đi qua một hàm `payment.confirm`.
+- **Hủy xác nhận** (PAY-07) thêm dòng đảo cho từng phân bổ, lấy lại phần dư đã vào số dư, và nếu số dư đó đã trả khoản khác thì mở lại khoản đó, mới nhất trước. Nếu khoản thu đã được giảm tiền sau khi đóng, phần giảm từng vào số dư chuyển thành dòng điều chỉnh.
+- **Số dư** không tự trừ. Màn hình của em có nút dùng số dư để trả các khoản còn nợ.
+- **Chưa có:** hoàn tiền mặt, nhập sao kê, gửi tin tự động.
 
 ### Tiền và số buổi
 
@@ -231,8 +245,8 @@ Module `finance`, migration `000007_tuition`. Công thức ở PRD mục 6.4; c�
 Khi xác nhận tiền, mọi bước dưới đây nằm trong một transaction:
 
 1. Khóa học sinh, rồi khóa các khoản còn nợ theo thứ tự cố định.
-2. Tạo thanh toán CONFIRMED.
-3. Phân bổ vào khoản cũ nhất trước. Phần dư vào số dư của học sinh.
+2. Tạo thanh toán, hoặc lấy khoản đang chờ, rồi chuyển sang CONFIRMED.
+3. Phân bổ vào các khoản mà phiếu đang đòi, rồi khoản khác trên phiếu đó, rồi các khoản nợ khác; trong mỗi nhóm, khoản đến hạn sớm nhất trước. Phần dư vào số dư của học sinh.
 4. Cập nhật số đã đóng và trạng thái, rồi ghi nhật ký.
 
 ### Chỗ để mở rộng
