@@ -6,8 +6,12 @@ import { HomePage } from './pages/HomePage'
 import { NewOrganizationPage } from './pages/NewOrganizationPage'
 import { OrganizationLayout, OrganizationPage } from './pages/OrganizationPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { ImportStudentsPage } from './pages/ImportStudentsPage'
 import { LoginPage, RegisterPage } from './pages/SignInPages'
 import { StaffPage } from './pages/StaffPage'
+import { NewStudentPage } from './pages/NewStudentPage'
+import { StudentPage } from './pages/StudentPage'
+import { StudentsPage } from './pages/StudentsPage'
 import { Loading, LoadError } from './ui'
 
 export function App() {
@@ -28,6 +32,10 @@ export function App() {
             <Route path="/noi-day/:organizationId" element={<OrganizationLayout />}>
               <Route index element={<OrganizationPage />} />
               <Route path="nhan-vien" element={<StaffPage />} />
+              <Route path="hoc-sinh" element={<StudentsPage />} />
+              <Route path="hoc-sinh/them" element={<NewStudentPage />} />
+              <Route path="hoc-sinh/nhap-excel" element={<ImportStudentsPage />} />
+              <Route path="hoc-sinh/:studentId" element={<StudentPage />} />
               <Route path="cai-dat" element={<SettingsPage />} />
             </Route>
           </Route>

@@ -12,6 +12,7 @@ import (
 
 	"github.com/viettechno/vietedu/backend/internal/platform/audit"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+	"github.com/viettechno/vietedu/backend/internal/platform/textinput"
 )
 
 const (
@@ -262,7 +263,7 @@ type createdInvitation struct {
 }
 
 func (s *Service) invite(ctx context.Context, user User, orgID uuid.UUID, request newInvitation) (createdInvitation, error) {
-	email, err := cleanEmail(request.Email)
+	email, err := textinput.Email(fieldEmail, request.Email)
 	if err != nil {
 		return createdInvitation{}, err
 	}

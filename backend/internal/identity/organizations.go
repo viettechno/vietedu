@@ -10,6 +10,7 @@ import (
 
 	"github.com/viettechno/vietedu/backend/internal/platform/audit"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+	"github.com/viettechno/vietedu/backend/internal/platform/textinput"
 )
 
 const (
@@ -27,7 +28,7 @@ type newOrganization struct {
 // createOrganization also creates the default branch, which every record of the
 // organization belongs to until branches have their own screens.
 func (s *Service) createOrganization(ctx context.Context, user User, request newOrganization) (Membership, error) {
-	name, err := cleanName(fieldName, request.Name)
+	name, err := textinput.Name(fieldName, request.Name)
 	if err != nil {
 		return Membership{}, err
 	}
@@ -84,7 +85,7 @@ type organizationChange struct {
 
 func (c *organizationChange) clean() error {
 	if c.Name != nil {
-		name, err := cleanName(fieldName, *c.Name)
+		name, err := textinput.Name(fieldName, *c.Name)
 		if err != nil {
 			return err
 		}

@@ -288,6 +288,183 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/student-import-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** File Excel mẫu để nhập học sinh */
+        get: operations["getImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/consent-form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /** Mẫu xin đồng ý của phụ huynh, phiên bản đang dùng */
+        get: operations["getConsentForm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /** Danh sách học sinh, 50 em mỗi trang. Giáo viên chỉ thấy học sinh lớp mình dạy */
+        get: operations["listStudents"];
+        put?: never;
+        /** Thêm học sinh cùng một liên hệ của phụ huynh */
+        post: operations["createStudent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/students/{studentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        /** Hồ sơ học sinh */
+        get: operations["getStudent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Sửa hồ sơ, ngừng học hoặc học lại */
+        patch: operations["updateStudent"];
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/students/{studentId}/guardians": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Thêm liên hệ của phụ huynh */
+        post: operations["addGuardian"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/students/{studentId}/guardians/{guardianId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+                guardianId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Bỏ liên hệ nhập nhầm. Không bỏ được liên hệ cuối cùng hoặc người đã có bản ghi đồng ý */
+        delete: operations["removeGuardian"];
+        options?: never;
+        head?: never;
+        /** Sửa liên hệ. Tên, điện thoại và email đổi cho mọi học sinh dùng chung liên hệ này */
+        patch: operations["updateGuardian"];
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/students/{studentId}/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ghi lại câu trả lời của phụ huynh trên giấy hoặc qua tin nhắn. Bản ghi không sửa hay xóa được */
+        post: operations["recordConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/student-imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đọc thử file Excel. Không lưu gì */
+        post: operations["previewImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/student-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nhập file Excel đã xem trước. Đọc và kiểm tra lại từ đầu; bỏ qua dòng lỗi và dòng có thể trùng */
+        post: operations["importStudents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/invitations/lookup": {
         parameters: {
             query?: never;
@@ -331,11 +508,12 @@ export interface components {
             status: "ok" | "unavailable";
         };
         Error: {
-            /** @enum {string} */
-            code: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "internal";
-            /** @description Trường bị lỗi trong yêu cầu, nếu có */
+            code: components["schemas"]["ErrorCode"];
+            /** @description Trường bị lỗi trong yêu cầu, nếu có. Tên của phụ huynh là guardian_name; với file Excel là một ImportColumn */
             field?: string;
         };
+        /** @enum {string} */
+        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "internal";
         Email: string;
         /** @description Không nhận mật khẩu quá phổ biến hoặc trùng email */
         Password: string;
@@ -460,6 +638,167 @@ export interface components {
             display_name?: components["schemas"]["DisplayName"];
             password?: components["schemas"]["Password"];
         };
+        PersonName: string;
+        StudentCode: string;
+        /** @description Dạng 2015-09-30. Không bắt buộc, chuỗi rỗng là không có */
+        BirthDate: string;
+        /** @description Không bắt buộc, chuỗi rỗng là không có */
+        Address: string;
+        /**
+         * @description GUARDIAN là người giám hộ hợp pháp. OTHER là người liên hệ khác, không đồng ý thay cho học sinh được
+         * @enum {string}
+         */
+        Relation: "MOTHER" | "FATHER" | "GUARDIAN" | "OTHER";
+        /**
+         * @description Theo câu trả lời gần nhất. PENDING là chưa trả lời, không phải đồng ý
+         * @enum {string}
+         */
+        ConsentStatus: "PENDING" | "GRANTED" | "DECLINED" | "WITHDRAWN";
+        /** @enum {string} */
+        ConsentMethod: "ACCOUNT" | "PAPER" | "MESSAGE";
+        /** @description Cần số điện thoại hoặc email; thiếu cái nào thì gửi chuỗi rỗng */
+        GuardianInput: {
+            full_name: components["schemas"]["PersonName"];
+            relation: components["schemas"]["Relation"];
+            phone: string;
+            email: components["schemas"]["Email"];
+        };
+        /** @description Trường không gửi thì giữ nguyên */
+        UpdateGuardianRequest: {
+            full_name?: components["schemas"]["PersonName"];
+            relation?: components["schemas"]["Relation"];
+            phone?: string;
+            email?: components["schemas"]["Email"];
+        };
+        CreateStudentRequest: {
+            full_name: components["schemas"]["PersonName"];
+            /** @description Để trống thì hệ thống đặt mã, ví dụ HS0001 */
+            code?: string;
+            birth_date?: components["schemas"]["BirthDate"];
+            address?: components["schemas"]["Address"];
+            guardian: components["schemas"]["GuardianInput"];
+            /** @description Vẫn thêm sau khi nhận possible_duplicate */
+            allow_duplicate?: boolean;
+        };
+        /** @description Trường không gửi thì giữ nguyên */
+        UpdateStudentRequest: {
+            full_name?: components["schemas"]["PersonName"];
+            code?: components["schemas"]["StudentCode"];
+            birth_date?: components["schemas"]["BirthDate"];
+            address?: components["schemas"]["Address"];
+            /** @description true là ngừng học */
+            archived?: boolean;
+        };
+        StudentSummary: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            full_name: string;
+            birth_date: components["schemas"]["BirthDate"];
+            archived: boolean;
+            consent: components["schemas"]["ConsentStatus"];
+            guardians: components["schemas"]["Guardian"][];
+        };
+        Guardian: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+            relation: components["schemas"]["Relation"];
+            phone: string;
+            email: string;
+            /** @description Số học sinh khác dùng chung liên hệ này. Luôn là 0 với người chỉ xem lớp mình dạy */
+            other_students: number;
+        };
+        StudentPage: {
+            students: components["schemas"]["StudentSummary"][];
+            /** @description Số học sinh khớp bộ lọc */
+            total: number;
+            /** @description Số học sinh đang học chưa có đồng ý còn hiệu lực */
+            missing_consent: number;
+        };
+        Student: components["schemas"]["StudentSummary"] & {
+            address: components["schemas"]["Address"];
+            /** @description Mới nhất trước */
+            consents: components["schemas"]["ConsentRecord"][];
+        };
+        ConsentRecord: {
+            /** Format: uuid */
+            id: string;
+            /** @description Tên lúc trả lời */
+            guardian_name: string;
+            relation: components["schemas"]["Relation"];
+            /** @enum {string} */
+            decision: "GRANTED" | "DECLINED" | "WITHDRAWN";
+            method: components["schemas"]["ConsentMethod"];
+            evidence_note: string;
+            /** Format: date */
+            decided_on: string;
+            /** Format: date-time */
+            recorded_at: string;
+            /** @description Tên nhân viên đã ghi */
+            recorded_by: string;
+            form_version: number;
+        };
+        ConsentInput: {
+            /** Format: uuid */
+            guardian_id: string;
+            /** @enum {string} */
+            decision: "GRANTED" | "DECLINED" | "WITHDRAWN";
+            /** @enum {string} */
+            method: "PAPER" | "MESSAGE";
+            /** Format: date */
+            decided_on: string;
+            /** @description Nơi giữ bản giấy hoặc tin nhắn */
+            evidence_note: string;
+            /** @description Phiên bản mẫu mà phụ huynh đã trả lời */
+            form_version: number;
+        };
+        ConsentForm: {
+            version: number;
+            purpose: string;
+            body: string;
+        };
+        /** @enum {string} */
+        ImportColumn: "code" | "full_name" | "birth_date" | "address" | "guardian_name" | "relation" | "phone" | "email" | "consent" | "consent_method" | "consent_date" | "consent_evidence";
+        ImportRow: {
+            /** @description Số dòng trong Excel */
+            row: number;
+            /**
+             * @description DUPLICATE là có thể trùng; mặc định bỏ qua khi nhập
+             * @enum {string}
+             */
+            status: "READY" | "DUPLICATE" | "ERROR";
+            full_name: string;
+            birth_date: string;
+            guardian_name: string;
+            phone: string;
+            email: string;
+            /** @description Đã có đồng ý */
+            consent: boolean;
+            errors: {
+                column: components["schemas"]["ImportColumn"];
+                code: components["schemas"]["ErrorCode"];
+            }[];
+            /** @description Hồ sơ đã có, hoặc dòng trước đó trong file */
+            duplicate_of?: {
+                /** @description Trùng cả mã học sinh, nên không thêm được */
+                certain: boolean;
+                row?: number;
+                code?: string;
+                full_name: string;
+                archived?: boolean;
+            };
+        };
+        ImportPreview: {
+            /** @description Đúng file này đã được nhập */
+            already_imported: boolean;
+            rows: components["schemas"]["ImportRow"][];
+        };
+        ImportResult: {
+            added: number;
+            duplicates_skipped: number;
+            errors_skipped: number;
+        };
     };
     responses: {
         /** @description Dữ liệu gửi lên không hợp lệ */
@@ -500,6 +839,15 @@ export interface components {
         };
         /** @description Trái với trạng thái hiện tại */
         E409: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description File quá lớn */
+        E413: {
             headers: {
                 [name: string]: unknown;
             };
@@ -941,6 +1289,366 @@ export interface operations {
             401: components["responses"]["E401"];
             403: components["responses"]["E403"];
             404: components["responses"]["E404"];
+        };
+    };
+    getImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File mẫu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["E401"];
+        };
+    };
+    getConsentForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mẫu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentForm"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    listStudents: {
+        parameters: {
+            query?: {
+                /** @description Tên không cần dấu, mã học sinh, hoặc số điện thoại phụ huynh */
+                q?: string;
+                /** @description Chỉ học sinh chưa có đồng ý còn hiệu lực */
+                consent?: "missing";
+                /** @description true là chỉ học sinh đã ngừng học */
+                archived?: boolean;
+                page?: number;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Một trang */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentPage"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    createStudent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStudentRequest"];
+            };
+        };
+        responses: {
+            /** @description Đã thêm */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Student"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    getStudent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hồ sơ */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Student"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    updateStudent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateStudentRequest"];
+            };
+        };
+        responses: {
+            /** @description Đã sửa */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Student"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    addGuardian: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardianInput"];
+            };
+        };
+        responses: {
+            /** @description Đã thêm */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Student"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    removeGuardian: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+                guardianId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã bỏ */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Student"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    updateGuardian: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+                guardianId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGuardianRequest"];
+            };
+        };
+        responses: {
+            /** @description Đã sửa */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Student"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    recordConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentInput"];
+            };
+        };
+        responses: {
+            /** @description Đã ghi */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Student"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    previewImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+            };
+        };
+        responses: {
+            /** @description Kết quả đọc */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            413: components["responses"]["E413"];
+            429: components["responses"]["E429"];
+        };
+    };
+    importStudents: {
+        parameters: {
+            query?: {
+                /** @description Số dòng có thể trùng mà người dùng vẫn muốn thêm */
+                add_duplicates?: number[];
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+            };
+        };
+        responses: {
+            /** @description Đã nhập */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+            413: components["responses"]["E413"];
+            429: components["responses"]["E429"];
         };
     };
     lookupInvitation: {

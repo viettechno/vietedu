@@ -20,6 +20,24 @@ const messages: Record<ErrorCode, string> = {
   conflict: 'Không đổi được ở trạng thái hiện tại.',
   too_many_attempts: 'Bạn đã thử quá nhiều lần. Đợi một lúc rồi thử lại.',
   email_unavailable: 'Hệ thống chưa gửi được email. Hãy liên hệ VietEdu để được giúp.',
+  invalid_phone: 'Số điện thoại chưa đúng, ví dụ đúng: 0912345678.',
+  invalid_date: 'Ngày chưa đúng, hoặc ở tương lai.',
+  invalid_choice: 'Chỉ nhận các lựa chọn có trong file mẫu.',
+  contact_required: 'Cần số điện thoại hoặc email của phụ huynh.',
+  code_taken: 'Mã này đã có học sinh khác dùng.',
+  possible_duplicate: 'Có thể em này đã có hồ sơ: trùng tên, và trùng ngày sinh hoặc liên hệ phụ huynh.',
+  consent_needs_parent: 'Chỉ cha, mẹ hoặc người giám hộ mới đồng ý thay cho học sinh được.',
+  consent_out_of_order: 'Ngày này trước câu trả lời gần nhất của phụ huynh.',
+  last_guardian: 'Học sinh cần ít nhất một liên hệ. Hãy thêm liên hệ mới trước khi bỏ liên hệ này.',
+  guardian_has_consent: 'Không bỏ được, vì người này đã có câu trả lời về việc dùng dữ liệu.',
+  file_too_large: 'File quá lớn, tối đa 2 MB.',
+  unreadable_file: 'Không đọc được file. Hãy lưu lại thành file Excel .xlsx, không đặt mật khẩu.',
+  missing_columns: 'File thiếu cột bắt buộc.',
+  too_many_rows: 'Mỗi file tối đa 1000 học sinh. Hãy chia thành nhiều file.',
+  several_sheets: 'File có nhiều sheet danh sách học sinh. Hãy tách mỗi danh sách thành một file.',
+  repeated_column: 'File có hai cột cùng nội dung. Hãy giữ lại một cột, hoặc đổi tên cột kia.',
+  already_imported: 'Đúng file này đã được nhập rồi.',
+  nothing_to_import: 'Không còn học sinh nào để nhập từ file này.',
   internal: 'Máy chủ gặp lỗi. Thử lại sau ít phút.',
 }
 
@@ -27,3 +45,6 @@ export function errorMessage(error: Error): string {
   if (!(error instanceof ApiError)) return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'
   return messages[error.code ?? 'internal'] ?? messages.internal
 }
+
+/** The sentence for a code outside of a refused request, such as a cell of an imported file. */
+export const codeMessage = (code: ErrorCode) => messages[code]

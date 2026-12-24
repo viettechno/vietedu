@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+	"github.com/viettechno/vietedu/backend/internal/platform/textinput"
 )
 
 const (
@@ -27,7 +28,6 @@ const (
 )
 
 var (
-	errInvalidEmail     = &httpapi.Error{Status: http.StatusBadRequest, Code: "invalid_email", Field: fieldEmail}
 	errWrongCredentials = &httpapi.Error{Status: http.StatusUnauthorized, Code: "wrong_credentials"}
 	errEmailTaken       = &httpapi.Error{Status: http.StatusConflict, Code: "email_taken", Field: fieldEmail}
 	errLinkInvalid      = &httpapi.Error{Status: http.StatusNotFound, Code: "link_invalid"}
@@ -66,11 +66,11 @@ type registration struct {
 func (r *registration) clean() error {
 	var err error
 
-	if r.DisplayName, err = cleanName(fieldDisplayName, r.DisplayName); err != nil {
+	if r.DisplayName, err = textinput.Name(fieldDisplayName, r.DisplayName); err != nil {
 		return err
 	}
 
-	if r.Email, err = cleanEmail(r.Email); err != nil {
+	if r.Email, err = textinput.Email(fieldEmail, r.Email); err != nil {
 		return err
 	}
 
@@ -151,7 +151,7 @@ func (s *Service) login(ctx context.Context, email, password, ip string) (User, 
 	}
 
 	// Before the limits below, which keep the email in memory.
-	if len(email) > maxEmail || len(password) > maxPasswordBytes || strings.ContainsRune(email, 0) {
+	if len(email) > textinput.MaxEmail || len(password) > maxPasswordBytes || strings.ContainsRune(email, 0) {
 		return User{}, "", errWrongCredentials
 	}
 
@@ -314,7 +314,7 @@ func readMemberships(ctx context.Context, tx pgx.Tx, userID uuid.UUID) ([]Member
 // forgotPassword answers the same, and as fast, whether or not the email has an
 // account: looking it up is part of the background task.
 func (s *Service) forgotPassword(ctx context.Context, email string) error {
-	email, err := cleanEmail(email)
+	email, err := textinput.Email(fieldEmail, email)
 	if err != nil {
 		return err
 	}

@@ -104,6 +104,21 @@ export function Notice({ children }: { children: ReactNode }) {
   )
 }
 
+/** Content that opens on demand. */
+export function More({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="text-xl text-slate-500 transition-transform group-open:rotate-90">
+          ›
+        </span>
+        {title}
+      </summary>
+      {children}
+    </details>
+  )
+}
+
 export function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="space-y-5">

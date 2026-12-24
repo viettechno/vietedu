@@ -1,64 +1,11 @@
-import { onlineManager, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { afterEach, expect, test, vi } from 'vitest'
-import { App } from './App'
-import { ApiError, type Me, type Membership, type StaffList } from './api/client'
-import { createQueryClient, shouldRetry } from './lib/queryClient'
+import { onlineManager } from '@tanstack/react-query'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, expect, test } from 'vitest'
+import { ApiError, type StaffList } from './api/client'
+import { shouldRetry } from './lib/queryClient'
+import { center, me, open, press, serve, signedOut, type } from './test/app'
 
 afterEach(() => onlineManager.setOnline(true))
-
-const center: Membership = {
-  organization_id: 'c1',
-  organization_name: 'Trung tâm Hoa Mai',
-  organization_kind: 'CENTER',
-  suspended: false,
-  role: 'OWNER',
-  permissions: ['organization.manage', 'staff.manage'],
-}
-
-const me = (...memberships: Membership[]): Me => ({
-  user: { id: 'u1', email: 'an@example.test', display_name: 'An', email_verified: true },
-  memberships,
-})
-
-type Answer = [status: number, body?: unknown] | Error
-
-/** Answers requests by "METHOD /path". A list is used up in order, and its last answer repeats. */
-function serve(routes: Record<string, Answer[]>) {
-  const calls: { route: string; body: unknown }[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((path: string, init: RequestInit) => {
-      const route = `${init.method} ${path}`
-      calls.push({ route, body: init.body && JSON.parse(init.body as string) })
-      const answers = routes[route]
-      if (!answers) throw new Error(`unexpected ${route}`)
-      const answer = answers.length > 1 ? answers.shift()! : answers[0]
-      if (answer instanceof Error) return Promise.reject(answer)
-      const [status, body] = answer
-      return Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status }))
-    }),
-  )
-  return calls
-}
-
-const signedOut: Answer = [401, { code: 'unauthenticated' }]
-
-function open(path: string) {
-  const client = createQueryClient()
-  client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retry: false } })
-  render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
-}
-
-const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
-const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 
 test('signing in returns to the page that was asked for', async () => {
   const calls = serve({

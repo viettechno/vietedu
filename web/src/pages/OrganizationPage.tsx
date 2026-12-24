@@ -32,8 +32,12 @@ export function OrganizationPage() {
       <p className="text-slate-600">
         {kindNames[organization.organization_kind]} · Vai trò của bạn: {roleNames[organization.role]}
       </p>
-      <p>Học sinh, lớp học và điểm danh đang được làm và sẽ có ở đây.</p>
       <div className="space-y-3">
+        {can('student.view_own') && (
+          <LinkButton to="hoc-sinh" className="w-full">
+            Học sinh
+          </LinkButton>
+        )}
         {organization.organization_kind === 'CENTER' && can('staff.manage') && (
           <LinkButton to="nhan-vien" look="plain" className="w-full">
             Nhân viên
@@ -45,6 +49,7 @@ export function OrganizationPage() {
           </LinkButton>
         )}
       </div>
+      <p className="text-slate-600">Lớp học và điểm danh đang được làm và sẽ có ở đây.</p>
       <TextLink to="/">Đổi nơi làm việc</TextLink>
     </Page>
   )
