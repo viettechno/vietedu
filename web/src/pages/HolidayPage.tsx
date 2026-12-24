@@ -8,6 +8,8 @@ import { useOrganization } from '../lib/organization'
 import { showDate } from '../lib/students'
 import { Button, ErrorNote, Field, Loading, LoadError, More, Notice, Page, TextLink } from '../ui'
 
+const maxLessons = 1000 // at once, as in api/openapi.yaml
+
 /** Cancels the lessons of some days for several classes at once, as for Tet. */
 export function HolidayPage() {
   const { organization_id: id } = useOrganization()
@@ -155,6 +157,11 @@ export function HolidayPage() {
                 onChange={(event) => change(() => setReason(event.target.value))}
                 error={cancel.error}
               />
+              {lessons.length > maxLessons && (
+                <p role="alert" className="text-red-700">
+                  Mỗi lần hủy tối đa {maxLessons} buổi. Hãy chọn ít ngày hoặc ít lớp hơn.
+                </p>
+              )}
               {asking && lessons.length > 0 ? (
                 <div role="alert" className="space-y-3 rounded-xl border border-red-300 p-4">
                   <p className="font-medium">
@@ -174,7 +181,12 @@ export function HolidayPage() {
                   </div>
                 </div>
               ) : (
-                <Button type="submit" look="danger" className="w-full" disabled={lessons.length === 0}>
+                <Button
+                  type="submit"
+                  look="danger"
+                  className="w-full"
+                  disabled={lessons.length === 0 || lessons.length > maxLessons}
+                >
                   {lessons.length === 0 ? 'Chưa chọn lớp nào' : `Tiếp tục với ${lessons.length} buổi`}
                 </Button>
               )}
