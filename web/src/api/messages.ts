@@ -42,6 +42,7 @@ const messages: Record<ErrorCode, string> = {
   class_ended: 'Lớp này đã kết thúc.',
   overlapping_slots: 'Có hai buổi trong tuần trùng giờ nhau.',
   session_overlap: 'Lớp đã có buổi khác vào giờ này.',
+  sessions_changed: 'Lịch học vừa có thay đổi và đã được tải lại. Kiểm tra lại rồi hủy nhé.',
   already_enrolled: 'Có em đang ở trong lớp này rồi. Tải lại trang để xem danh sách mới.',
   student_archived: 'Có em đã ngừng học. Hãy cho em học lại ở hồ sơ trước.',
   still_enrolled: 'Em còn đang ở trong lớp. Hãy cho em nghỉ các lớp đó trước.',
