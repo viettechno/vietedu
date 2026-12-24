@@ -23,11 +23,13 @@ import {
 import { SessionTimeFields } from '../ui/classes'
 import { DroppedNotice } from '../ui/makeups'
 import { WeekPicker } from '../ui/WeekPicker'
+import { SessionTeachers } from './SessionTeachers'
 
 export function CalendarPage() {
-  const { organization_id: id, permissions } = useOrganization()
+  const { organization_id: id, organization_kind: kind, permissions } = useOrganization()
   const [search, setSearch] = useSearchParams()
   const [editing, setEditing] = useState<Session | null>(null)
+  const [staffing, setStaffing] = useState<Session | null>(null)
   const asked = search.get('tuan') ?? ''
   const monday = mondayOf(isDate(asked) ? asked : today())
   const sunday = addDays(monday, 6)
@@ -50,6 +52,7 @@ export function CalendarPage() {
   })
 
   if (editing) return <EditSession session={editing} close={() => setEditing(null)} />
+  if (staffing) return <SessionTeachers session={staffing} close={() => setStaffing(null)} />
 
   const days = [...new Set(sessions.data?.map((session) => session.date))]
   return (
@@ -94,6 +97,11 @@ export function CalendarPage() {
                       <SessionCard
                         session={session}
                         edit={permissions.includes('class.manage') ? () => setEditing(session) : undefined}
+                        staff={
+                          permissions.includes('class.manage') && kind === 'CENTER'
+                            ? () => setStaffing(session)
+                            : undefined
+                        }
                       />
                     </li>
                   ))}
@@ -107,7 +115,7 @@ export function CalendarPage() {
   )
 }
 
-function SessionCard({ session, edit }: { session: Session; edit?: () => void }) {
+function SessionCard({ session, edit, staff }: { session: Session; edit?: () => void; staff?: () => void }) {
   const { organization_id: id, permissions } = useOrganization()
   const canceled = session.status === 'CANCELLED'
   const time = showTime(session.start_time, session.duration_minutes)
@@ -117,14 +125,20 @@ function SessionCard({ session, edit }: { session: Session; edit?: () => void })
     <Card>
       <div>
         <p className={canceled ? 'text-slate-600 line-through' : 'font-semibold'}>{time}</p>
-        <Link
-          to={`/noi-day/${id}/lop/${session.class_id}`}
-          className="flex min-h-11 items-center font-medium break-words text-brand underline"
-        >
-          {session.class_name}
-        </Link>
+        {session.class_visible ? (
+          <Link
+            to={`/noi-day/${id}/lop/${session.class_id}`}
+            className="flex min-h-11 items-center font-medium break-words text-brand underline"
+          >
+            {session.class_name}
+          </Link>
+        ) : (
+          <p className="font-medium break-words">{session.class_name}</p>
+        )}
         {session.teachers.length > 0 && (
-          <p className="text-sm break-words text-slate-600">{session.teachers.join(', ')}</p>
+          <p className="text-sm break-words text-slate-600">
+            {session.teachers.map((one) => one.display_name + (one.substitute ? ' (dạy thay)' : '')).join(', ')}
+          </p>
         )}
       </div>
       {session.planned_date !== session.date && !canceled && (
@@ -146,7 +160,7 @@ function SessionCard({ session, edit }: { session: Session; edit?: () => void })
           {canMark ? 'Điểm danh' : 'Xem điểm danh'}
         </LinkButton>
       )}
-      {canceled && !session.retired && canMark && (
+      {canceled && !session.retired && canMark && session.class_visible && (
         <LinkButton
           to={`/noi-day/${id}/lich/${session.id}/diem-danh`}
           look="plain"
@@ -159,6 +173,11 @@ function SessionCard({ session, edit }: { session: Session; edit?: () => void })
       {edit && session.status === 'SCHEDULED' && (
         <Button look="plain" aria-label={`Dời hoặc hủy: ${session.class_name}, ${time}`} onClick={edit}>
           Dời hoặc hủy
+        </Button>
+      )}
+      {staff && !canceled && (
+        <Button look="plain" aria-label={`Đổi người dạy: ${session.class_name}, ${time}`} onClick={staff}>
+          Đổi người dạy
         </Button>
       )}
     </Card>
@@ -183,6 +202,9 @@ function EditSession({ session, close }: { session: Session; close: () => void }
       <form className="space-y-4" onSubmit={onSubmit((value) => move.mutate(readSessionTime(value)))}>
         <h2 className="text-lg font-semibold">Dời sang</h2>
         <SessionTimeFields time={session} error={move.error} />
+        {session.teachers.some((teacher) => teacher.substitute) && (
+          <p>Dời xong thì người dạy của lớp dạy lại buổi này. Cần người dạy thay thì đổi lại sau khi dời.</p>
+        )}
         <ErrorNote error={move.error} fields={sessionTimeFields} />
         <SaveButtons busy={move.isPending} close={close} back="Quay lại" />
       </form>

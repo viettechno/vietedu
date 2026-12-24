@@ -96,6 +96,13 @@ export const readSessionTime = (value: (name: string) => string): SessionTime =>
   duration_minutes: Number(value('duration_minutes')),
 })
 
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+
+/** Whether two lessons of the same day are on at the same time. */
+export const overlaps = (a: SessionTime, b: SessionTime) =>
+  minutes(a.start_time) < minutes(b.start_time) + b.duration_minutes &&
+  minutes(b.start_time) < minutes(a.start_time) + a.duration_minutes
+
 export const classFields = ['name', 'subject', 'course']
 export const chosenTeachers = (teachers: TeacherInput[]) => teachers.filter((teacher) => teacher.membership_id !== '')
 

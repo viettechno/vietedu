@@ -21,7 +21,7 @@ Link đã dùng, đã hủy hoặc quá 7 ngày. [Mời lại](/bat-dau/nhan-vie
 
 ### Nghỉ Tết thì làm sao?
 
-[Hủy từng buổi](/lop/lich-hoc/#dời-hoặc-hủy-một-buổi) rơi vào kỳ nghỉ và ghi lý do. Hiện chưa hủy được nhiều buổi cùng lúc.
+Dùng [Cho nghỉ nhiều ngày](/lop/lich-hoc/#cho-nghỉ-nhiều-ngày-ví-dụ-nghỉ-tết) để hủy mọi buổi rơi vào kỳ nghỉ trong một lần.
 
 ### Lỡ hủy nhầm một buổi
 

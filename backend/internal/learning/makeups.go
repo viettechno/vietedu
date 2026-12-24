@@ -136,7 +136,7 @@ func (s *Service) changeMakeup(w http.ResponseWriter, r *http.Request,
 			return err
 		}
 
-		missed, err := findSession(ctx, tx, member, sessionID, member.Can(identity.AttendanceMark))
+		missed, err := findOwnSession(ctx, tx, member, sessionID, member.Can(identity.AttendanceMark))
 		if err != nil {
 			return err
 		}
@@ -192,7 +192,7 @@ func bookMakeup(ctx context.Context, tx pgx.Tx, member identity.Member, missed t
 	orgID, targetID := member.OrganizationID, request.SessionID
 
 	// Whoever books must be able to mark both: this shows the student to the other class.
-	target, err := findSession(ctx, tx, member, targetID, member.Can(identity.AttendanceMark))
+	target, err := findOwnSession(ctx, tx, member, targetID, member.Can(identity.AttendanceMark))
 	if err != nil {
 		return err
 	}

@@ -14,7 +14,8 @@ const session: Session = {
   id: 'b1',
   class_id: 'k1',
   class_name: 'Toán 6A',
-  teachers: ['Cô Lan'],
+  class_visible: true,
+  teachers: [{ membership_id: 'm1', display_name: 'Cô Lan', role: 'MAIN', substitute: false }],
   date: '2026-12-24',
   start_time: '08:00',
   duration_minutes: 90,
@@ -221,7 +222,17 @@ test('books a makeup for an absent student in another class, then calls it off',
       [200, sheet([absent, binh])],
     ],
     [`GET ${api}/sessions?from=2026-12-24&to=2026-12-30`]: [
-      [200, { sessions: [session, there, { ...there, id: 'b3', class_name: 'Toán 6C', status: 'CANCELLED' }] }],
+      [
+        200,
+        {
+          sessions: [
+            session,
+            there,
+            { ...there, id: 'b3', class_name: 'Toán 6C', status: 'CANCELLED' },
+            { ...there, id: 'b4', class_name: 'Dạy thay 6D', class_visible: false },
+          ],
+        },
+      ],
     ],
     [`PUT ${url}/s1/makeup`]: [
       [409, { code: 'already_in_session' }],

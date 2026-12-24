@@ -23,7 +23,7 @@ export function MakeupPicker({ missed, student, close }: { missed: Session; stud
   const [seen, setSeen] = useState(current)
   const surprise = current !== seen && !book.isPending && !book.isSuccess
   const open = sessions.data?.filter(
-    (session) => session.status !== 'CANCELLED' && session.class_id !== missed.class_id,
+    (session) => session.status !== 'CANCELLED' && session.class_visible && session.class_id !== missed.class_id,
   )
   if (surprise)
     return (

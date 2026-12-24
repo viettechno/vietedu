@@ -36,18 +36,20 @@ var (
 )
 
 type session struct {
-	ID              uuid.UUID `json:"id"`
-	ClassID         uuid.UUID `json:"class_id"`
-	ClassName       string    `json:"class_name"`
-	Teachers        []string  `json:"teachers"`
-	Date            string    `json:"date"`
-	StartTime       string    `json:"start_time"`
-	DurationMinutes int       `json:"duration_minutes"`
-	PlannedDate     string    `json:"planned_date"`
-	Status          string    `json:"status"`
-	CancelReason    string    `json:"cancel_reason"`
-	Unmarked        int       `json:"unmarked"`
-	Retired         bool      `json:"retired"`
+	ID        uuid.UUID `json:"id"`
+	ClassID   uuid.UUID `json:"class_id"`
+	ClassName string    `json:"class_name"`
+	// ClassVisible is false for someone who only teaches this lesson as a substitute.
+	ClassVisible    bool             `json:"class_visible"`
+	Teachers        []sessionTeacher `json:"teachers"`
+	Date            string           `json:"date"`
+	StartTime       string           `json:"start_time"`
+	DurationMinutes int              `json:"duration_minutes"`
+	PlannedDate     string           `json:"planned_date"`
+	Status          string           `json:"status"`
+	CancelReason    string           `json:"cancel_reason"`
+	Unmarked        int              `json:"unmarked"`
+	Retired         bool             `json:"retired"`
 }
 
 type sessionFilter struct {
@@ -61,10 +63,10 @@ func readSessions(ctx context.Context, tx pgx.Tx, member identity.Member, filter
 		SELECT s.id, s.class_id, k.name, to_char(s.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD'),
 			to_char(s.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI'),
 			(extract(epoch FROM s.ends_at - s.starts_at) / 60)::int, to_char(s.planned_date, 'YYYY-MM-DD'), s.status,
-			coalesce(s.cancel_reason, ''), `+unmarked+`, s.retired
+			coalesce(s.cancel_reason, ''), `+unmarked+`, s.retired, `+teachesClass+`
 		FROM learning.class_sessions s
-		JOIN `+visibleClasses+` k ON k.organization_id = s.organization_id AND k.id = s.class_id
-		WHERE CASE WHEN $6::uuid IS NULL
+		JOIN learning.classes k ON k.organization_id = s.organization_id AND k.id = s.class_id
+		WHERE s.organization_id = $1 AND `+teachesSession+` AND CASE WHEN $6::uuid IS NULL
 			THEN s.starts_at >= $3 AND s.starts_at < $4 AND ($5::uuid IS NULL OR s.class_id = $5) ELSE s.id = $6 END
 		ORDER BY s.starts_at, lower(k.name), s.id`,
 		member.OrganizationID, taughtClasses(member), filter.from, dayAfter(filter.to), filter.classID, filter.sessionID)
@@ -73,9 +75,9 @@ func readSessions(ctx context.Context, tx pgx.Tx, member identity.Member, filter
 	}
 
 	sessions, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (session, error) {
-		found := session{Teachers: []string{}}
+		found := session{Teachers: []sessionTeacher{}}
 		err := row.Scan(&found.ID, &found.ClassID, &found.ClassName, &found.Date, &found.StartTime, &found.DurationMinutes,
-			&found.PlannedDate, &found.Status, &found.CancelReason, &found.Unmarked, &found.Retired)
+			&found.PlannedDate, &found.Status, &found.CancelReason, &found.Unmarked, &found.Retired, &found.ClassVisible)
 
 		return found, err
 	})
@@ -88,70 +90,30 @@ func readSessions(ctx context.Context, tx pgx.Tx, member identity.Member, filter
 		return nil, err
 	}
 
-	taught, err := readTaught(ctx, tx, member.OrganizationID, sessions)
+	own, err := readSessionTeachers(ctx, tx, member.OrganizationID, sessions)
 	if err != nil {
 		return nil, err
 	}
 
 	for i := range sessions {
-		if sessions[i].Status == sessionDone {
-			sessions[i].Teachers = append(sessions[i].Teachers, taught[sessions[i].ID]...)
+		if of := own[sessions[i].ID]; len(of) > 0 {
+			sessions[i].Teachers = of
 
 			continue
 		}
 
+		// Nobody taught the class when the lesson was marked.
+		if sessions[i].Status == sessionDone {
+			continue
+		}
+
 		for _, teacher := range teachers[sessions[i].ClassID] {
-			sessions[i].Teachers = append(sessions[i].Teachers, teacher.DisplayName)
+			sessions[i].Teachers = append(sessions[i].Teachers,
+				sessionTeacher{teacherInput: teacher.teacherInput, DisplayName: teacher.DisplayName})
 		}
 	}
 
 	return sessions, nil
-}
-
-// readTaught returns the names of who taught the completed ones of sessions,
-// main teachers first.
-func readTaught(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, sessions []session) (map[uuid.UUID][]string, error) {
-	done := []uuid.UUID{}
-
-	for _, found := range sessions {
-		if found.Status == sessionDone {
-			done = append(done, found.ID)
-		}
-	}
-
-	names := map[uuid.UUID][]string{}
-	if len(done) == 0 {
-		return names, nil
-	}
-
-	colleagues, err := identity.Colleagues(ctx, tx, orgID)
-	if err != nil {
-		return nil, err
-	}
-
-	called := make(map[uuid.UUID]string, len(colleagues))
-	for _, colleague := range colleagues {
-		called[colleague.MembershipID] = colleague.DisplayName
-	}
-
-	rows, err := tx.Query(ctx, `
-		SELECT session_id, membership_id FROM learning.session_teachers
-		WHERE organization_id = $1 AND session_id = ANY ($2) ORDER BY role <> 'MAIN', membership_id`, orgID, done)
-	if err != nil {
-		return nil, fmt.Errorf("list session teachers: %w", err)
-	}
-
-	var sessionID, membershipID uuid.UUID
-
-	if _, err := pgx.ForEachRow(rows, []any{&sessionID, &membershipID}, func() error {
-		names[sessionID] = append(names[sessionID], called[membershipID])
-
-		return nil
-	}); err != nil {
-		return nil, fmt.Errorf("list session teachers: %w", err)
-	}
-
-	return names, nil
 }
 
 func readSession(ctx context.Context, tx pgx.Tx, member identity.Member, id uuid.UUID) (session, error) {

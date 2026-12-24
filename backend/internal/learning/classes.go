@@ -662,6 +662,10 @@ func (s *Service) handleUpdateClass(w http.ResponseWriter, r *http.Request) erro
 			if err := setTeachers(ctx, tx, orgID, id, *request.Teachers); err != nil {
 				return err
 			}
+
+			if err := forgetFormerTeachers(ctx, tx, orgID, id, s.Now()); err != nil {
+				return err
+			}
 		}
 
 		return audit.Record(ctx, tx, audit.Entry{

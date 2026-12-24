@@ -5,7 +5,7 @@ description: Xem lịch theo tuần, dời hoặc hủy một buổi, thêm bu�
 
 ## Xem lịch
 
-Ở trang chính, bấm **Lịch học và điểm danh**. Dùng hai mũi tên để đổi tuần và ô **Lớp** để xem riêng một lớp. Giáo viên chỉ thấy lớp mình dạy.
+Ở trang chính, bấm **Lịch học và điểm danh**. Dùng hai mũi tên để đổi tuần và ô **Lớp** để xem riêng một lớp. Giáo viên chỉ thấy lớp mình dạy và buổi mình dạy thay.
 
 ![Lịch học trong tuần](../../../assets/lop/lich-hoc/01-lich-tuan.png)
 
@@ -27,6 +27,17 @@ Buổi đã hủy không lấy lại được, chỉ thêm được buổi khác
 :::
 
 Buổi đã điểm danh thì không dời hay hủy được nữa. Nếu điểm danh nhầm buổi, hãy bỏ hết điểm danh của buổi đó trước.
+
+## Đổi người dạy một buổi
+
+Khi giáo viên bận, bạn xếp người khác dạy thay riêng buổi đó, người dạy của lớp giữ nguyên.
+
+1. Tìm buổi đó trong lịch và bấm **Đổi người dạy**.
+2. Chọn người dạy thay ở ô **Người thứ 1** rồi bấm **Lưu**. Phần mềm nhắc nếu người đó đã có buổi khác trùng giờ.
+
+Người dạy thay thấy buổi này trong lịch của mình, xem được danh sách học sinh và điểm danh, nhưng không mở được trang lớp và không thấy liên hệ của phụ huynh. Buổi được tính cho người dạy thay.
+
+Buổi đã điểm danh vẫn đổi được, ví dụ khi quên ghi người dạy thay. Muốn bỏ dạy thay, chọn lại giáo viên của lớp. Nếu bạn dời buổi, người dạy của lớp dạy lại buổi đó.
 
 ## Cho nghỉ nhiều ngày, ví dụ nghỉ Tết
 

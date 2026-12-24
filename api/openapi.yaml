@@ -812,6 +812,29 @@ paths:
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
         "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/sessions/{sessionId}/teachers:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setSessionTeachers
+      summary: Đổi người dạy của riêng một buổi, kể cả buổi đã điểm danh. Người dạy của lớp không đổi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SessionTeachersRequest" }
+      responses:
+        "200":
+          description: Đã đổi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
   /v1/organizations/{organizationId}/session-cancellations:
     parameters:
       - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2321,14 +2344,28 @@ components:
           items: { type: string, format: uuid }
           description: Các buổi người dùng đang thấy. Có buổi đã điểm danh, đã hủy hoặc không còn thì server trả sessions_changed
         reason: { type: string, minLength: 1, maxLength: 200 }
+    SessionTeachersRequest:
+      type: object
+      required: [teachers]
+      properties:
+        teachers: { type: array, minItems: 1, maxItems: 10, items: { $ref: "#/components/schemas/TeacherInput" } }
+    SessionTeacher:
+      type: object
+      required: [membership_id, display_name, role, substitute]
+      properties:
+        membership_id: { type: string, format: uuid }
+        display_name: { type: string }
+        role: { $ref: "#/components/schemas/TeacherRole" }
+        substitute: { type: boolean, description: "Dạy thay: không dạy lớp này, chỉ xem và điểm danh được buổi này" }
     Session:
       type: object
-      required: [id, class_id, class_name, teachers, date, start_time, duration_minutes, planned_date, status, cancel_reason, unmarked, retired]
+      required: [id, class_id, class_name, class_visible, teachers, date, start_time, duration_minutes, planned_date, status, cancel_reason, unmarked, retired]
       properties:
         id: { type: string, format: uuid }
         class_id: { type: string, format: uuid }
         class_name: { type: string }
-        teachers: { type: array, items: { type: string }, description: "Tên người dạy, dạy chính trước. Buổi COMPLETED giữ người dạy lúc điểm danh, buổi khác theo lớp" }
+        class_visible: { type: boolean, description: "false khi người xem chỉ dạy thay buổi này, nên không mở được trang của lớp" }
+        teachers: { type: array, items: { $ref: "#/components/schemas/SessionTeacher" }, description: "Dạy chính trước. Buổi đã điểm danh giữ người dạy lúc đó, buổi có người dạy thay giữ người đã xếp, buổi khác theo lớp" }
         date: { $ref: "#/components/schemas/Date" }
         start_time: { $ref: "#/components/schemas/TimeOfDay" }
         duration_minutes: { type: integer }

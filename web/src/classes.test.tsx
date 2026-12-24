@@ -50,7 +50,8 @@ const buoi: Session = {
   id: 'b1',
   class_id: 'k1',
   class_name: 'Toán 6A',
-  teachers: ['Cô Lan'],
+  class_visible: true,
+  teachers: [{ membership_id: 'm1', display_name: 'Cô Lan', role: 'MAIN', substitute: false }],
   date: '2026-12-24',
   start_time: '18:00',
   duration_minutes: 90,
@@ -285,6 +286,50 @@ test('the calendar shows a week, and a session can be canceled with a reason', a
 
   press('Tuần sau')
   expect(await screen.findByText('Tuần này không có buổi học.')).toBeInTheDocument()
+})
+
+test('someone else teaches one lesson, with a warning when they are busy', async () => {
+  const week = `GET ${api}/sessions?from=2026-12-21&to=2026-12-27`
+  const mine = { membership_id: 'm0', display_name: 'An', role: 'MAIN' } as const
+  const busy: Session = {
+    ...buoi,
+    id: 'b2',
+    class_name: 'Văn 7',
+    start_time: '19:00',
+    teachers: [{ ...mine, substitute: false }],
+  }
+  const calls = serve({
+    ...signedIn,
+    [`GET ${api}/classes`]: [[200, { classes: [toan] }]],
+    [`GET ${api}/class-options`]: [[200, options]],
+    [week]: [
+      [200, { sessions: [buoi] }],
+      [200, { sessions: [{ ...buoi, teachers: [{ ...mine, substitute: true }] }] }],
+    ],
+    [`GET ${api}/sessions?from=2026-12-24&to=2026-12-24`]: [[200, { sessions: [buoi, busy] }]],
+    [`PUT ${api}/sessions/b1/teachers`]: [[200, buoi]],
+  })
+  open('/noi-day/c1/lich')
+  fireEvent.click(await screen.findByRole('button', { name: 'Đổi người dạy: Toán 6A, 18:00–19:30' }))
+  await screen.findByRole('option', { name: 'An' })
+  expect(screen.queryByText(/đã có buổi/)).not.toBeInTheDocument()
+  type('Người thứ 1', 'm0')
+  expect(await screen.findByText(/An đã có buổi 19:00–20:30 của lớp Văn 7/)).toBeInTheDocument()
+  press('Lưu')
+  expect(await screen.findByText('An (dạy thay)')).toBeInTheDocument()
+  expect(bodies(calls, 'PUT')).toEqual([{ teachers: [{ membership_id: 'm0', role: 'MAIN' }] }])
+})
+
+test('a substitute marks the lesson but cannot open the class', async () => {
+  serve({
+    'GET /v1/me': [[200, me({ ...center, role: 'TEACHER', permissions: ['class.view_own', 'attendance.mark_own'] })]],
+    [`GET ${api}/classes`]: [[200, { classes: [] }]],
+    [`GET ${api}/sessions?from=2026-12-21&to=2026-12-27`]: [[200, { sessions: [{ ...buoi, class_visible: false }] }]],
+  })
+  open('/noi-day/c1/lich')
+  expect(await screen.findByRole('link', { name: /^Điểm danh: Toán 6A/ })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Toán 6A' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Đổi người dạy/ })).not.toBeInTheDocument()
 })
 
 test('teachers can look at a class but not change it', async () => {
