@@ -15,7 +15,7 @@ Danh sách không gồm:
 - Em vắng không phép. Vẫn xếp bù được theo các bước bên dưới.
 - Lớp thu theo gói buổi, vì buổi vắng không bị trừ.
 - Buổi vắng có phép đã được giảm học phí tháng.
-- Buổi hủy mà lớp đã có buổi thêm lẻ thay cho.
+- Buổi hủy mà lớp đã có buổi thêm lẻ thay cho, và buổi thêm lẻ bị hủy.
 - Em đã nghỉ hoặc chuyển khỏi lớp.
 
 Riêng em có lượt học bù tự bị bỏ thì luôn hiện, kể cả khi thuộc các trường hợp trên. Phụ huynh đã từ chối hoặc rút đồng ý thì em không có nút **Xếp học bù**.
@@ -50,7 +50,9 @@ Lượt học bù tự bị bỏ khi buổi bù bị hủy, hoặc khi em vào h
 ![Thông báo có lượt học bù bị bỏ ở trang chính](../../../assets/diem-danh/hoc-bu/03-thong-bao.png)
 ![Danh sách còn nợ buổi bù, có một em bị bỏ lượt bù](../../../assets/diem-danh/hoc-bu/04-con-no-buoi-bu.png)
 
-Tắt thông báo không xóa buổi còn nợ. Nếu bạn tự bấm **Bỏ học bù** thì không có thông báo.
+Nếu phụ huynh muốn học bù buổi khác, hãy xếp trước khi bấm **Đã báo phụ huynh**. Em chỉ có tên nhờ lượt bù bị bỏ, chẳng hạn em vắng không phép, sẽ ra khỏi danh sách khi bạn tắt thông báo. Các em khác vẫn còn trong danh sách.
+
+Nếu bạn tự bấm **Bỏ học bù** thì không có thông báo.
 
 ## Học bù và học phí
 

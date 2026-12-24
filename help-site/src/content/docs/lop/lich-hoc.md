@@ -23,7 +23,7 @@ Tìm buổi đó trong lịch và bấm **Dời hoặc hủy**.
 ![Dời buổi sang ngày khác, hoặc hủy buổi kèm lý do](../../../assets/lop/lich-hoc/02-doi-hoac-huy.png)
 
 :::caution
-Buổi đã hủy không lấy lại được, chỉ thêm được buổi khác. Hủy buổi cũng không giảm học phí tháng hoặc khóa: trung tâm thêm một buổi khác, hoặc [xếp học bù](/diem-danh/hoc-bu/) cho các em. Các em chưa được bù nằm trong danh sách [còn nợ buổi bù](/diem-danh/hoc-bu/#xem-ai-còn-nợ-buổi-bù).
+Buổi đã hủy không lấy lại được, chỉ thêm được buổi khác. Hủy buổi cũng không giảm học phí tháng hoặc khóa: trung tâm thêm một buổi khác, hoặc [xếp học bù](/diem-danh/hoc-bu/) cho các em. Xem các em cần học bù ở danh sách [còn nợ buổi bù](/diem-danh/hoc-bu/#xem-ai-còn-nợ-buổi-bù); danh sách này không tính buổi thêm lẻ bị hủy.
 :::
 
 Buổi đã điểm danh thì không dời hay hủy được nữa. Nếu điểm danh nhầm buổi, hãy bỏ hết điểm danh của buổi đó trước.
