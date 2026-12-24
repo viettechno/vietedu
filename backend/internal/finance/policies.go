@@ -400,6 +400,19 @@ func (t terms) equal(other terms) bool {
 		t.CourseSessions == other.CourseSessions && t.OnLeaving == other.OnLeaving && slices.Equal(t.Installments, other.Installments)
 }
 
+// takesOff reports whether the charge of a month is reduced for one more excused
+// lesson, which it then counts. Those since it was issued wait for the accountant,
+// who can also decline to take them off.
+func (c *charge) takesOff() bool {
+	if !c.calculation.ReducesExcused {
+		return false
+	}
+
+	c.calculation.Excused--
+
+	return c.declined == nil || c.calculation.Excused >= 0
+}
+
 // Settled reports which missed lessons are not owed to a student: those of a
 // package stay in it, and an excused one can make a month cheaper instead.
 func (s *Service) Settled(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, lessons []learning.MissedLesson) ([]bool, error) {
@@ -423,17 +436,17 @@ func (s *Service) Settled(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, lesso
 		month      string
 	}
 
-	issued := make(map[enrolledMonth]bool, len(charges)) // whether excused lessons were taken off
-	for _, c := range charges {
-		issued[enrolledMonth{c.enrollmentID, c.month}] = c.calculation.ReducesExcused
+	issued := make(map[enrolledMonth]*charge, len(charges))
+	for i, c := range charges {
+		issued[enrolledMonth{c.enrollmentID, c.month}] = &charges[i]
 	}
 
 	settled := make([]bool, len(lessons))
 
 	for i, lesson := range lessons {
 		// The class can be charged in another way since.
-		if reduced, ok := issued[enrolledMonth{lesson.EnrollmentID, lesson.Month}]; ok {
-			settled[i] = lesson.Excused && reduced
+		if c := issued[enrolledMonth{lesson.EnrollmentID, lesson.Month}]; c != nil {
+			settled[i] = lesson.Excused && c.takesOff()
 
 			continue
 		}

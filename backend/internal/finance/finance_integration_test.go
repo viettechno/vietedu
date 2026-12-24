@@ -686,6 +686,12 @@ func TestCorrections(t *testing.T) {
 	assert.Equal(t, []int64{0, 100_000}, numbers(of, "owed", "credit"))
 	assert.Empty(t, p.tasks()["changed"])
 
+	// So that lesson is owed instead, and the one that was taken off is not.
+	owing := items(p.get("/owed-makeups")["students"])
+	require.Len(t, owing, 1)
+	require.Len(t, items(owing[0]["lessons"]), 1)
+	assert.Equal(t, sessions[1], items(owing[0]["lessons"])[0]["session_id"])
+
 	// Back again: they came both times. What was kept does not add up to more than the fee.
 	p.mark(sessions[0], an, "PRESENT")
 	p.mark(sessions[1], an, "PRESENT")

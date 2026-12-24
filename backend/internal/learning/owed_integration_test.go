@@ -101,6 +101,8 @@ func TestOwedMakeups(t *testing.T) {
 	}
 
 	assert.Empty(t, p.owed())
+	p.enroll(mine, date(0), an)
+	assert.Contains(t, p.owed(), owes+", missed 6B", "back again")
 }
 
 func TestDroppedMakeup(t *testing.T) {

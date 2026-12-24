@@ -82,7 +82,7 @@ const droppedFrom = `(SELECT json_build_object('session_id', m.id, 'class_name',
 
 // readMissed lists the lessons since a day that students missed and do not make
 // up for, by student and time. Who has left the class or is archived is owed
-// nothing, but whoever left can still expect a makeup that was dropped.
+// nothing, unless they are back in it, but whoever left can still expect a makeup that was dropped.
 func readMissed(ctx context.Context, tx pgx.Tx, member identity.Member, since time.Time) ([]owedLesson, error) {
 	var teacher *uuid.UUID
 	if !member.Can(identity.AttendanceView) {
@@ -101,7 +101,9 @@ func readMissed(ctx context.Context, tx pgx.Tx, member identity.Member, since ti
 		WHERE s.organization_id = $1 AND s.starts_at >= $3 AND v.archived_at IS NULL
 		  -- Whoever left as of an earlier day keeps the marks they have.
 		  AND CASE WHEN a.status <> 'NOT_MARKED' THEN e.id = a.enrollment_id ELSE `+attendsOn(sessionDay)+` END
-		  AND (NOT (e.status = 'WITHDRAWN' AND e.ends_on < `+sqlToday+`) OR EXISTS (SELECT FROM learning.attendance_records x
+		  AND (NOT (e.status = 'WITHDRAWN' AND e.ends_on < `+sqlToday+`) OR EXISTS (SELECT FROM learning.enrollments n
+			WHERE n.organization_id = e.organization_id AND n.class_id = e.class_id AND n.student_id = e.student_id
+			  AND n.status IN ('ACTIVE', 'SUSPENDED')) OR EXISTS (SELECT FROM learning.attendance_records x
 			WHERE x.organization_id = s.organization_id AND x.dropped_makeup_for = s.id AND x.student_id = v.id))
 		  AND a.makeup_for_session_id IS NULL
 		  AND ((s.status = 'CANCELLED' AND NOT s.retired) OR a.status IN ('ABSENT', 'EXCUSED'))
