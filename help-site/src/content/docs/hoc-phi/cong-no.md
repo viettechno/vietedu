@@ -34,4 +34,6 @@ Số tiền ban đầu, người điều chỉnh và lý do luôn được giữ
 
 ## Số dư là gì?
 
-Khi giảm nhiều hơn số em còn nợ, phần đã đóng dư ra được ghi thành số dư của em. Hệ thống không tự hoàn tiền mặt.
+Khi giảm nhiều hơn số em còn nợ, phần đã đóng dư ra được ghi thành số dư của em. Em đóng dư cũng vậy.
+
+Số dư không tự trừ vào khoản mới, bạn [bấm nút để dùng](/hoc-phi/ghi-tien/#dùng-số-dư). Phần mềm chưa ghi được việc hoàn tiền mặt.
