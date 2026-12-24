@@ -24,4 +24,6 @@ Dùng khi em không còn học ở trung tâm. Nếu em chỉ nghỉ một lớp
 1. Cho em [nghỉ hết các lớp](/lop/chuyen-lop-tam-nghi/) đang học trước.
 2. Mở hồ sơ, bấm **Ngừng học**, rồi **Xác nhận ngừng học**.
 
+![Hỏi lại trước khi cho một em ngừng học](../../../assets/hoc-sinh/ho-so/02-ngung-hoc.png)
+
 Hồ sơ không bị xóa. Em nằm trong danh sách **Đã ngừng**. Khi em quay lại, mở hồ sơ và bấm **Cho học lại**.

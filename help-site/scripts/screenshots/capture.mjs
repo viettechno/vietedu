@@ -102,6 +102,12 @@ const api = `/v1/organizations/${id}`
   const visitor = await person()
   await visitor.open('/dang-nhap')
   await shot(visitor.page, 'bat-dau/tai-khoan/02-dang-nhap')
+  await visitor.open('/quen-mat-khau')
+  await visitor.page.getByLabel('Email').fill('ha@example.com')
+  await shot(visitor.page, 'bat-dau/tai-khoan/03-quen-mat-khau')
+  await visitor.open('/dat-lai-mat-khau')
+  await visitor.page.getByLabel('Mật khẩu mới').fill(password)
+  await shot(visitor.page, 'bat-dau/tai-khoan/04-mat-khau-moi')
   await visitor.context.close()
 }
 
@@ -194,6 +200,10 @@ for (const [index, [full_name, birth_date, parent, relation, decision]] of peopl
   await page.getByLabel('Trả lời qua').selectOption('MESSAGE')
   await page.getByLabel('Bằng chứng ở đâu').fill('Tin nhắn Zalo của cô Hà')
   await shot(page, 'hoc-sinh/dong-y-phu-huynh/02-ghi-cau-tra-loi', { from: heading(page, 'Ghi lại câu trả lời') })
+
+  await open(`${home}/hoc-sinh/${students['Hoàng Tuấn Dũng']}`)
+  await button(page, 'Ngừng học').click()
+  await shot(page, 'hoc-sinh/ho-so/02-ngung-hoc', { height: 520 })
 }
 
 // ---------------------------------------------------------------- Classes and lessons
@@ -343,6 +353,9 @@ for (const lesson of past(luyen)) await markLesson(lesson)
   await open(`${home}/lop/${toan6a.id}`)
   await button(page, 'Thay đổi: Phạm Thảo Chi').click()
   await shot(page, 'lop/chuyen-lop-tam-nghi/01-thay-doi', { height: 640 })
+  await open(`${home}/lop/${toan6a.id}`)
+  await button(page, 'Kết thúc lớp').click()
+  await shot(page, 'lop/ket-thuc-lop/01-ket-thuc-lop')
 }
 
 // ---------------------------------------------------------------- Tuition
