@@ -8,7 +8,8 @@ const html = readFileSync(join(root, 'dist/index.html'), 'utf8')
 const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map(([, href]) => href)
 
 const broken = hrefs.filter((href) => {
-  if (href.startsWith('#')) return !html.includes(`id="${href.slice(1)}"`)
+  const section = href.match(/^\/?#(.+)/)?.[1]
+  if (section) return !html.includes(`id="${section}"`)
   if (!href.startsWith(product.guide)) return false
   const path = href.slice(product.guide.length).replace(/^\/|\/$/g, '') || 'index'
   return !['.md', '.mdx'].some((end) => existsSync(join(root, '../help-site/src/content/docs', path + end)))

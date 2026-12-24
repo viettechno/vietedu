@@ -11,7 +11,7 @@ make lint-landing build-landing    # kiểm tra và build, báo lỗi nếu có 
 
 Mọi thứ cần đổi nằm ở `src/product.mjs`:
 
-- `name`: tên sản phẩm. Không viết tên này ở chỗ khác trong `src`, `make lint-landing` sẽ báo lỗi.
+- `name`: tên sản phẩm. Không viết tên này ở chỗ khác trong `src`, `make lint-landing` sẽ báo lỗi. Ứng dụng (`web`, email của backend) và trang hướng dẫn đang ghi VietEdu, nên khi chốt tên phải đổi cả ở đó trước khi đăng trang này.
 - `site`: địa chỉ của trang, khi có tên miền.
 - `signupUrl`: địa chỉ đăng ký dùng thử. Để `null` thì trang không có nút đăng ký và ghi là chưa mở.
 - `indexed`: đang là `false` nên Google không liệt kê trang.
