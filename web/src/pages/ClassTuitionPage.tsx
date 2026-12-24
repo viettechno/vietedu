@@ -273,7 +273,10 @@ function EditEnrollment({
             />
           </>
         )}
-        <p className="text-sm text-slate-600">Chỉ áp dụng cho các khoản phát hành sau này.</p>
+        <p className="text-sm text-slate-600">
+          Chỉ áp dụng cho các khoản phát hành sau này. Muốn giảm khoản đã phát hành, ví dụ gói buổi hoặc học phí khóa
+          tạo lúc ghi danh, hãy mở khoản đó trong học phí của em và bấm Điều chỉnh.
+        </p>
         <ErrorNote
           error={save.error}
           fields={kind === 'none' ? [] : ['discount_percent', 'discount_amount', 'discount_reason', 'discount_until']}

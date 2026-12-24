@@ -31,7 +31,9 @@ type charge struct {
 	original     int64
 	adjusted     int64
 	recalculated int64
-	credited     int64 // paid, then moved to the credit of the student
+	declined     *int64 // a recalculated amount that someone chose not to charge
+	settled      bool   // what was not used of a course has been given back
+	credited     int64  // paid, then moved to the credit of the student
 	paid         int64
 }
 
@@ -57,7 +59,7 @@ type chargeFilter struct {
 func readCharges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, filter chargeFilter) ([]charge, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT r.id, r.student_id, r.enrollment_id, r.package_id, r.kind, coalesce(to_char(p.month, 'YYYY-MM'), ''), r.calculation,
-			to_char(r.due_on, 'YYYY-MM-DD'), r.original_amount, r.adjusted_amount, r.recalculated_by,
+			to_char(r.due_on, 'YYYY-MM-DD'), r.original_amount, r.adjusted_amount, r.recalculated_by, r.declined_amount, r.settled_at IS NOT NULL,
 			(SELECT coalesce(sum(delta), 0)::bigint FROM finance.student_credit_entries c
 				WHERE c.organization_id = r.organization_id AND c.receivable_id = r.id), r.paid_amount
 		FROM finance.receivables r
@@ -75,7 +77,7 @@ func readCharges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, filter chargeF
 		var c charge
 
 		return c, row.Scan(&c.ID, &c.studentID, &c.enrollmentID, &c.packageID, &c.kind, &c.month, &c.calculation, &c.dueOn,
-			&c.original, &c.adjusted, &c.recalculated, &c.credited, &c.paid)
+			&c.original, &c.adjusted, &c.recalculated, &c.declined, &c.settled, &c.credited, &c.paid)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read charges: %w", err)

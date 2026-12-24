@@ -108,6 +108,7 @@ type EnrollmentTuition struct {
 	OwnPolicy    *uuid.UUID // nil: that of the class
 	ClassPolicy  *uuid.UUID
 	PeriodDay    int  // on which the months of the class begin
+	Transferred  bool // left for another class
 	Over         bool // its last day has passed, or it never had one
 }
 
@@ -153,7 +154,7 @@ func EnrollmentTuitions(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, filter 
 	rows, err := tx.Query(ctx, `
 		SELECT v.id, v.code, v.full_name, `+consentOf("v")+`, coalesce(e.discount_percent, 0), coalesce(e.discount_amount, 0),
 			coalesce(e.discount_reason, ''), coalesce(to_char(e.discount_until, 'YYYY-MM-DD'), ''),
-			e.id, k.id, k.branch_id, k.name, e.status, e.policy_id, k.default_policy_id, k.tuition_day,
+			e.id, k.id, k.branch_id, k.name, e.status, e.policy_id, k.default_policy_id, k.tuition_day, e.transferred,
 			e.status IN ('COMPLETED', 'WITHDRAWN') AND coalesce(e.ends_on < `+sqlToday+`, true)
 		FROM learning.enrollments e
 		JOIN learning.students v ON v.organization_id = e.organization_id AND v.id = e.student_id
@@ -168,7 +169,7 @@ func EnrollmentTuitions(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, filter 
 		var e EnrollmentTuition
 
 		return e, row.Scan(&e.ID, &e.Code, &e.FullName, &e.Consent, &e.Percent, &e.Amount, &e.Reason, &e.Until,
-			&e.EnrollmentID, &e.ClassID, &e.BranchID, &e.ClassName, &e.Status, &e.OwnPolicy, &e.ClassPolicy, &e.PeriodDay, &e.Over)
+			&e.EnrollmentID, &e.ClassID, &e.BranchID, &e.ClassName, &e.Status, &e.OwnPolicy, &e.ClassPolicy, &e.PeriodDay, &e.Transferred, &e.Over)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read enrollments to charge: %w", err)
@@ -289,6 +290,18 @@ func LessonsHad(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, enrollments []u
 
 // LessonsMissed counts the lessons that took place before each student joined.
 func LessonsMissed(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, enrollments []uuid.UUID) (map[uuid.UUID]int64, error) {
+	var last time.Time
+	if err := tx.QueryRow(ctx, `
+		SELECT coalesce(max(starts_on), current_date) FROM learning.enrollments WHERE organization_id = $1 AND id = ANY ($2)`,
+		orgID, enrollments).Scan(&last); err != nil {
+		return nil, fmt.Errorf("find last start: %w", err)
+	}
+
+	// Someone may join on a day that nobody has looked at yet.
+	if err := extendSessions(ctx, tx, orgID, last); err != nil {
+		return nil, err
+	}
+
 	return countLessons(ctx, tx, `
 		SELECT e.id, count(*) FROM learning.enrollments e
 		JOIN learning.class_sessions s ON s.organization_id = e.organization_id AND s.class_id = e.class_id
@@ -331,9 +344,10 @@ const (
 	// periodLessons counts the lessons of a month. One that the center canceled is
 	// made up and never taken off, so it counts until a lesson is added for it.
 	// Lessons outside of the weekly schedule have no planned_time.
-	periodLessons = `count(*) FILTER (WHERE s.status <> 'CANCELLED') + greatest(0,
+	periodLessons = heldLessons + ` + greatest(0,
 		count(*) FILTER (WHERE s.status = 'CANCELLED' AND s.planned_time IS NOT NULL)
 		- count(*) FILTER (WHERE s.status <> 'CANCELLED' AND s.planned_time IS NULL))`
+	heldLessons = `count(*) FILTER (WHERE s.status <> 'CANCELLED')`
 )
 
 // EnrollmentMonth counts the lessons of an enrollment in a month of its class.
@@ -349,7 +363,9 @@ type EnrollmentMonth struct {
 func EnrollmentMonths(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, from, to time.Time) ([]EnrollmentMonth, error) {
 	// A make-up lesson counts from when it is booked until the student misses it.
 	rows, err := tx.Query(ctx, `
-		SELECT e.id, `+periodMonth+`, `+periodLessons+`,
+		SELECT e.id, `+periodMonth+`,
+			-- Who has left does not come to a lesson that is made up later.
+			CASE WHEN e.status = 'WITHDRAWN' THEN `+heldLessons+` ELSE `+periodLessons+` END,
 			count(*) FILTER (WHERE s.status <> 'CANCELLED' AND a.status = 'EXCUSED' AND NOT EXISTS (
 				SELECT FROM learning.attendance_records m
 				WHERE m.organization_id = e.organization_id AND m.student_id = e.student_id AND m.makeup_for_session_id = s.id
@@ -359,7 +375,7 @@ func EnrollmentMonths(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, from, to 
 		JOIN learning.class_sessions s ON s.organization_id = e.organization_id AND s.class_id = e.class_id
 		LEFT JOIN learning.attendance_records a ON a.organization_id = s.organization_id AND a.session_id = s.id AND a.enrollment_id = e.id
 		WHERE e.organization_id = $1 AND s.planned_date BETWEEN $2 AND $3 AND `+attendsOn(sessionDay)+`
-		GROUP BY 1, 2`, orgID, from, to)
+		GROUP BY e.organization_id, e.id, 2`, orgID, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("count lessons of months: %w", err)
 	}

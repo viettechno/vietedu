@@ -124,6 +124,7 @@ func (s *Service) setClass(ctx context.Context, tx pgx.Tx, member identity.Membe
 	}
 
 	all, affected := []uuid.UUID{}, []uuid.UUID{}
+	replaced := before.PolicyID != nil && (request.PolicyID == nil || *request.PolicyID != *before.PolicyID)
 
 	for _, enrollment := range enrollments {
 		all = append(all, enrollment.EnrollmentID)
@@ -131,6 +132,14 @@ func (s *Service) setClass(ctx context.Context, tx pgx.Tx, member identity.Membe
 		// Someone with a policy of their own, or who has left, is not affected.
 		if enrollment.OwnPolicy == nil && !enrollment.Over {
 			affected = append(affected, enrollment.EnrollmentID)
+		}
+
+		// Who has left keeps the policy they were charged by.
+		if enrollment.OwnPolicy == nil && enrollment.Over && replaced {
+			if err := learning.SetEnrollmentTuition(
+				ctx, tx, orgID, enrollment.EnrollmentID, before.PolicyID, enrollment.Discount); err != nil {
+				return err
+			}
 		}
 	}
 

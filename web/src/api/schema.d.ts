@@ -1736,10 +1736,10 @@ export interface components {
             /** @enum {string} */
             method: "PACKAGE" | "COURSE";
             /**
-             * @description LEFT là em đã nghỉ, EXPIRED là gói quá hạn mà còn buổi, OPEN là em vẫn đang học
+             * @description LEFT là em đã nghỉ hoặc chuyển lớp, EXPIRED là gói quá hạn mà còn buổi, OPEN là em vẫn đang học, KEPT là em nghỉ giữa khóa mà cách tính chọn không trả lại: trung tâm vẫn trả riêng được
              * @enum {string}
              */
-            reason: "LEFT" | "EXPIRED" | "OPEN";
+            reason: "LEFT" | "EXPIRED" | "OPEN" | "KEPT";
             /** @description Hạn của gói cũ nhất còn buổi. Rỗng là không có hạn */
             expires_on: string;
             /** @description Số buổi của các gói còn buổi hoặc của khóa */

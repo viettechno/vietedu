@@ -64,6 +64,11 @@ export function Settle({ of }: { of: Settlement }) {
         Đã học {of.had}/{of.sessions} buổi, phần chưa học là {money(of.amount)}.
         {of.reason === 'EXPIRED' && ` Gói hết hạn ngày ${showDate(of.expires_on)}.`}
       </p>
+      {of.reason === 'KEPT' && (
+        <p className="text-sm text-slate-600">
+          Cách tính của khóa là không trả lại khi nghỉ giữa khóa. Nếu muốn, bạn vẫn trả lại riêng cho em được.
+        </p>
+      )}
       <ErrorNote error={settle.error} />
       {confirming ? (
         <>

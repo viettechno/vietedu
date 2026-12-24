@@ -207,6 +207,8 @@ Module `finance`, migration `000007_tuition`. Công thức ở PRD mục 6.4; c�
 - **Chốt kỳ:** xem bản nháp rồi phát hành, mỗi em một phiếu gồm mọi lớp và nợ cũ đến hạn. Chạy lại chỉ thêm em còn thiếu (TUI-01). Buổi chưa điểm danh chỉ cảnh báo (ATT-01).
 - **Lệch sau khi phát hành** (ATT-03): hệ thống tính lại các tháng của 12 tháng gần nhất mỗi khi mở danh sách việc, không ghi gì cho tới khi người dùng đổi hoặc giữ nguyên.
 - **Gói buổi:** gói đầu tạo khi ghi danh có hiệu lực, các gói sau do người dùng bấm khi còn ít buổi (`package_low_threshold`, mặc định 2). Hạn đóng là hôm trước buổi mà gói mới bắt đầu trả. Gói quá hạn chỉ được nhắc, không tự mất buổi. Em nghỉ khi đang học vượt gói thì chỉ thu đúng số buổi vượt.
+- **Nghỉ giữa khóa:** cách tính chọn trả lại thì em hiện trong danh sách việc; chọn không trả lại (mặc định) thì chỉ có nút trả lại riêng ở học phí của em. Chuyển sang lớp khác luôn được nhắc trả phần chưa học, vì lớp mới đã thu số buổi còn lại.
+- **Giảm giá** đặt sau khi ghi danh không áp dụng cho gói đầu hoặc học phí khóa đã tạo lúc ghi danh; kế toán giảm khoản đó bằng điều chỉnh có lý do.
 - **Giảm và trả lại tiền:** trừ vào phần còn nợ trước bằng dòng điều chỉnh, phần đã đóng thì vào số dư (`student_credit_entries`), trỏ về khoản cũ và có lý do. Không sửa thanh toán đã có.
 - **Chưa có:** VietQR, xác nhận tiền, dùng số dư để trừ vào phiếu mới, hoàn tiền mặt, soạn tin nhắc; nhập nợ và số buổi đầu kỳ; cảnh báo chưa đóng tiền ở màn hình điểm danh; chuyển buổi còn lại sang lớp khác.
 

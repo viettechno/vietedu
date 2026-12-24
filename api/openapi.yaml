@@ -2063,7 +2063,7 @@ components:
             class_id: { type: string, format: uuid }
             class_name: { type: string }
             method: { type: string, enum: [PACKAGE, COURSE] }
-            reason: { type: string, enum: [LEFT, EXPIRED, OPEN], description: "LEFT là em đã nghỉ, EXPIRED là gói quá hạn mà còn buổi, OPEN là em vẫn đang học" }
+            reason: { type: string, enum: [LEFT, EXPIRED, OPEN, KEPT], description: "LEFT là em đã nghỉ hoặc chuyển lớp, EXPIRED là gói quá hạn mà còn buổi, OPEN là em vẫn đang học, KEPT là em nghỉ giữa khóa mà cách tính chọn không trả lại: trung tâm vẫn trả riêng được" }
             expires_on: { type: string, description: Hạn của gói cũ nhất còn buổi. Rỗng là không có hạn }
             sessions: { type: integer, description: Số buổi của các gói còn buổi hoặc của khóa }
             had: { type: integer, description: Số buổi đã học trong đó }

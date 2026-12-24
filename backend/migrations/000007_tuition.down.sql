@@ -4,7 +4,8 @@ DROP INDEX finance.statement_items_organization_id_receivable_id_idx;
 DROP INDEX finance.adjustments_organization_id_receivable_id_idx;
 DROP INDEX finance.receivables_organization_id_enrollment_id_idx;
 ALTER TABLE finance.student_credit_entries DROP COLUMN receivable_id, DROP COLUMN reason;   -- kèm index và ràng buộc của cột
-ALTER TABLE finance.receivables DROP COLUMN recalculated_by;
+ALTER TABLE finance.receivables DROP COLUMN recalculated_by, DROP COLUMN declined_amount, DROP COLUMN settled_at;
+ALTER TABLE learning.enrollments DROP COLUMN transferred;
 ALTER TABLE finance.tuition_policy_versions DROP COLUMN refunds_unused;
 ALTER TABLE learning.classes DROP COLUMN tuition_day;
 DROP INDEX finance.one_policy_name;

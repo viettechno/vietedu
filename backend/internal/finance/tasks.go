@@ -26,6 +26,10 @@ type tasks struct {
 func (s *Service) readTasks(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (tasks, error) {
 	found := tasks{ToCharge: []chargeTask{}, ToSettle: []settlement{}}
 
+	if err := s.extendMonths(ctx, tx, orgID); err != nil {
+		return found, err
+	}
+
 	accounts, err := s.readAccounts(ctx, tx, orgID, learning.EnrollmentFilter{})
 	if err != nil {
 		return found, err
@@ -46,7 +50,7 @@ func (s *Service) readTasks(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (ta
 			found.ToCharge = append(found.ToCharge, task)
 		}
 
-		if task, ok := s.settle(a, had[a.EnrollmentID]); ok && task.Reason != reasonOpen {
+		if task, ok := s.settle(a, had[a.EnrollmentID]); ok && (task.Reason == reasonLeft || task.Reason == reasonExpired) {
 			found.ToSettle = append(found.ToSettle, task)
 		}
 	}

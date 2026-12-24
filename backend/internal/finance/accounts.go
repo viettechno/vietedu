@@ -158,7 +158,8 @@ func attachCharges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.U
 
 	rows, err := tx.Query(ctx, `
 		SELECT p.id, p.enrollment_id, p.sessions, p.status = 'CLOSED', coalesce(to_char(p.expires_on, 'YYYY-MM-DD'), ''),
-			coalesce(sum(l.delta), 0)::bigint, coalesce(-sum(l.delta) FILTER (WHERE l.kind NOT IN ('PURCHASE', 'REFUND')), 0)::bigint
+			coalesce(sum(l.delta), 0)::bigint, coalesce(-sum(l.delta) FILTER (WHERE l.kind NOT IN ('PURCHASE', 'REFUND')), 0)::bigint,
+			coalesce(-sum(l.delta) FILTER (WHERE l.kind = 'SETTLE_DEBT'), 0)::bigint
 		FROM finance.session_packages p
 		LEFT JOIN finance.session_ledger_entries l ON l.organization_id = p.organization_id AND l.package_id = p.id
 		WHERE p.organization_id = $1 AND p.enrollment_id = ANY ($2)
@@ -170,7 +171,7 @@ func attachCharges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.U
 	var next sessionPackage
 
 	if _, err := pgx.ForEachRow(rows, []any{
-		&next.id, &next.enrollmentID, &next.sessions, &next.closed, &next.expiresOn, &next.left, &next.used,
+		&next.id, &next.enrollmentID, &next.sessions, &next.closed, &next.expiresOn, &next.left, &next.used, &next.repaid,
 	}, func() error {
 		next.charge = ofPackage[next.id]
 		byID[next.enrollmentID].packages = append(byID[next.enrollmentID].packages, next)
@@ -350,7 +351,7 @@ func (a *account) record(ctx context.Context, tx pgx.Tx, member identity.Member,
 	} else {
 		p := &a.packages[line.of]
 		packageID = &p.id
-		p.left += line.delta
+		p.add(line.delta, line.kind)
 
 		if line.kind != entryPurchase && line.kind != entryRefund {
 			p.used -= line.delta
@@ -408,6 +409,7 @@ func (s *Service) chargeTask(a account, low int64) (chargeTask, bool) {
 	case task.Method == methodPackage && a.Over && task.SessionsLeft < 0:
 		// They left owing sessions: charge those, and no whole package.
 		calculation.Sessions = -task.SessionsLeft
+		calculation.DiscountAmount = share(calculation.DiscountAmount, calculation.Sessions, version.PackageSessions)
 		task.parts = []Calculation{calculation.sessionPackage()}
 	default:
 		return task, false
@@ -560,12 +562,15 @@ type settlement struct {
 	Amount       int64     `json:"amount"`
 	OffDebt      int64     `json:"off_debt"`
 	ToCredit     int64     `json:"to_credit"`
+
+	packages []int // that are closed, by index
 }
 
 const (
 	reasonLeft    = "LEFT"
 	reasonExpired = "EXPIRED"
 	reasonOpen    = "OPEN"
+	reasonKept    = "KEPT"
 )
 
 func (s settlement) with(amount, owed, cost int64) settlement {
@@ -573,6 +578,30 @@ func (s settlement) with(amount, owed, cost int64) settlement {
 	s.Amount, s.OffDebt, s.ToCredit = s.Amount+off+credit, s.OffDebt+off, s.ToCredit+credit
 
 	return s
+}
+
+func (s *Service) expired(on string) bool { return on != "" && on < dayOf(s.today()) }
+
+// closable returns the packages with sessions left that would be closed now, by
+// index: for someone who goes on, only expired ones if there are any.
+func (s *Service) closable(a account) []int {
+	var open, expired []int
+
+	for i, p := range a.packages {
+		if p.left > 0 {
+			open = append(open, i)
+
+			if s.expired(p.expiresOn) {
+				expired = append(expired, i)
+			}
+		}
+	}
+
+	if a.Over || len(expired) == 0 {
+		return open
+	}
+
+	return expired
 }
 
 // settle returns what closing the packages or the course of an enrollment gives
@@ -586,12 +615,9 @@ func (s *Service) settle(a account, had int64) (settlement, bool) {
 		found.Reason = reasonLeft
 	}
 
-	for _, p := range a.packages {
-		if p.left <= 0 {
-			continue
-		}
-
-		found.Method = methodPackage
+	for _, at := range s.closable(a) {
+		p := a.packages[at]
+		found.Method, found.packages = methodPackage, append(found.packages, at)
 
 		if found.Sessions == 0 {
 			found.ExpiresOn = p.expiresOn
@@ -603,7 +629,7 @@ func (s *Service) settle(a account, had int64) (settlement, bool) {
 	}
 
 	if found.Method != "" {
-		if !a.Over && found.ExpiresOn != "" && found.ExpiresOn < dayOf(s.today()) {
+		if !a.Over && s.expired(found.ExpiresOn) {
 			found.Reason = reasonExpired
 		}
 
@@ -611,8 +637,14 @@ func (s *Service) settle(a account, had int64) (settlement, bool) {
 	}
 
 	// A course that ended as planned was had in full, however many lessons it took.
-	if len(a.courses) == 0 || !a.Withdrawn() || !a.courses[0].calculation.RefundsUnused {
+	if len(a.courses) == 0 || !a.Withdrawn() || a.courses[0].settled {
 		return found, false
+	}
+
+	// Who moves to another class pays for the rest there. For others the center
+	// can still decide to give something back, but is not asked to.
+	if !a.courses[0].calculation.RefundsUnused && !a.Transferred {
+		found.Reason = reasonKept
 	}
 
 	var price, cost, owed int64
@@ -650,11 +682,8 @@ func (a *account) close(ctx context.Context, tx pgx.Tx, member identity.Member, 
 		}
 	}
 
-	for i := range a.packages {
+	for _, i := range of.packages {
 		p := &a.packages[i]
-		if of.Method != methodPackage || p.left <= 0 {
-			continue
-		}
 
 		if err := p.charge.apply(ctx, tx, member, change{
 			by:     -max(p.charge.cost()-worth(p.charge.price(), p.used, p.sessions), 0),
@@ -695,6 +724,12 @@ func (a *account) takeOffCourse(ctx context.Context, tx pgx.Tx, member identity.
 
 			amount -= by
 		}
+	}
+
+	if _, err := tx.Exec(ctx, `
+		UPDATE finance.receivables SET settled_at = now() WHERE organization_id = $1 AND enrollment_id = $2 AND kind = 'COURSE'`,
+		member.OrganizationID, a.EnrollmentID); err != nil {
+		return fmt.Errorf("close course: %w", err)
 	}
 
 	return nil

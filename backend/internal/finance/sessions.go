@@ -23,6 +23,15 @@ type balance struct {
 	id     uuid.UUID
 	closed bool
 	left   int64
+	repaid int64 // sessions of it that paid for ones attended beyond the packages
+}
+
+func (b *balance) add(delta int64, kind string) {
+	b.left += delta
+
+	if kind == entrySettle {
+		b.repaid -= delta
+	}
 }
 
 // attended is an attendance record of an enrollment.
@@ -53,7 +62,7 @@ func (l *sessionLedger) move(of int, delta int64, kind string, record *attended)
 	if of == overdrawn {
 		l.over += delta
 	} else {
-		l.packages[of].left += delta
+		l.packages[of].add(delta, kind)
 	}
 
 	l.movements = append(l.movements, movement{of, delta, kind, record})
@@ -90,14 +99,10 @@ func (l *sessionLedger) follow(records []attended) {
 	}
 
 	// A session was taken back after a package had paid for it: it returns there.
-	if l.over > 0 && len(l.packages) > 0 {
-		of := slices.IndexFunc(l.packages, func(p balance) bool { return !p.closed })
-		if of < 0 {
-			of = len(l.packages) - 1
+	for of := len(l.packages) - 1; of >= 0 && l.over > 0; of-- {
+		if back := min(l.over, l.packages[of].repaid); back > 0 {
+			l.move(overdrawn, -back, entrySettle, nil)
+			l.move(of, back, entrySettle, nil)
 		}
-
-		back := l.over
-		l.move(overdrawn, -back, entrySettle, nil)
-		l.move(of, back, entrySettle, nil)
 	}
 }

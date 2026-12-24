@@ -139,9 +139,11 @@ func TestSessionLedger(t *testing.T) {
 	assert.Len(t, ledger.movements, 1)
 
 	// It was owed, then paid by a package, and turns out never to have happened.
-	ledger = of(0, 11)
+	// The session returns to the package that paid, not to an older one.
+	ledger = of(0, 0, 11)
+	ledger.packages[1].repaid = 1
 	ledger.follow([]attended{{charged: []int{overdrawn}}})
-	assert.Equal(t, []int64{0, 12}, state(ledger))
+	assert.Equal(t, []int64{0, 0, 12}, state(ledger))
 
 	// A closed package takes no new session, but gets back its own.
 	ledger = of(0, 0)

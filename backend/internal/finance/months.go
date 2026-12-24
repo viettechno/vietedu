@@ -15,6 +15,7 @@ import (
 
 	"github.com/viettechno/vietedu/backend/internal/identity"
 	"github.com/viettechno/vietedu/backend/internal/learning"
+	"github.com/viettechno/vietedu/backend/internal/platform/audit"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
 )
 
@@ -393,7 +394,8 @@ type changedCharge struct {
 	charge charge
 }
 
-// readChanges computes the issued months of accounts again.
+// readChanges computes the issued months of accounts again. The caller has
+// called extendMonths before it read the accounts.
 func (s *Service) readChanges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, accounts []account) ([]changedCharge, error) {
 	now := monthStart(s.today())
 	from := now.AddDate(0, -monthsBack, 0)
@@ -419,7 +421,7 @@ func (s *Service) readChanges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, a
 	for _, c := range charges {
 		a := byID[c.enrollmentID]
 
-		if after := planned.calculate(c.calculation, a.ClassID, a.EnrollmentID, c.month); after.Amount != c.price() {
+		if after := planned.calculate(c.calculation, a.ClassID, a.EnrollmentID, c.month); after.Amount != c.price() && (c.declined == nil || *c.declined != after.Amount) {
 			before := c.calculation
 			before.Amount = c.price()
 			changed = append(changed, changedCharge{
@@ -429,6 +431,12 @@ func (s *Service) readChanges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, a
 	}
 
 	return changed, nil
+}
+
+// extendMonths makes sure that the lessons of every month that can be issued
+// exist: a new schedule leaves them to be planned again.
+func (s *Service) extendMonths(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) error {
+	return learning.ExtendLessons(ctx, tx, orgID, lastDayOf(monthStart(s.today()).AddDate(0, 1, 0)))
 }
 
 type recalculation struct {
@@ -450,6 +458,10 @@ func (s *Service) handleRecalculate(w http.ResponseWriter, r *http.Request) erro
 	return answer(s, w, r, http.StatusOK, func(ctx context.Context, tx pgx.Tx, member identity.Member) (studentTuition, error) {
 		c, err := lockCharge(ctx, tx, member.OrganizationID, id)
 		if err != nil {
+			return studentTuition{}, err
+		}
+
+		if err := s.extendMonths(ctx, tx, member.OrganizationID); err != nil {
 			return studentTuition{}, err
 		}
 
@@ -478,10 +490,11 @@ func (s *Service) handleRecalculate(w http.ResponseWriter, r *http.Request) erro
 
 // decide charges the new amount, or keeps the old one and stops reporting this difference.
 func (d changedCharge) decide(ctx context.Context, tx pgx.Tx, member identity.Member, apply bool) error {
-	by := d.After.Amount - d.charge.price()
 	if !apply {
-		return d.charge.apply(ctx, tx, member, change{reprices: by})
+		return d.decline(ctx, tx, member)
 	}
+
+	by := d.After.Amount - d.charge.price()
 
 	counted := d.After.Attends
 	if d.After.ReducesExcused {
@@ -495,10 +508,21 @@ func (d changedCharge) decide(ctx context.Context, tx pgx.Tx, member identity.Me
 		return err
 	}
 
-	if _, err := tx.Exec(ctx, `UPDATE finance.receivables SET calculation = $3 WHERE organization_id = $1 AND id = $2`,
+	if _, err := tx.Exec(ctx, `UPDATE finance.receivables SET calculation = $3, declined_amount = NULL WHERE organization_id = $1 AND id = $2`,
 		member.OrganizationID, d.ChargeID, d.After); err != nil {
 		return fmt.Errorf("update calculation: %w", err)
 	}
 
 	return nil
+}
+
+func (d changedCharge) decline(ctx context.Context, tx pgx.Tx, member identity.Member) error {
+	if _, err := tx.Exec(ctx, `UPDATE finance.receivables SET declined_amount = $3 WHERE organization_id = $1 AND id = $2`,
+		member.OrganizationID, d.ChargeID, d.After.Amount); err != nil {
+		return fmt.Errorf("decline recalculation: %w", err)
+	}
+
+	return audit.Record(ctx, tx, audit.Entry{
+		Action: "tuition.keep", EntityType: entityCharge, EntityID: d.ChargeID, After: map[string]int64{"declined": d.After.Amount},
+	})
 }

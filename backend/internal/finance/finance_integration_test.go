@@ -670,11 +670,12 @@ func TestCorrections(t *testing.T) {
 	assert.Equal(t, []int64{0, 100_000}, numbers(of, "owed", "credit"))
 	assert.Empty(t, p.tasks()["changed"])
 
-	// And back again: they came both times.
+	// Back again: they came both times. What was kept does not add up to more than the fee.
 	p.mark(sessions[0], an, "PRESENT")
 	p.mark(sessions[1], an, "PRESENT")
 	of = p.post(recalculate, object{"amount": 800_000, "apply": true})
-	assert.Equal(t, 800_000-600_000, int(number(of["owed"])))
+	assert.Equal(t, []int64{100_000, 100_000}, numbers(of, "owed", "credit"))
+	assert.EqualValues(t, 800_000, number(items(of["charges"])[0]["cost"]))
 
 	// Another canceled lesson changes nothing either.
 	p.cancel(sessions[6])
@@ -780,6 +781,65 @@ func TestPackages(t *testing.T) {
 	a.sound()
 }
 
+// Closing an expired package leaves the next one open.
+func TestExpiredPackage(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	class := p.class("6A", p.policy("PACKAGE", object{"amount": 100_000, "package_sessions": 2, "package_valid_days": 30}))
+	an := p.student("An")
+	enrolled := p.enroll(class, day(lastMonth(1)), an)
+	p.post("/tuition-charges", object{"enrollments": list{object{"enrollment_id": enrolled["An"], "packages": 1, "amount": 200_000}}})
+	assert.Empty(t, p.tasks()["to_settle"])
+
+	a.exec(`UPDATE finance.session_packages SET expires_on = current_date - 3 WHERE seq = 1`)
+
+	task := items(p.tasks()["to_settle"])[0]
+	assert.Equal(t, "EXPIRED", task["reason"])
+	assert.Equal(t, []int64{2, 0, 200_000}, numbers(task, "sessions", "had", "amount"))
+
+	of := p.post("/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 200_000})
+	assert.EqualValues(t, 200_000, number(of["owed"]))
+	assert.EqualValues(t, 2, number(items(of["enrollments"])[0]["sessions_left"]))
+	assert.Empty(t, p.tasks()["to_settle"])
+	a.sound()
+}
+
+// A month that was issued stays as it was when its lessons are planned again,
+// and who has left stays charged as before.
+func TestChangesAroundIssuedMonths(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	class := p.class("6A", p.monthly(800_000))
+	an, binh := p.student("An"), p.student("Bình")
+	path := fmt.Sprintf("/classes/%v", class["id"])
+	next := today().AddDate(0, 1, 1-today().Day())
+	weekly := func(weekday int) object {
+		return object{"from": day(next), "to": "", "slots": list{object{"weekday": weekday, "start_time": "18:00", "duration_minutes": 90}}}
+	}
+
+	p.put(path+"/schedule", weekly(1))
+	p.enroll(class, day(next), an)
+	p.issue(monthOf(next))
+	p.put(path+"/schedule", weekly(3))
+	assert.Empty(t, p.tasks()["changed"], "the new lessons are not planned until someone looks")
+
+	// Bình was here last month and left halfway, after a lesson that was canceled.
+	month := lastMonth(1)
+	sessions := p.lessons(class, firstDays(8)...)
+	enrolled := p.enroll(class, day(month), binh)
+	p.cancel(sessions[3])
+	p.withdraw(class, enrolled["Bình"], day(lastMonth(4)))
+	assert.Equal(t, []string{"Bình 300000 READY"}, lines(p.month(monthOf(month))), "3 of 8, not made up for them")
+
+	other := p.monthly(900_000)
+	p.put(path+"/tuition", object{"policy_id": other["id"], "period_day": 1})
+	assert.Equal(t, []string{"Bình 300000 READY"}, lines(p.month(monthOf(month))), "at the price when they left")
+}
+
 // Leaving gives back the sessions not used, at the price paid for them.
 func TestLeavingWithSessionsLeft(t *testing.T) {
 	t.Parallel()
@@ -844,6 +904,14 @@ func TestLeavingWithSessionsOwed(t *testing.T) {
 	task := items(p.tasks()["to_charge"])[0]
 	assert.Equal(t, []int64{-2, 2, 200_000}, numbers(task, "sessions_left", "sessions", "amount"))
 
+	// A discount for a whole package counts for the part that is charged: here two of one.
+	discount := object{"policy_id": nil, "discount_percent": 0, "discount_amount": 30_000, "discount_reason": "x", "discount_until": ""}
+	p.put("/enrollments/"+enrolled["An"]+"/tuition", discount)
+	assert.EqualValues(t, 170_000, number(items(p.tasks()["to_charge"])[0]["amount"]))
+
+	discount["discount_amount"], discount["discount_reason"] = 0, ""
+	p.put("/enrollments/"+enrolled["An"]+"/tuition", discount)
+
 	left := p.post("/tuition-charges", object{"enrollments": list{object{"enrollment_id": enrolled["An"], "packages": 1, "amount": 200_000}}})
 	assert.Empty(t, left["to_charge"])
 	assert.Empty(t, left["to_settle"])
@@ -868,11 +936,59 @@ func TestCourseInPart(t *testing.T) {
 	of := p.tuition(an)
 	assert.EqualValues(t, 2_250_000, number(of["owed"]), "18 of 24")
 
+	// Four of the 18 lessons took place. Nobody is asked to give anything back, but they can.
 	p.withdraw(class, enrolled["An"], days(-1))
 	assert.Empty(t, p.tasks()["to_settle"])
-	assert.Empty(t, p.tuition(an)["settlements"])
-	p.refused(http.StatusConflict, "tuition_changed", http.MethodPost, "/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 0})
-	assert.EqualValues(t, 2_250_000, number(p.tuition(an)["owed"]))
+
+	of = p.tuition(an)
+	assert.EqualValues(t, 2_250_000, number(of["owed"]))
+	assert.Equal(t, "KEPT", items(of["settlements"])[0]["reason"])
+	of = p.post("/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 1_750_000})
+	assert.EqualValues(t, 500_000, number(of["owed"]))
+	assert.Empty(t, of["settlements"])
+
+	// Charging more afterwards gives nothing back again.
+	charge := items(of["charges"])[0]
+	of = p.post(fmt.Sprintf("/charges/%v/adjustments", charge["id"]), object{"amount": 100_000, "cost": 500_000, "reason": "Tài liệu"})
+	assert.EqualValues(t, 600_000, number(of["owed"]))
+	assert.Empty(t, of["settlements"])
+}
+
+// Who joins on a day that nobody has looked at yet, and who moves to another class.
+func TestCourseTransfer(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	course := p.policy("COURSE", object{
+		"amount": 3_000_000, "course_sessions": 24, "installments": list{object{"amount": 3_000_000, "due_on": days(20)}},
+	})
+	slots := []object{}
+	for weekday := 1; weekday <= 7; weekday++ {
+		slots = append(slots, object{"weekday": weekday, "start_time": "18:00", "duration_minutes": 90})
+	}
+
+	later := p.class("Lớp tối", course)
+	p.put(fmt.Sprintf("/classes/%v/schedule", later["id"]), object{"from": days(90), "to": "", "slots": slots})
+
+	class := p.class("Lớp chiều", course)
+	an, binh := p.student("An"), p.student("Bình")
+	p.lessons(class, firstDays(10)...)
+	p.enroll(later, days(96), binh)
+	assert.EqualValues(t, 2_250_000, number(p.tuition(binh)["owed"]), "after 6 of 24 lessons")
+
+	enrolled := p.enroll(class, day(lastMonth(1)), an)
+	p.lessons(later, firstDays(10)...)
+	p.post(fmt.Sprintf("/classes/%v/enrollments/%s/changes", class["id"], enrolled["An"]),
+		object{"action": "TRANSFER", "on": days(0), "to_class_id": later["id"]})
+	assert.EqualValues(t, 3_000_000+1_750_000, number(p.tuition(an)["owed"]))
+
+	tasks := items(p.tasks()["to_settle"])
+	require.Len(t, tasks, 1)
+	assert.Equal(t, []int64{10, 1_750_000}, numbers(tasks[0], "had", "amount"))
+	p.post("/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 1_750_000})
+	assert.EqualValues(t, 3_000_000, number(p.tuition(an)["owed"]))
+	a.sound()
 }
 
 // TUI-04 and leaving a course that gives back what is left.
