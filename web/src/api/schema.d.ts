@@ -1784,7 +1784,7 @@ export interface components {
             /** @description Số gói đã phát hành. Là 0 khi chưa có gói nào */
             packages: number;
             sessions_left: number;
-            /** @description Số buổi bảo lưu được trừ. Lớn hơn 0 là em học lại sớm hơn chỗ đã nghỉ, nên chờ kế toán xem */
+            /** @description Số buổi bảo lưu được trừ. Khi vẫn còn buổi phải thu, khoản này chờ kế toán xem vì có thể ngày bắt đầu chưa đúng */
             reserved: number;
             /** @description Số buổi của gói sẽ phát hành. Em đã nghỉ mà học vượt gói thì chỉ gồm các buổi còn nợ */
             sessions: number;
@@ -1801,10 +1801,10 @@ export interface components {
             /** @enum {string} */
             method: "PACKAGE" | "COURSE";
             /**
-             * @description LEFT là em đã nghỉ, TRANSFERRED là em đã chuyển lớp nên không bảo lưu được, EXPIRED là gói quá hạn mà còn buổi, OPEN là em vẫn đang học, KEPT là em nghỉ giữa khóa mà cách tính chọn không trả lại: trung tâm vẫn trả hoặc bảo lưu riêng được
+             * @description LEFT là em đã nghỉ, TRANSFERRED là em đã chuyển lớp nên không bảo lưu được, EXPIRED là gói quá hạn mà còn buổi, OPEN là em vẫn đang học, KEPT là em nghỉ giữa khóa mà cách tính chọn không trả lại: trung tâm vẫn trả hoặc bảo lưu riêng được, ENDED là lớp kết thúc khi khóa chưa đủ buổi
              * @enum {string}
              */
-            reason: "LEFT" | "TRANSFERRED" | "EXPIRED" | "OPEN" | "KEPT";
+            reason: "LEFT" | "TRANSFERRED" | "EXPIRED" | "OPEN" | "KEPT" | "ENDED";
             /** @description Hạn của gói cũ nhất còn buổi. Rỗng là không có hạn */
             expires_on: string;
             /** @description Số buổi của các gói còn buổi hoặc của khóa */

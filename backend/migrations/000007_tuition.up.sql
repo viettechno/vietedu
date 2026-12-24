@@ -10,18 +10,18 @@ ALTER TABLE learning.classes ADD COLUMN tuition_day int NOT NULL DEFAULT 1 CHECK
 
 ---------------------------------------------------------------- nghỉ giữa khóa
 -- Chuyển lớp không phải là nghỉ: phần chưa học ở khóa cũ luôn được trả lại, vì lớp mới đã thu phần còn lại.
-ALTER TABLE learning.enrollments ADD COLUMN transferred boolean NOT NULL DEFAULT false;
+ALTER TABLE learning.enrollments ADD COLUMN transferred_to uuid,
+  ADD FOREIGN KEY (organization_id, transferred_to, student_id) REFERENCES learning.enrollments (organization_id, id, student_id);
 -- Phần chưa học của khóa: mặc định không trả lại, hoặc trả lại tiền, hoặc bảo lưu buổi để học tiếp sau này.
 ALTER TABLE finance.tuition_policy_versions ADD COLUMN on_leaving text NOT NULL DEFAULT 'NONE'
   CHECK (on_leaving IN ('NONE','REFUND','RESERVE'));
 
--- Sổ buổi bảo lưu, chỉ thêm dòng. Số buổi còn bảo lưu của một ghi danh cũ = SUM(delta). Chỉ dùng cho lớp cùng khóa.
+-- Sổ buổi bảo lưu, chỉ thêm dòng. Số buổi còn bảo lưu của một ghi danh cũ = SUM(delta). Dùng cho lớp cùng khóa với lớp đã nghỉ.
 CREATE TABLE finance.course_reserve_entries (
   organization_id uuid NOT NULL,
   id uuid NOT NULL DEFAULT uuidv7(),
   student_id uuid NOT NULL,
   enrollment_id uuid NOT NULL,              -- ghi danh đã nghỉ, nơi buổi được bảo lưu
-  course_id uuid NOT NULL,                  -- khóa của lớp lúc bảo lưu
   used_by uuid,                             -- ghi danh mới dùng các buổi này, NULL là dòng bảo lưu
   delta int NOT NULL CHECK (delta <> 0),
   created_by uuid NOT NULL REFERENCES identity.users(id),
@@ -29,7 +29,6 @@ CREATE TABLE finance.course_reserve_entries (
   PRIMARY KEY (organization_id, id),
   FOREIGN KEY (organization_id, enrollment_id, student_id) REFERENCES learning.enrollments (organization_id, id, student_id),
   FOREIGN KEY (organization_id, used_by, student_id) REFERENCES learning.enrollments (organization_id, id, student_id),
-  FOREIGN KEY (organization_id, course_id) REFERENCES learning.courses,
   CHECK ((used_by IS NULL) = (delta > 0))
 );
 CREATE UNIQUE INDEX one_reserve ON finance.course_reserve_entries (organization_id, enrollment_id) WHERE delta > 0;

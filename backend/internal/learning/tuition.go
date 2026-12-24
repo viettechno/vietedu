@@ -110,13 +110,16 @@ type EnrollmentTuition struct {
 	OwnPolicy    *uuid.UUID // nil: that of the class
 	ClassPolicy  *uuid.UUID
 	PeriodDay    int  // on which the months of the class begin
-	Transferred  bool // left for another class
+	Transferred  bool // left for another class, where they are enrolled by now
 	Over         bool // its last day has passed, or it never had one
 }
 
 // Active reports whether new packages and courses are charged. Someone who
 // pauses is charged nothing new.
 func (e EnrollmentTuition) Active() bool { return e.Status == statusActive }
+
+// Goes reports whether the student goes on with the class, now or after a pause.
+func (e EnrollmentTuition) Goes() bool { return e.Active() || e.Status == statusSuspended }
 
 // Withdrawn reports whether the student left before the class was over.
 func (e EnrollmentTuition) Withdrawn() bool { return e.Status == "WITHDRAWN" && e.Over }
@@ -156,7 +159,9 @@ func EnrollmentTuitions(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, filter 
 	rows, err := tx.Query(ctx, `
 		SELECT v.id, v.code, v.full_name, `+consentOf("v")+`, coalesce(e.discount_percent, 0), coalesce(e.discount_amount, 0),
 			coalesce(e.discount_reason, ''), coalesce(to_char(e.discount_until, 'YYYY-MM-DD'), ''),
-			e.id, k.id, k.course_id, c.name, k.branch_id, k.name, e.status, e.policy_id, k.default_policy_id, k.tuition_day, e.transferred,
+			e.id, k.id, k.course_id, c.name, k.branch_id, k.name, e.status, e.policy_id, k.default_policy_id, k.tuition_day,
+			EXISTS (SELECT FROM learning.enrollments n WHERE n.organization_id = e.organization_id AND n.id = e.transferred_to
+				AND n.status NOT IN ('PENDING', 'REJECTED')),
 			e.status IN ('COMPLETED', 'WITHDRAWN') AND coalesce(e.ends_on < `+sqlToday+`, true)
 		FROM learning.enrollments e
 		JOIN learning.students v ON v.organization_id = e.organization_id AND v.id = e.student_id
@@ -285,11 +290,51 @@ func NextLesson(ctx context.Context, tx pgx.Tx, orgID, enrollment uuid.UUID, ski
 // LessonsHad counts the lessons that took place while each student was enrolled,
 // whether or not they came.
 func LessonsHad(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, enrollments []uuid.UUID) (map[uuid.UUID]int64, error) {
+	if len(enrollments) == 0 {
+		return map[uuid.UUID]int64{}, nil
+	}
+
+	// A schedule that was changed for the past leaves lessons to be made.
+	if err := extendSessions(ctx, tx, orgID, time.Now()); err != nil {
+		return nil, err
+	}
+
 	return countLessons(ctx, tx, `
 		SELECT e.id, count(*) FROM learning.enrollments e
 		JOIN learning.class_sessions s ON s.organization_id = e.organization_id AND s.class_id = e.class_id
 		WHERE e.organization_id = $1 AND e.id = ANY ($2) AND s.status <> 'CANCELLED' AND s.starts_at <= now() AND `+attendsOn(sessionDay)+`
 		GROUP BY e.id`, orgID, enrollments)
+}
+
+// Course is what classes that teach the same have in common.
+type Course struct {
+	EnrollmentID uuid.UUID
+	ID           uuid.UUID
+	Name         string
+}
+
+// CoursesOf returns the courses that the classes of enrollments belong to now.
+func CoursesOf(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, enrollments []uuid.UUID) (map[uuid.UUID]Course, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT e.id, c.id, c.name FROM learning.enrollments e
+		JOIN learning.classes k ON k.organization_id = e.organization_id AND k.id = e.class_id
+		JOIN learning.courses c ON c.organization_id = k.organization_id AND c.id = k.course_id
+		WHERE e.organization_id = $1 AND e.id = ANY ($2)`, orgID, enrollments)
+	if err != nil {
+		return nil, fmt.Errorf("read courses: %w", err)
+	}
+
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Course])
+	if err != nil {
+		return nil, fmt.Errorf("read courses: %w", err)
+	}
+
+	courses := make(map[uuid.UUID]Course, len(found))
+	for _, course := range found {
+		courses[course.EnrollmentID] = course
+	}
+
+	return courses, nil
 }
 
 // LessonsMissed counts the lessons that took place before each student joined.

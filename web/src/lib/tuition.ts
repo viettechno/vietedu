@@ -92,7 +92,7 @@ export function explain(of: Calculation) {
     case 'COURSE':
       return list([
         `Khóa ${of.sessions} buổi, ${money(of.price)}`,
-        of.missed && `vào sau ${of.missed} buổi`,
+        of.missed && `trừ ${of.missed} buổi em không học`,
         of.reserved && `dùng ${of.reserved} buổi bảo lưu`,
         describeDiscount(of),
       ])

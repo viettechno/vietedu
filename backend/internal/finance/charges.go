@@ -184,13 +184,38 @@ type change struct {
 const (
 	creditLeftover   = "PACKAGE_LEFTOVER"
 	creditAdjustment = "ADJUSTMENT"
+
+	// How the source keys of corrections begin: of those that change the price, and others.
+	sourceReprice = "reprice:"
+	sourceAdjust  = "adjust:"
 )
+
+// agreed is what was added to or taken off the price of c by hand. It stays when
+// the price is computed again, also if it was more than that price for a while.
+func (c *charge) agreed(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (int64, error) {
+	var sum int64
+
+	if err := tx.QueryRow(ctx, `
+		SELECT (SELECT coalesce(sum(amount), 0) FROM finance.adjustments
+				WHERE organization_id = $1 AND receivable_id = $2 AND source_key LIKE $3 || '%')
+			- (SELECT coalesce(sum(delta), 0) FROM finance.student_credit_entries
+				WHERE organization_id = $1 AND receivable_id = $2 AND source_key LIKE $3 || '%')`,
+		orgID, c.ID, sourceAdjust).Scan(&sum); err != nil {
+		return 0, fmt.Errorf("read adjustments: %w", err)
+	}
+
+	return sum, nil
+}
 
 // apply corrects c, in the database and in memory. What is taken off beyond what
 // is still owed was paid, and goes to the credit of the student: the payment and
 // what it paid for stay as they were.
 func (c *charge) apply(ctx context.Context, tx pgx.Tx, member identity.Member, correction change) error {
-	adjustment, credit := correction.by, int64(0)
+	adjustment, credit, source := correction.by, int64(0), sourceAdjust
+	if correction.reprices != 0 {
+		source = sourceReprice
+	}
+
 	if correction.by < 0 {
 		adjustment, credit = giveBack(-correction.by, c.owed(), c.cost())
 		adjustment = -adjustment
@@ -203,8 +228,8 @@ func (c *charge) apply(ctx context.Context, tx pgx.Tx, member identity.Member, c
 	if adjustment != 0 {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO finance.adjustments (organization_id, receivable_id, amount, reason, source_key, approved_by, created_at)
-			VALUES ($1, $2, $3, $4, 'adjust:' || uuidv7(), $5, clock_timestamp())`,
-			member.OrganizationID, c.ID, adjustment, correction.reason, member.UserID); err != nil {
+			VALUES ($1, $2, $3, $4, $5 || uuidv7(), $6, clock_timestamp())`,
+			member.OrganizationID, c.ID, adjustment, correction.reason, source, member.UserID); err != nil {
 			return fmt.Errorf("insert adjustment: %w", err)
 		}
 	}
@@ -213,8 +238,8 @@ func (c *charge) apply(ctx context.Context, tx pgx.Tx, member identity.Member, c
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO finance.student_credit_entries (organization_id, student_id, receivable_id, delta, kind, reason, source_key,
 				created_by, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, 'adjust:' || uuidv7(), $7, clock_timestamp())`,
-			member.OrganizationID, c.studentID, c.ID, credit, correction.credit, correction.reason, member.UserID); err != nil {
+			VALUES ($1, $2, $3, $4, $5, $6, $7 || uuidv7(), $8, clock_timestamp())`,
+			member.OrganizationID, c.studentID, c.ID, credit, correction.credit, correction.reason, source, member.UserID); err != nil {
 			return fmt.Errorf("insert credit: %w", err)
 		}
 	}

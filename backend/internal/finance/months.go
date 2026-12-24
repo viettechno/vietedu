@@ -494,7 +494,10 @@ func (d changedCharge) decide(ctx context.Context, tx pgx.Tx, member identity.Me
 		return d.decline(ctx, tx, member)
 	}
 
-	by := d.After.Amount - d.charge.price()
+	agreed, err := d.charge.agreed(ctx, tx, member.OrganizationID)
+	if err != nil {
+		return err
+	}
 
 	counted := d.After.Attends
 	if d.After.ReducesExcused {
@@ -502,7 +505,8 @@ func (d changedCharge) decide(ctx context.Context, tx pgx.Tx, member identity.Me
 	}
 
 	if err := d.charge.apply(ctx, tx, member, change{
-		by: by, reprices: by, credit: creditAdjustment,
+		by:       max(d.After.Amount+agreed, 0) - d.charge.cost(),
+		reprices: d.After.Amount - d.charge.price(), credit: creditAdjustment,
 		reason: fmt.Sprintf("Tính lại theo buổi học: %d trên %d buổi", counted, d.After.Lessons),
 	}); err != nil {
 		return err

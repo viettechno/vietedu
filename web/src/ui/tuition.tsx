@@ -81,6 +81,11 @@ export function Settle({ of }: { of: Settlement }) {
           được.
         </p>
       )}
+      {of.reason === 'ENDED' && (
+        <p className="text-sm text-slate-600">
+          Lớp đã kết thúc khi chưa đủ số buổi của khóa. Nếu muốn, bạn trả lại hoặc bảo lưu phần còn thiếu.
+        </p>
+      )}
       {of.reason === 'TRANSFERRED' && (
         <p className="text-sm text-slate-600">Em đã chuyển lớp, và lớp mới đã tính học phí các buổi còn lại.</p>
       )}

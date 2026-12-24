@@ -66,7 +66,7 @@ test('explains amounts and periods', () => {
     '800.000đ × 8/8 buổi, kỳ 20/01/2027 đến 19/02/2027',
   )
   expect(explain(calculation({ method: 'COURSE', price: 3_000_000, sessions: 24, missed: 6 }))).toBe(
-    'Khóa 24 buổi, 3.000.000đ, vào sau 6 buổi',
+    'Khóa 24 buổi, 3.000.000đ, trừ 6 buổi em không học',
   )
   expect([suggestPeriodDay(''), suggestPeriodDay('2027-01-05'), suggestPeriodDay('2027-01-20')]).toEqual([1, 1, 20])
   expect(describePeriod(20)).toBe('từ ngày 20 đến ngày 19 tháng sau')

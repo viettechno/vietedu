@@ -89,7 +89,10 @@ function ToCharge({ tasks }: { tasks: ChargeTask[] }) {
       }),
     () => setChosen([]),
   )
-  const possible = tasks.filter((task) => !refused(task))
+  // Kept lessons are used up by one class before what is left of them is known.
+  const waits = (task: ChargeTask) =>
+    task.reserved > 0 && tasks.find((one) => one.student_id === task.student_id && one.reserved > 0) !== task
+  const possible = tasks.filter((task) => !refused(task) && !waits(task))
   // As many as one request takes.
   const picked = possible.filter((task) => chosen.includes(task.enrollment_id)).slice(0, 300)
   return (
@@ -113,14 +116,11 @@ function ToCharge({ tasks }: { tasks: ChargeTask[] }) {
               {task.method === 'PACKAGE' && (
                 <p>{task.packages === 0 ? 'Chưa có gói nào.' : `${describeSessionsLeft(task.sessions_left)}.`}</p>
               )}
-              {task.reserved > 0 && task.sessions > 0 && (
-                <p>
-                  Em học lại, đã trừ {task.reserved} buổi bảo lưu mà lớp còn nhiều hơn {task.sessions} buổi. Nếu em phải
-                  bắt đầu từ buổi muộn hơn, hãy cho em nghỉ lớp này rồi ghi danh lại với ngày đúng.
-                </p>
-              )}
+              {task.method === 'COURSE' && <Unclear task={task} />}
               {refused(task) ? (
                 <p className="text-sm">Phụ huynh không cho dùng dữ liệu của em nên không thu khoản mới.</p>
+              ) : waits(task) ? (
+                <p className="text-sm">Phát hành khoản ở lớp trước đã, vì hai lớp cùng dùng buổi bảo lưu của em.</p>
               ) : (
                 <label className="flex min-h-11 cursor-pointer items-center gap-3">
                   <input
@@ -138,7 +138,9 @@ function ToCharge({ tasks }: { tasks: ChargeTask[] }) {
                   />
                   <span>
                     <span className="sr-only">{task.full_name}: </span>
-                    Thu {task.sessions} buổi, {money(task.amount)}
+                    {task.sessions > 0
+                      ? `Thu ${task.sessions} buổi, ${money(task.amount)}`
+                      : 'Ghi nhận, không phải đóng'}
                   </span>
                 </label>
               )}
@@ -156,6 +158,25 @@ function ToCharge({ tasks }: { tasks: ChargeTask[] }) {
       )}
     </section>
   )
+}
+
+/** Why the course of a student was not charged when they enrolled. */
+function Unclear({ task }: { task: ChargeTask }) {
+  if (task.reserved > 0 && task.sessions > 0)
+    return (
+      <p>
+        Em học lại, đã trừ {task.reserved} buổi bảo lưu mà vẫn còn {task.sessions} buổi. Nếu em phải bắt đầu từ buổi
+        muộn hơn, hãy cho em nghỉ lớp này rồi ghi danh lại với ngày đúng.
+      </p>
+    )
+  if (task.reserved > 0) return <p>Trừ {task.reserved} buổi bảo lưu, không thu thêm.</p>
+  if (task.sessions === 0)
+    return (
+      <p>
+        Lớp đã học đủ số buổi của khóa trước khi em vào. Nếu em vẫn phải đóng, ghi nhận rồi bấm Điều chỉnh ở học phí của
+        em.
+      </p>
+    )
 }
 
 function Changed({ charge }: { charge: ChangedCharge }) {

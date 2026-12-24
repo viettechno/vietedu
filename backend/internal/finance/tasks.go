@@ -50,7 +50,7 @@ func (s *Service) readTasks(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (ta
 			found.ToCharge = append(found.ToCharge, task)
 		}
 
-		if task, ok := s.settle(a, had[a.EnrollmentID]); ok && task.Reason != reasonOpen && task.Reason != reasonKept {
+		if task, ok := s.settle(a, had[a.EnrollmentID]); ok && task.asked() {
 			found.ToSettle = append(found.ToSettle, task)
 		}
 	}

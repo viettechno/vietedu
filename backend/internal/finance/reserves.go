@@ -17,7 +17,7 @@ import (
 type reserve struct {
 	enrollmentID uuid.UUID // that they left
 	studentID    uuid.UUID
-	courseID     uuid.UUID
+	course       learning.Course
 	sessions     int64
 }
 
@@ -33,9 +33,9 @@ func sessionsIn(reserves []reserve) int64 {
 // readReserves lists what is left for students, the oldest first.
 func readReserves(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, students []uuid.UUID) ([]reserve, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT enrollment_id, student_id, course_id, sum(delta)::bigint FROM finance.course_reserve_entries
+		SELECT enrollment_id, student_id, sum(delta)::bigint FROM finance.course_reserve_entries
 		WHERE organization_id = $1 AND student_id = ANY ($2)
-		GROUP BY enrollment_id, student_id, course_id HAVING sum(delta) > 0 ORDER BY min(created_at), enrollment_id`, orgID, students)
+		GROUP BY enrollment_id, student_id HAVING sum(delta) > 0 ORDER BY min(created_at), enrollment_id`, orgID, students)
 	if err != nil {
 		return nil, fmt.Errorf("read reserved lessons: %w", err)
 	}
@@ -43,13 +43,23 @@ func readReserves(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, students []uu
 	reserves, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (reserve, error) {
 		var kept reserve
 
-		return kept, row.Scan(&kept.enrollmentID, &kept.studentID, &kept.courseID, &kept.sessions)
+		return kept, row.Scan(&kept.enrollmentID, &kept.studentID, &kept.sessions)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read reserved lessons: %w", err)
 	}
 
-	return reserves, nil
+	ids := make([]uuid.UUID, len(reserves))
+	for i, kept := range reserves {
+		ids[i] = kept.enrollmentID
+	}
+
+	courses, err := learning.CoursesOf(ctx, tx, orgID, ids)
+	for i := range reserves {
+		reserves[i].course = courses[reserves[i].enrollmentID]
+	}
+
+	return reserves, err
 }
 
 // keep reserves lessons that a did not have.
@@ -59,9 +69,9 @@ func (a *account) keep(ctx context.Context, tx pgx.Tx, member identity.Member, s
 	}
 
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO finance.course_reserve_entries (organization_id, student_id, enrollment_id, course_id, delta, created_by)
-		VALUES ($1, $2, $3, $4, $5, $6)`,
-		member.OrganizationID, a.ID, a.EnrollmentID, a.CourseID, sessions, member.UserID); err != nil {
+		INSERT INTO finance.course_reserve_entries (organization_id, student_id, enrollment_id, delta, created_by)
+		VALUES ($1, $2, $3, $4, $5)`,
+		member.OrganizationID, a.ID, a.EnrollmentID, sessions, member.UserID); err != nil {
 		return fmt.Errorf("reserve lessons: %w", err)
 	}
 
@@ -82,14 +92,14 @@ func (a *account) useReserves(ctx context.Context, tx pgx.Tx, member identity.Me
 
 	for _, kept := range reserves {
 		taken := min(kept.sessions, sessions)
-		if kept.courseID != a.CourseID || taken == 0 {
+		if kept.course.ID != a.CourseID || taken == 0 {
 			continue
 		}
 
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO finance.course_reserve_entries (organization_id, student_id, enrollment_id, course_id, used_by, delta, created_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-			member.OrganizationID, a.ID, kept.enrollmentID, kept.courseID, a.EnrollmentID, -taken, member.UserID); err != nil {
+			INSERT INTO finance.course_reserve_entries (organization_id, student_id, enrollment_id, used_by, delta, created_by)
+			VALUES ($1, $2, $3, $4, $5, $6)`,
+			member.OrganizationID, a.ID, kept.enrollmentID, a.EnrollmentID, -taken, member.UserID); err != nil {
 			return fmt.Errorf("use reserved lessons: %w", err)
 		}
 
@@ -126,7 +136,7 @@ func (s *Service) applyReserves(ctx context.Context, tx pgx.Tx, member identity.
 
 	for i := range accounts {
 		a := &accounts[i]
-		if a.CourseID != left.CourseID || !a.Active() || len(a.courses) == 0 || a.courses[0].settled {
+		if a.CourseID != left.CourseID || !a.Goes() || len(a.courses) == 0 || a.courses[0].settled {
 			continue
 		}
 
@@ -135,7 +145,7 @@ func (s *Service) applyReserves(ctx context.Context, tx pgx.Tx, member identity.
 			return err
 		}
 
-		reserves = slices.DeleteFunc(reserves, func(kept reserve) bool { return kept.courseID != a.CourseID })
+		reserves = slices.DeleteFunc(reserves, func(kept reserve) bool { return kept.course.ID != a.CourseID })
 		charged := a.courses[0].calculation.remaining() - a.reserved
 		sessions := min(sessionsIn(reserves), charged)
 

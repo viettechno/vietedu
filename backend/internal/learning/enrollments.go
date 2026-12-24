@@ -424,8 +424,8 @@ func changeEnrollment(ctx context.Context, tx pgx.Tx, orgID, classID, id uuid.UU
 	case actionWithdraw:
 		err = current.withdraw(ctx, tx, change.on)
 	case actionTransfer:
-		if err = current.transfer(ctx, tx, dayBefore(change.on)); err == nil {
-			added, err = enroll(ctx, tx, orgID, *change.ToClassID, []uuid.UUID{current.studentID}, change.on)
+		if err = current.withdraw(ctx, tx, dayBefore(change.on)); err == nil {
+			added, err = current.follow(ctx, tx, *change.ToClassID, change.on)
 		}
 	}
 
@@ -459,14 +459,22 @@ func (e storedEnrollment) withdraw(ctx context.Context, tx pgx.Tx, last time.Tim
 	return e.set(ctx, tx, "WITHDRAWN", &last)
 }
 
-// transfer ends the enrollment as withdraw does. Tuition tells the two apart.
-func (e storedEnrollment) transfer(ctx context.Context, tx pgx.Tx, last time.Time) error {
-	if _, err := tx.Exec(ctx, `UPDATE learning.enrollments SET transferred = true WHERE organization_id = $1 AND id = $2`,
-		e.orgID, e.id); err != nil {
-		return fmt.Errorf("mark transfer: %w", err)
+// follow enrolls the student in the class that they move to, from the day first.
+// Tuition tells who moved from who left, once the new enrollment takes effect.
+func (e storedEnrollment) follow(ctx context.Context, tx pgx.Tx, classID uuid.UUID, first time.Time) ([]uuid.UUID, error) {
+	added, err := enroll(ctx, tx, e.orgID, classID, []uuid.UUID{e.studentID}, first)
+	if err != nil {
+		return nil, err
 	}
 
-	return e.withdraw(ctx, tx, last)
+	if _, err := tx.Exec(ctx, `
+		UPDATE learning.enrollments SET transferred_to = (SELECT n.id FROM learning.enrollments n
+			WHERE n.organization_id = $1 AND n.class_id = $3 AND n.student_id = $4 AND n.status IN ('PENDING', 'ACTIVE'))
+		WHERE organization_id = $1 AND id = $2`, e.orgID, e.id, classID, e.studentID); err != nil {
+		return nil, fmt.Errorf("mark transfer: %w", err)
+	}
+
+	return added, nil
 }
 
 func (e storedEnrollment) pause(ctx context.Context, tx pgx.Tx, first time.Time) error {

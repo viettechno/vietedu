@@ -304,7 +304,7 @@ func (s *Service) readStudent(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUI
 	for _, kept := range reserves {
 		at := slices.IndexFunc(accounts, func(a account) bool { return a.EnrollmentID == kept.enrollmentID })
 		view.Reserved = append(view.Reserved,
-			reservedLessons{kept.enrollmentID, accounts[at].ClassName, accounts[at].CourseName, kept.sessions})
+			reservedLessons{kept.enrollmentID, accounts[at].ClassName, kept.course.Name, kept.sessions})
 	}
 
 	if view.Charges, err = s.readChargeViews(ctx, tx, orgID, id, classes); err != nil {

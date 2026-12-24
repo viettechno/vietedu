@@ -921,6 +921,142 @@ func TestReservedLessonsAfterwards(t *testing.T) {
 	a.sound()
 }
 
+// What was kept is neither lost nor used twice, however they go on.
+func TestReservedLessonsStay(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	course := p.policy("COURSE", object{
+		"amount": 2_400_000, "course_sessions": 24, "installments": list{object{"amount": 2_400_000, "due_on": days(20)}},
+	})
+	first, second, third := p.class("Lớp 1", course), p.class("Lớp 2", course), p.class("Lớp 3", course)
+	an, binh := p.student("An"), p.student("Bình")
+	p.lessons(first, firstDays(10)...)
+	p.lessons(second, firstDays(10)...)
+	p.lessons(third, firstDays(6)...)
+
+	reserve := func(student object) {
+		old := p.enroll(first, day(lastMonth(1)), student)[text(student["full_name"])]
+		p.withdraw(first, old, days(-1))
+		p.post("/enrollments/"+old+"/settlement", object{"amount": 1_400_000, "reserve": true})
+	}
+
+	// An uses all 14 and leaves again: the policy gives nothing back, but those lessons are asked about.
+	reserve(an)
+	again := p.enroll(second, days(0), an)["An"]
+	assert.Empty(t, p.tuition(an)["reserved"])
+	a.exec(`UPDATE learning.enrollments SET starts_on = current_date - 5 WHERE id = $1`, again)
+	p.withdraw(second, again, days(-1))
+
+	task := items(p.tasks()["to_settle"])[0]
+	assert.Equal(t, []int64{14, 0, 14, 0}, numbers(task, "sessions", "had", "unused", "amount"))
+	p.post("/enrollments/"+again+"/settlement", object{"amount": 0, "reserve": true})
+	assert.EqualValues(t, 14, number(items(p.tuition(an)["reserved"])[0]["sessions"]))
+
+	// Bình starts earlier, which waits, and leaves after 6 lessons before anyone looked at it.
+	reserve(binh)
+	waiting := p.enroll(third, day(lastMonth(1)), binh)["Bình"]
+	assert.Equal(t, []int64{14, 10}, numbers(items(p.tasks()["to_charge"])[0], "reserved", "sessions"))
+	p.withdraw(third, waiting, days(-1))
+	assert.Equal(t, []int64{6, 0, 0}, numbers(items(p.tasks()["to_charge"])[0], "reserved", "sessions", "amount"))
+	p.post("/tuition-charges", object{"enrollments": list{object{"enrollment_id": waiting, "packages": 0, "amount": 0}}})
+	assert.EqualValues(t, 8, number(items(p.tuition(binh)["reserved"])[0]["sessions"]))
+	assert.Empty(t, p.tasks()["to_charge"])
+	a.sound()
+}
+
+// A pause does not keep a course from using what was kept elsewhere.
+func TestReservedLessonsInAPause(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	course := p.policy("COURSE", object{
+		"amount": 2_400_000, "course_sessions": 24, "installments": list{object{"amount": 2_400_000, "due_on": days(20)}},
+	})
+	first, second := p.class("Lớp 1", course), p.class("Lớp 2", course)
+	an := p.student("An")
+	p.lessons(first, firstDays(10)...)
+
+	old := p.enroll(first, day(lastMonth(1)), an)["An"]
+	paused := p.enroll(second, days(0), an)["An"]
+	p.post(fmt.Sprintf("/classes/%v/enrollments/%s/changes", second["id"], paused), object{"action": "PAUSE", "on": days(0)})
+	p.withdraw(first, old, days(-1))
+	of := p.post("/enrollments/"+old+"/settlement", object{"amount": 1_400_000, "reserve": true})
+	assert.EqualValues(t, 2_400_000+1_000_000, number(of["owed"]))
+	assert.Empty(t, of["reserved"])
+	a.sound()
+}
+
+// Ending a class early, joining after its last lesson, and a transfer that is refused.
+func TestCoursesThatEndOtherwise(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	course := p.policy("COURSE", object{
+		"amount": 1_000_000, "course_sessions": 10, "on_leaving": "RESERVE",
+		"installments": list{object{"amount": 1_000_000, "due_on": days(20)}},
+	})
+	short, full, picky := p.class("Lớp ngắn", course), p.class("Lớp đủ", course), p.class("Lớp duyệt", course)
+	an, binh, chi := p.student("An"), p.student("Bình"), p.student("Chi")
+	p.lessons(short, firstDays(4)...)
+	p.lessons(full, firstDays(10)...)
+
+	enrolled := p.enroll(short, day(lastMonth(1)), an, chi)
+
+	// All ten lessons were before Bình came. Whether they pay is up to the accountant.
+	p.enroll(full, days(0), binh)
+	assert.Equal(t, []int64{0, 0}, numbers(items(p.tasks()["to_charge"])[0], "sessions", "amount"))
+	assert.Empty(t, p.tuition(binh)["charges"])
+
+	// Chi wants to go to a class that does not take them: the course was left, not moved.
+	p.must(http.StatusOK, http.MethodPatch, fmt.Sprintf("%s/classes/%v", p.org, picky["id"]), object{"needs_approval": true})
+	p.post(fmt.Sprintf("/classes/%v/enrollments/%s/changes", short["id"], enrolled["Chi"]),
+		object{"action": "TRANSFER", "on": days(0), "to_class_id": picky["id"]})
+	assert.Equal(t, "LEFT", items(p.tasks()["to_settle"])[0]["reason"])
+
+	// The class ends after four lessons. An can keep the other six, but nobody is asked to.
+	a.exec(`UPDATE learning.enrollments SET status = 'COMPLETED', ends_on = current_date - 1 WHERE id = $1`, enrolled["An"])
+	require.Len(t, items(p.tasks()["to_settle"]), 1)
+	task := items(p.tuition(an)["settlements"])[0]
+	assert.Equal(t, "ENDED", task["reason"])
+	assert.Equal(t, []int64{10, 4, 6, 600_000}, numbers(task, "sessions", "had", "unused", "amount"))
+	p.post("/enrollments/"+enrolled["An"]+"/settlement", object{"amount": 600_000, "reserve": true})
+	assert.EqualValues(t, 6, number(items(p.tuition(an)["reserved"])[0]["sessions"]))
+	a.sound()
+}
+
+// What was agreed for a month stays when its lessons go away and come back.
+func TestAgreedPriceStays(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	class := p.class("6A", p.monthly(800_000))
+	an := p.student("An")
+	month := monthOf(lastMonth(1))
+
+	p.lessons(class, firstDays(8)...)
+	enrolled := p.enroll(class, day(lastMonth(1)), an)["An"]
+	p.issue(month)
+
+	charge := text(items(p.tuition(an)["charges"])[0]["id"])
+	p.post("/charges/"+charge+"/adjustments", object{"amount": -300_000, "reason": "Đã hứa", "cost": 800_000})
+
+	recalculate := func(starts, amount int) int64 {
+		a.exec(`UPDATE learning.enrollments SET starts_on = $2 WHERE id = $1`, enrolled, lastMonth(starts))
+
+		return number(p.post("/charges/"+charge+"/recalculation", object{"amount": amount, "apply": true})["owed"])
+	}
+
+	assert.EqualValues(t, 0, recalculate(8, 100_000))
+	assert.EqualValues(t, 100_000, recalculate(5, 400_000))
+	assert.EqualValues(t, 500_000, recalculate(1, 800_000))
+	a.sound()
+}
+
 // Closing an expired package leaves the next one open.
 func TestExpiredPackage(t *testing.T) {
 	t.Parallel()

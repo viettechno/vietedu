@@ -2135,7 +2135,7 @@ components:
             method: { type: string, enum: [PACKAGE, COURSE] }
             packages: { type: integer, description: Số gói đã phát hành. Là 0 khi chưa có gói nào }
             sessions_left: { type: integer }
-            reserved: { type: integer, description: "Số buổi bảo lưu được trừ. Lớn hơn 0 là em học lại sớm hơn chỗ đã nghỉ, nên chờ kế toán xem" }
+            reserved: { type: integer, description: "Số buổi bảo lưu được trừ. Khi vẫn còn buổi phải thu, khoản này chờ kế toán xem vì có thể ngày bắt đầu chưa đúng" }
             sessions: { type: integer, description: Số buổi của gói sẽ phát hành. Em đã nghỉ mà học vượt gói thì chỉ gồm các buổi còn nợ }
             amount: { type: integer }
     Settlement:
@@ -2149,7 +2149,7 @@ components:
             class_name: { type: string }
             course_name: { type: string, description: Khóa của lớp. Buổi bảo lưu dùng được ở mọi lớp của khóa này }
             method: { type: string, enum: [PACKAGE, COURSE] }
-            reason: { type: string, enum: [LEFT, TRANSFERRED, EXPIRED, OPEN, KEPT], description: "LEFT là em đã nghỉ, TRANSFERRED là em đã chuyển lớp nên không bảo lưu được, EXPIRED là gói quá hạn mà còn buổi, OPEN là em vẫn đang học, KEPT là em nghỉ giữa khóa mà cách tính chọn không trả lại: trung tâm vẫn trả hoặc bảo lưu riêng được" }
+            reason: { type: string, enum: [LEFT, TRANSFERRED, EXPIRED, OPEN, KEPT, ENDED], description: "LEFT là em đã nghỉ, TRANSFERRED là em đã chuyển lớp nên không bảo lưu được, EXPIRED là gói quá hạn mà còn buổi, OPEN là em vẫn đang học, KEPT là em nghỉ giữa khóa mà cách tính chọn không trả lại: trung tâm vẫn trả hoặc bảo lưu riêng được, ENDED là lớp kết thúc khi khóa chưa đủ buổi" }
             expires_on: { type: string, description: Hạn của gói cũ nhất còn buổi. Rỗng là không có hạn }
             sessions: { type: integer, description: Số buổi của các gói còn buổi hoặc của khóa }
             had: { type: integer, description: Số buổi đã học trong đó }

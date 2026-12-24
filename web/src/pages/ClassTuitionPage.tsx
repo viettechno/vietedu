@@ -109,11 +109,13 @@ function ClassPolicy({ tuition, policies }: { tuition: ClassTuition; policies: T
   const [chosen, setChosen] = useState(tuition.policy_id ?? '')
   // Until a policy is chosen, the opening day is a better guess than what is stored.
   const [day, setDay] = useState(tuition.policy_id ? tuition.period_day : suggestPeriodDay(tuition.first_lesson))
-  const save = useTuitionChange((id) =>
-    setClassTuition(id, tuition.class_id, { policy_id: chosen || null, period_day: day }),
-  )
   const policy = policies.find((one) => one.id === chosen)
-  const unsaved = chosen !== (tuition.policy_id ?? '') || (chosen !== '' && day !== tuition.period_day)
+  // Only months have a first day.
+  const periodDay = policy?.method === 'MONTHLY' ? day : tuition.period_day
+  const save = useTuitionChange((id) =>
+    setClassTuition(id, tuition.class_id, { policy_id: chosen || null, period_day: periodDay }),
+  )
+  const unsaved = chosen !== (tuition.policy_id ?? '') || periodDay !== tuition.period_day
   return (
     <form className="space-y-3" onSubmit={onSubmit(() => save.mutate(undefined))}>
       <Select label="Cách tính của lớp" id="policy" value={chosen} onChange={(event) => setChosen(event.target.value)}>
