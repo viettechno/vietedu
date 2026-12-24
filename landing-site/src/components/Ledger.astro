@@ -85,7 +85,7 @@ const total = rows.reduce((sum, row) => sum + monthlyFee(price, row.marks).amoun
     --rule: #d9d3ee;
     --ink: #43268c;
     --red: #c3221b;
-    --cols: minmax(0, 1fr) minmax(0, 21.5rem) 6.2rem;
+    --cols: minmax(0, 1fr) minmax(0, 20rem) 6.2rem;
     margin: 0;
     padding: 22px 24px 18px;
     border-radius: 6px;
@@ -121,7 +121,7 @@ const total = rows.reduce((sum, row) => sum + monthlyFee(price, row.marks).amoun
   .days {
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
-    width: 21.5rem;
+    width: 20rem;
     margin-left: auto;
     margin-right: calc(6.2rem + 16px);
     text-align: center;
