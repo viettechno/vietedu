@@ -242,8 +242,8 @@ func (s *Service) handleAddSession(w http.ResponseWriter, r *http.Request) error
 		var id uuid.UUID
 
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO learning.class_sessions (organization_id, branch_id, class_id, planned_date, starts_at, ends_at, is_extra)
-			SELECT organization_id, branch_id, id, $3, $4, $5, true FROM learning.classes WHERE organization_id = $1 AND id = $2
+			INSERT INTO learning.class_sessions (organization_id, branch_id, class_id, planned_date, starts_at, ends_at)
+			SELECT organization_id, branch_id, id, $3, $4, $5 FROM learning.classes WHERE organization_id = $1 AND id = $2
 			RETURNING id`, orgID, classID, span.date, span.starts, span.ends).Scan(&id); err != nil {
 			return fmt.Errorf("insert session: %w", err)
 		}
@@ -308,6 +308,11 @@ func (s *Service) changeSession(w http.ResponseWriter, r *http.Request,
 		}
 
 		if err := change(ctx, tx, member.OrganizationID, before); err != nil {
+			return err
+		}
+
+		// The time it leaves can be that of a weekly lesson.
+		if err := reviseSessions(ctx, tx, member.OrganizationID, classID, before.Date); err != nil {
 			return err
 		}
 

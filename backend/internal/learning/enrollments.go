@@ -274,7 +274,7 @@ var changesFrom = map[string][]string{
 	actionApprove:  {statusPending},
 	actionReject:   {statusPending},
 	actionPause:    {statusActive},
-	actionResume:   {statusSuspended},
+	actionResume:   {statusSuspended, statusActive}, // ACTIVE: another day than was expected
 	actionTransfer: {statusActive, statusSuspended},
 	actionComplete: {statusActive, statusSuspended},
 	actionWithdraw: {statusActive, statusSuspended},
@@ -448,9 +448,13 @@ func (e storedEnrollment) pause(ctx context.Context, tx pgx.Tx, first time.Time)
 	return e.set(ctx, tx, statusSuspended, nil)
 }
 
-// resume ends the open pause the day before first. A pause that would not have
+// resume makes the day before first the last one of the latest pause. A pause that would not have
 // lasted a day is removed.
 func (e storedEnrollment) resume(ctx context.Context, tx pgx.Tx, first time.Time) error {
+	if e.pauseID == nil {
+		return httpapi.ErrConflict
+	}
+
 	statement, args := `DELETE FROM learning.enrollment_pauses WHERE organization_id = $1 AND id = $2`, []any{e.orgID, e.pauseID}
 	if e.pauseFrom != nil && first.After(*e.pauseFrom) {
 		statement = `UPDATE learning.enrollment_pauses SET to_date = $3 WHERE organization_id = $1 AND id = $2`

@@ -1461,7 +1461,7 @@ components:
           type: string
           format: date
           description: >
-            Bắt buộc, trừ APPROVE và REJECT. PAUSE: ngày nghỉ đầu tiên. RESUME: ngày học lại đầu tiên.
+            Bắt buộc, trừ APPROVE và REJECT. PAUSE: ngày nghỉ đầu tiên. RESUME: ngày học lại đầu tiên, gửi lại được để sửa ngày đã hẹn.
             TRANSFER: ngày đầu ở lớp mới. COMPLETE, WITHDRAW: ngày học cuối.
         to_class_id: { type: string, format: uuid, description: Chỉ dùng với TRANSFER }
     SessionTime:

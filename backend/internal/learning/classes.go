@@ -96,8 +96,8 @@ func taughtClasses(member identity.Member) *uuid.UUID {
 func readClasses(ctx context.Context, tx pgx.Tx, member identity.Member, id *uuid.UUID, ended bool) ([]classSummary, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT id, name, subject, course, status, enrollment_needs_approval,
-			(SELECT count(*) FROM learning.enrollments e WHERE e.organization_id = v.organization_id AND e.class_id = v.id
-				AND `+currentEnrollment+`),
+			(SELECT count(DISTINCT e.student_id) FROM learning.enrollments e
+				WHERE e.organization_id = v.organization_id AND e.class_id = v.id AND `+currentEnrollment+`),
 			(SELECT count(*) FROM learning.enrollments e WHERE e.organization_id = v.organization_id AND e.class_id = v.id
 				AND e.status = 'PENDING')
 		FROM `+visibleClasses+` v

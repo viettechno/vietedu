@@ -1171,7 +1171,7 @@ export interface components {
             action: "APPROVE" | "REJECT" | "PAUSE" | "RESUME" | "TRANSFER" | "COMPLETE" | "WITHDRAW";
             /**
              * Format: date
-             * @description Bắt buộc, trừ APPROVE và REJECT. PAUSE: ngày nghỉ đầu tiên. RESUME: ngày học lại đầu tiên. TRANSFER: ngày đầu ở lớp mới. COMPLETE, WITHDRAW: ngày học cuối.
+             * @description Bắt buộc, trừ APPROVE và REJECT. PAUSE: ngày nghỉ đầu tiên. RESUME: ngày học lại đầu tiên, gửi lại được để sửa ngày đã hẹn. TRANSFER: ngày đầu ở lớp mới. COMPLETE, WITHDRAW: ngày học cuối.
              */
             on?: string;
             /**

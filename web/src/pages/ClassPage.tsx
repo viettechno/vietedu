@@ -431,7 +431,10 @@ const actions: Record<Action, { name: string; date: string }> = {
 function EditEnrollment({ opened, enrollment, close }: PartProps & { enrollment: Enrollment }) {
   const { organization_id: id } = useOrganization()
   const possible = (Object.keys(actions) as Action[]).filter(
-    (action) => action !== (enrollment.status === 'SUSPENDED' ? 'PAUSE' : 'RESUME'),
+    (action) =>
+      (action !== 'PAUSE' || enrollment.status === 'ACTIVE') &&
+      // Someone who has yet to come back can do so on another day.
+      (action !== 'RESUME' || enrollment.status === 'SUSPENDED' || enrollment.paused_to >= today()),
   )
   const [action, setAction] = useState<Action>(possible[0])
   const classes = useQuery({

@@ -341,10 +341,62 @@ func TestScheduleRespectsDecisions(t *testing.T) {
 		assert.NotContains(t, got, date(16)+" 18:00", "the extra lesson is at that time")
 	}
 
+	// Without the extra lesson, the weekly one is due after all.
+	last := p.sessions(16, 16, "")[0]
+	p.must(http.StatusOK, http.MethodPost, fmt.Sprintf("%s/sessions/%v/cancel", p.org, last["id"]), object{"reason": "Nhầm"})
+	assert.Equal(t, 1, count(p.sessions(15, 16, ""), "SCHEDULED"))
+
 	// Past midnight, into a lesson nobody has looked at yet.
 	p.must(http.StatusOK, http.MethodPut, path+"/schedule", schedule(date(0), "", slot(0, "00:30")))
 	p.refused(http.StatusConflict, "session_overlap", "", http.MethodPost, path+"/sessions",
 		object{"date": date(69), "start_time": "23:00", "duration_minutes": 120})
+}
+
+func count(sessions []object, status string) int {
+	found := 0
+
+	for _, session := range sessions {
+		if session["status"] == status {
+			found++
+		}
+	}
+
+	return found
+}
+
+// Only the lesson that was canceled stays away, not the other one of that day.
+func TestTwoLessonsADay(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	class := p.class("6A", object{"schedule": schedule(date(0), "", slot(1, "08:00"), slot(1, "14:00"))})
+	first := p.sessions(0, 6, "")[0]
+	p.must(http.StatusOK, http.MethodPost, fmt.Sprintf("%s/sessions/%v/cancel", p.org, first["id"]), object{"reason": "Nghỉ lễ"})
+	p.must(http.StatusOK, http.MethodPut, p.classPath(class)+"/schedule",
+		schedule(date(0), "", slot(1, "08:30"), slot(1, "14:30")))
+	assert.Equal(t, []string{date(1) + " 08:00 CANCELLED", date(1) + " 14:30"}, times(p.sessions(0, 6, "")))
+}
+
+func TestScheduleChangeKeepsWhatWasTaught(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	class := p.class("6A", object{"schedule": schedule(date(-7), "", slot(0, "00:00"))})
+	path := p.classPath(class) + "/schedule"
+	p.sessions(-7, 7, "")
+	p.must(http.StatusOK, http.MethodPut, path, schedule(date(0), "", slot(1, "18:00")))
+	assert.Equal(t, []string{date(-7) + " 00:00", date(0) + " 00:00", date(1) + " 18:00"}, times(p.sessions(-7, 7, "")))
+}
+
+// The last lesson of one schedule can run into the first of the next.
+func TestSuccessiveSchedulesDoNotOverlap(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	late, early := slot(6, "23:30"), slot(7, "00:30")
+	class := p.class("6A", object{"schedule": schedule(date(0), "", late)})
+	p.must(http.StatusOK, http.MethodPut, p.classPath(class)+"/schedule", schedule(date(14), "", early))
+	assert.Equal(t, []string{date(6) + " 23:30", date(13) + " 23:30", date(21) + " 00:30"}, times(p.sessions(0, 21, "")))
 }
 
 func sorted(texts []string) []string {
@@ -387,6 +439,9 @@ func TestEnrollments(t *testing.T) {
 		[]any{back["status"], back["starts_on"], back["ends_on"], back["paused_from"], back["paused_to"]})
 	p.refused(http.StatusConflict, "date_out_of_order", "on", http.MethodPost, p.changes(class, list[0]),
 		object{"action": "PAUSE", "on": date(-3)})
+
+	// They came back a day later than was said.
+	assert.Equal(t, date(-2), p.change(class, list[0], "RESUME", date(-1))["paused_to"])
 
 	// A pause that is called off leaves no trace.
 	p.change(class, list[0], "PAUSE", date(3))
