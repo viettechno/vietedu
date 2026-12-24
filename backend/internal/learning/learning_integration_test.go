@@ -732,7 +732,7 @@ func TestPreviewStaysSmall(t *testing.T) {
 
 // The largest file must be stored well before the browser gives up. It is timed,
 // so it does not run along with the other tests of this package.
-func TestLargestImport(t *testing.T) { //nolint:paralleltest // See above.
+func TestLargestImport(t *testing.T) {
 	p := start(t).center("chu")
 	rows := [][]any{importHeader}
 
