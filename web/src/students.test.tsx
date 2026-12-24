@@ -10,7 +10,7 @@ const manager = {
 const signedIn = { 'GET /v1/me': [[200, me(manager as typeof center)]] } satisfies Parameters<typeof serve>[0]
 const api = '/v1/organizations/c1'
 
-const noAccess = { access: 'NONE', invite_expires_at: '', account_name: '' } as const
+const noAccess = { access: 'NONE', invite_expires_at: '', account_name: '', sibling_access: false } as const
 const an: Student = {
   id: 's1',
   code: 'HS0001',

@@ -180,6 +180,8 @@ export const removeGuardian = (id: string, studentId: string, guardianId: string
   send<Student>('DELETE', `${student(id, studentId)}/guardians/${guardianId}`)
 export const inviteGuardian = (id: string, studentId: string, guardianId: string) =>
   send<CreatedGuardianInvitation>('POST', `${student(id, studentId)}/guardians/${guardianId}/invitation`)
+export const withdrawGuardianInvitation = (id: string, studentId: string, guardianId: string) =>
+  send<Student>('DELETE', `${student(id, studentId)}/guardians/${guardianId}/invitation`)
 export const revokeGuardianAccess = (id: string, studentId: string, guardianId: string) =>
   send<Student>('DELETE', `${student(id, studentId)}/guardians/${guardianId}/access`)
 export const recordConsent = (id: string, studentId: string, body: Body<'recordConsent'>) =>

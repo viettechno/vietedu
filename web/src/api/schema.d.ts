@@ -425,7 +425,8 @@ export interface paths {
          * @description Link dùng cho em này và các em khác dùng chung liên hệ mà chưa có tài khoản xem, trừ em đã ngừng học hoặc từng bị thu hồi quyền xem.
          */
         post: operations["inviteGuardian"];
-        delete?: never;
+        /** Hủy link mời đang chờ của liên hệ này, cho mọi em trên link */
+        delete: operations["withdrawGuardianInvitation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -445,7 +446,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Hủy link mời đang chờ, hoặc thu hồi quyền xem em này. Có hiệu lực từ yêu cầu kế tiếp của phụ huynh */
+        /** Thu hồi quyền xem em này của tài khoản phụ huynh. Có hiệu lực từ yêu cầu kế tiếp của họ */
         delete: operations["revokeGuardianAccess"];
         options?: never;
         head?: never;
@@ -1351,7 +1352,7 @@ export interface components {
             field?: string;
         };
         /** @enum {string} */
-        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "policy_name_taken" | "policy_in_use" | "invalid_amount" | "installments_mismatch" | "tuition_changed" | "invalid_account_number" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "contact_mismatch" | "internal";
+        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "policy_name_taken" | "policy_in_use" | "invalid_amount" | "installments_mismatch" | "tuition_changed" | "invalid_account_number" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "contact_mismatch" | "invitation_accepted" | "internal";
         Email: string;
         /** @description Không nhận mật khẩu quá phổ biến hoặc trùng email */
         Password: string;
@@ -1551,6 +1552,8 @@ export interface components {
             invite_expires_at: string;
             /** @description Tên trên tài khoản đang được xem em này, rỗng khi access khác ACTIVE */
             account_name: string;
+            /** @description Liên hệ này đang có tài khoản xem được một em khác. Luôn là false với người chỉ xem lớp mình dạy */
+            sibling_access: boolean;
         };
         /**
          * @description Quyền xem một học sinh của tài khoản phụ huynh. EXPIRED là link mời hết hạn. Chỉ ACTIVE mới xem được
@@ -3315,6 +3318,34 @@ export interface operations {
             409: components["responses"]["E409"];
         };
     };
+    withdrawGuardianInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+                guardianId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã hủy, kể cả khi trước đó không có link nào chờ */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Student"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
     revokeGuardianAccess: {
         parameters: {
             query?: never;
@@ -3340,6 +3371,7 @@ export interface operations {
             401: components["responses"]["E401"];
             403: components["responses"]["E403"];
             404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
         };
     };
     recordConsent: {

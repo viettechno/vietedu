@@ -24,6 +24,10 @@ const (
 	accessInvited = "INVITED"
 	accessActive  = "ACTIVE"
 
+	// Columns of guardian_links.
+	ofGuardian = "guardian_id"
+	ofStudent  = "student_id"
+
 	guardianInviteLife = 7 * day
 	guardianInvitePath = "/loi-moi-phu-huynh"
 
@@ -35,8 +39,10 @@ const (
 )
 
 var (
-	errGuardianLink    = &httpapi.Error{Status: http.StatusNotFound, Code: "link_invalid"}
-	errContactMismatch = &httpapi.Error{Status: http.StatusConflict, Code: "contact_mismatch", Field: fieldContact}
+	errGuardianLink = &httpapi.Error{Status: http.StatusNotFound, Code: "link_invalid"}
+	// Not a plain conflict: whoever accepted may see the siblings too.
+	errInvitationAccepted = &httpapi.Error{Status: http.StatusConflict, Code: "invitation_accepted"}
+	errContactMismatch    = &httpapi.Error{Status: http.StatusConflict, Code: "contact_mismatch", Field: fieldContact}
 )
 
 // AuthorizeGuardian checks that userID may see student studentID as their
@@ -140,7 +146,7 @@ func inviteGuardian(
 	}
 
 	// So that the link before this one ends for everyone, also for who is not on the new one.
-	if err := withdrawInvitation(ctx, tx, orgID, guardianID); err != nil {
+	if err := withdrawInvitations(ctx, tx, orgID, ofGuardian, guardianID); err != nil {
 		return nil, err
 	}
 
@@ -184,16 +190,27 @@ func changeAccess(ctx context.Context, tx pgx.Tx, action, sql string, args ...an
 	return students, nil
 }
 
-// withdrawInvitation ends the link that waits for a guardian, for every child on
-// it. A child whose access was taken away before goes back to that.
-func withdrawInvitation(ctx context.Context, tx pgx.Tx, orgID, guardianID uuid.UUID) error {
+// withdrawInvitations ends the links that wait for a guardian, for every child
+// on them, or those that wait for a student, whichever column says. A child whose
+// access was taken away before goes back to that.
+func withdrawInvitations(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, column string, id uuid.UUID) error {
 	_, err := changeAccess(ctx, tx, "student.guardian_withdraw", `
 		UPDATE learning.guardian_links SET invite_token_hash = NULL, invite_expires_at = NULL,
 			access_status = CASE WHEN access_revoked_at IS NULL THEN 'NONE' ELSE 'REVOKED' END
-		WHERE organization_id = $1 AND guardian_id = $2 AND access_status = 'INVITED'
-		RETURNING student_id, guardian_id`, orgID, guardianID)
+		WHERE organization_id = $1 AND `+column+` = $2 AND access_status = 'INVITED'
+		RETURNING student_id, guardian_id`, orgID, id)
 
 	return err
+}
+
+// withdrawFromLinks takes a student who leaves off the link that a guardian may
+// still accept for a sibling.
+func withdrawFromLinks(ctx context.Context, tx pgx.Tx, orgID, studentID uuid.UUID) error {
+	if err := lockStudentList(ctx, tx, orgID); err != nil {
+		return err
+	}
+
+	return withdrawInvitations(ctx, tx, orgID, ofStudent, studentID)
 }
 
 // endAccount takes a student away from the account that a guardian uses. The
@@ -210,37 +227,49 @@ func endAccount(ctx context.Context, tx pgx.Tx, orgID, studentID, guardianID uui
 	return err
 }
 
-func (s *Service) handleRevokeAccess(w http.ResponseWriter, r *http.Request) error {
+// changeGuardianAccess answers a request to end an invitation or an access. The
+// two are apart so that staff who withdraw a link learn that someone accepted it
+// in the meantime, for its other children as well, instead of ending only one.
+func (s *Service) changeGuardianAccess(w http.ResponseWriter, r *http.Request,
+	change func(tx pgx.Tx, orgID, studentID, guardianID uuid.UUID, access string) error,
+) error {
 	guardianID, err := pathID(r, "guardianId")
 	if err != nil {
 		return err
 	}
 
 	return s.changeStudent(w, r, http.StatusOK, func(tx pgx.Tx, member identity.Member, studentID uuid.UUID) error {
-		return revokeAccess(r.Context(), tx, member.OrganizationID, studentID, guardianID)
+		if err := lockStudentList(r.Context(), tx, member.OrganizationID); err != nil {
+			return err
+		}
+
+		access, err := readAccess(r.Context(), tx, member.OrganizationID, studentID, guardianID)
+		if err != nil {
+			return err
+		}
+
+		return change(tx, member.OrganizationID, studentID, guardianID, access)
 	})
 }
 
-// revokeAccess takes away the access to one student, or withdraws the link that
-// waits, for the siblings on it as well: it may have gone to the wrong person.
-func revokeAccess(ctx context.Context, tx pgx.Tx, orgID, studentID, guardianID uuid.UUID) error {
-	if err := lockStudentList(ctx, tx, orgID); err != nil {
-		return err
-	}
+func (s *Service) handleWithdrawInvitation(w http.ResponseWriter, r *http.Request) error {
+	return s.changeGuardianAccess(w, r, func(tx pgx.Tx, orgID, _, guardianID uuid.UUID, access string) error {
+		if access == accessActive {
+			return errInvitationAccepted
+		}
 
-	access, err := readAccess(ctx, tx, orgID, studentID, guardianID)
-	if err != nil {
-		return err
-	}
+		return withdrawInvitations(r.Context(), tx, orgID, ofGuardian, guardianID)
+	})
+}
 
-	switch access {
-	case accessActive:
-		return endAccount(ctx, tx, orgID, studentID, guardianID)
-	case accessInvited:
-		return withdrawInvitation(ctx, tx, orgID, guardianID)
-	default:
-		return nil
-	}
+func (s *Service) handleRevokeAccess(w http.ResponseWriter, r *http.Request) error {
+	return s.changeGuardianAccess(w, r, func(tx pgx.Tx, orgID, studentID, guardianID uuid.UUID, access string) error {
+		if access == accessInvited {
+			return httpapi.ErrConflict
+		}
+
+		return endAccount(r.Context(), tx, orgID, studentID, guardianID)
+	})
 }
 
 type guardianToken struct {

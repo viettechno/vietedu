@@ -36,6 +36,7 @@ type guardian struct {
 	Access          string `json:"access"`
 	InviteExpiresAt string `json:"invite_expires_at"`
 	AccountName     string `json:"account_name"`
+	SiblingAccess   bool   `json:"sibling_access"`
 
 	account *uuid.UUID
 }
@@ -52,6 +53,8 @@ func attachGuardians(ctx context.Context, tx pgx.Tx, member identity.Member, stu
 		SELECT l.student_id, g.id, g.full_name, l.relation, coalesce(g.phone, ''), coalesce(g.email, ''),
 			CASE WHEN $3 THEN (SELECT count(*) - 1 FROM learning.guardian_links o
 				WHERE o.organization_id = l.organization_id AND o.guardian_id = l.guardian_id) ELSE 0 END,
+			$3 AND EXISTS (SELECT FROM learning.guardian_links o WHERE o.organization_id = l.organization_id
+				AND o.guardian_id = l.guardian_id AND o.student_id <> l.student_id AND o.access_status = 'ACTIVE'),
 			CASE WHEN l.access_status = 'INVITED' AND l.invite_expires_at <= now() THEN 'EXPIRED' ELSE l.access_status END,
 			l.invite_expires_at, CASE WHEN l.access_status = 'ACTIVE' THEN l.user_id END
 		FROM learning.guardian_links l
@@ -70,7 +73,10 @@ func attachGuardians(ctx context.Context, tx pgx.Tx, member identity.Member, stu
 	)
 
 	if _, err := pgx.ForEachRow(rows,
-		[]any{&studentID, &g.ID, &g.FullName, &g.Relation, &g.Phone, &g.Email, &g.OtherStudents, &g.Access, &expires, &g.account}, func() error {
+		[]any{
+			&studentID, &g.ID, &g.FullName, &g.Relation, &g.Phone, &g.Email, &g.OtherStudents, &g.SiblingAccess,
+			&g.Access, &expires, &g.account,
+		}, func() error {
 			g.InviteExpiresAt = ""
 			if g.Access == accessInvited {
 				g.InviteExpiresAt = expires.UTC().Format(time.RFC3339)

@@ -435,6 +435,19 @@ paths:
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
         "409": { $ref: "#/components/responses/E409" }
+    delete:
+      operationId: withdrawGuardianInvitation
+      summary: Hủy link mời đang chờ của liên hệ này, cho mọi em trên link
+      responses:
+        "200":
+          description: Đã hủy, kể cả khi trước đó không có link nào chờ
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
   /v1/organizations/{organizationId}/students/{studentId}/guardians/{guardianId}/access:
     parameters:
       - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -442,7 +455,7 @@ paths:
       - { name: guardianId, in: path, required: true, schema: { type: string, format: uuid } }
     delete:
       operationId: revokeGuardianAccess
-      summary: Hủy link mời đang chờ, hoặc thu hồi quyền xem em này. Có hiệu lực từ yêu cầu kế tiếp của phụ huynh
+      summary: Thu hồi quyền xem em này của tài khoản phụ huynh. Có hiệu lực từ yêu cầu kế tiếp của họ
       responses:
         "200":
           description: Đã thu hồi, kể cả khi trước đó không có quyền
@@ -452,6 +465,7 @@ paths:
         "401": { $ref: "#/components/responses/E401" }
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
   /v1/organizations/{organizationId}/students/{studentId}/consents:
     parameters:
       - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1616,6 +1630,7 @@ components:
         - has_makeup
         - already_in_session
         - contact_mismatch
+        - invitation_accepted
         - internal
     Email: { type: string, maxLength: 254 }
     Password:
@@ -1878,7 +1893,7 @@ components:
           items: { $ref: "#/components/schemas/Guardian" }
     Guardian:
       type: object
-      required: [id, full_name, relation, phone, email, other_students, access, invite_expires_at, account_name]
+      required: [id, full_name, relation, phone, email, other_students, access, invite_expires_at, account_name, sibling_access]
       properties:
         id: { type: string, format: uuid }
         full_name: { type: string }
@@ -1889,6 +1904,7 @@ components:
         access: { $ref: "#/components/schemas/GuardianAccess" }
         invite_expires_at: { type: string, description: "Hạn của link mời khi access là INVITED, rỗng ở trạng thái khác" }
         account_name: { type: string, description: "Tên trên tài khoản đang được xem em này, rỗng khi access khác ACTIVE" }
+        sibling_access: { type: boolean, description: Liên hệ này đang có tài khoản xem được một em khác. Luôn là false với người chỉ xem lớp mình dạy }
     GuardianAccess:
       type: string
       enum: [NONE, INVITED, EXPIRED, ACTIVE, REVOKED]

@@ -292,10 +292,10 @@ function EditGuardian({ student, guardian, close }: { student: Student; guardian
           các em đó.
         </p>
       )}
-      {guardian?.access === 'ACTIVE' && (
+      {guardian && (guardian.access === 'ACTIVE' || guardian.sibling_access) && (
         <p className="rounded-lg bg-amber-50 p-3 text-amber-950">
-          Tài khoản {guardian.account_name} đang xem được em này, và vẫn xem được sau khi bạn sửa. Nếu đổi sang người
-          khác, hãy thu hồi quyền xem rồi mời lại.
+          Liên hệ này đang có tài khoản xem được {guardian.access === 'ACTIVE' ? 'em này' : 'một em khác'}, và vẫn xem
+          được sau khi bạn sửa. Nếu đổi sang người khác, hãy thu hồi quyền xem ở hồ sơ từng em rồi mời lại.
         </p>
       )}
       <form className="space-y-4" onSubmit={onSubmit((value) => save.mutate(readGuardian(value)))}>

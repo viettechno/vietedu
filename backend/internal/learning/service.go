@@ -111,6 +111,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("PATCH "+student+"/guardians/{guardianId}", s.handleUpdateGuardian)
 	handle("DELETE "+student+"/guardians/{guardianId}", s.handleRemoveGuardian)
 	handle("POST "+student+"/guardians/{guardianId}/invitation", s.handleInviteGuardian)
+	handle("DELETE "+student+"/guardians/{guardianId}/invitation", s.handleWithdrawInvitation)
 	handle("DELETE "+student+"/guardians/{guardianId}/access", s.handleRevokeAccess)
 	handle("POST "+student+"/consents", s.handleRecordConsent)
 	handle("GET "+org+"/consent-form", s.handleConsentForm)

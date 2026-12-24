@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { inviteGuardian, revokeGuardianAccess, type Guardian } from '../api/client'
+import { inviteGuardian, revokeGuardianAccess, withdrawGuardianInvitation, type Guardian } from '../api/client'
 import { moment } from '../lib/dates'
 import { useOrganization } from '../lib/organization'
 import { Button, ErrorNote } from '.'
@@ -41,13 +41,21 @@ export function GuardianAccount({
     // Not awaited: the link is shown only once and must not wait for the student.
     onSettled: () => void refresh(),
   })
+  const done = async () => {
+    await refresh()
+    invite.reset()
+    setConfirming(false)
+  }
+  // When it fails, someone may have just accepted the link: show the page as it is now.
+  const withdraw = useMutation({
+    mutationFn: () => withdrawGuardianInvitation(id, studentId, guardian.id),
+    onSuccess: done,
+    onError: () => void refresh(),
+  })
   const revoke = useMutation({
     mutationFn: () => revokeGuardianAccess(id, studentId, guardian.id),
-    onSuccess: async () => {
-      await refresh()
-      invite.reset()
-      setConfirming(false)
-    },
+    onSuccess: done,
+    onError: () => void refresh(),
   })
   const invited = guardian.access === 'INVITED'
   const active = guardian.access === 'ACTIVE'
@@ -65,7 +73,7 @@ export function GuardianAccount({
           <ShareLink label="Link mời phụ huynh" link={invite.data.link} />
         </>
       )}
-      <ErrorNote error={invite.error ?? revoke.error} />
+      <ErrorNote error={invite.error ?? withdraw.error ?? revoke.error} />
       {canManage && !confirming && (
         <div className="flex flex-wrap gap-3">
           {!active && !invite.data && (
@@ -74,7 +82,7 @@ export function GuardianAccount({
             </Button>
           )}
           {invited && (
-            <Button look="danger" busy={revoke.isPending} onClick={() => revoke.mutate()}>
+            <Button look="danger" busy={withdraw.isPending} onClick={() => withdraw.mutate()}>
               Hủy link mời
             </Button>
           )}

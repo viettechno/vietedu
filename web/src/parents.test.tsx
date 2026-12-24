@@ -169,6 +169,7 @@ const mother: Guardian = {
   access: 'NONE',
   invite_expires_at: '',
   account_name: '',
+  sibling_access: false,
 }
 const student = (guardian: Partial<Guardian>): Student => ({
   id: 's1',
@@ -222,4 +223,34 @@ test('taking access away asks first', async () => {
   expect(calls.some((call) => call.route.startsWith('DELETE'))).toBe(false)
   press('Thu hồi')
   await waitFor(() => expect(screen.getByText('Đã thu hồi quyền xem')).toBeInTheDocument())
+})
+
+test('withdrawing a link that was just accepted says so', async () => {
+  serve({
+    'GET /v1/me': [[200, me(staff)]],
+    [`GET ${api}`]: [
+      [200, student({ access: 'INVITED', invite_expires_at: '2027-01-08T18:00:00Z' })],
+      [200, student({ access: 'ACTIVE', account_name: 'Hoa Lê' })],
+    ],
+    [`DELETE ${api}/guardians/g1/invitation`]: [[409, { code: 'invitation_accepted' }]],
+  })
+  open('/noi-day/c1/hoc-sinh/s1')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Hủy link mời' }))
+  expect(await screen.findByText(/Đã có người nhận link này/)).toBeInTheDocument()
+  expect(await screen.findByText('Đang xem bằng tài khoản Hoa Lê')).toBeInTheDocument()
+})
+
+test('someone who accepted in another tab is not sent away', async () => {
+  serve({
+    ...parent,
+    'GET /v1/children': [
+      [200, { places: [] }],
+      [200, { places }],
+    ],
+  })
+  open('/')
+  await screen.findByRole('heading', { name: 'Bạn dạy theo cách nào?' })
+  fireEvent.click(screen.getByRole('link', { name: 'VietEdu' }))
+  expect(await screen.findByRole('link', { name: /Nguyễn An/ })).toBeInTheDocument()
 })

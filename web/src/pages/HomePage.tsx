@@ -13,6 +13,8 @@ export function HomePage() {
   const works = me.memberships.length > 0
   if (!works && children.isPending) return <Loading />
   if (!works && !children.data) return <LoadError error={children.error!} retry={() => void children.refetch()} />
+  // An empty list may be old: they may have accepted a link in another tab.
+  if (!works && children.data?.length === 0 && children.isFetching) return <Loading />
   if (!works && children.data?.length === 0) return <Navigate to="/tao-moi" replace />
 
   return (

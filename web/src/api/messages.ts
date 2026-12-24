@@ -61,6 +61,7 @@ const messages: Record<ErrorCode, string> = {
   has_makeup: 'Có em đang được xếp học bù cho buổi này. Bỏ lượt học bù trước rồi mới sửa thành có mặt.',
   already_in_session: 'Em đã có trong danh sách của buổi đó. Chọn buổi khác nhé.',
   contact_mismatch: 'Không khớp với liên hệ trung tâm đang lưu. Thử số điện thoại hoặc email khác, hoặc hỏi trung tâm.',
+  invitation_accepted: 'Đã có người nhận link này. Nếu gửi nhầm người, hãy thu hồi quyền xem ở hồ sơ từng em.',
   internal: 'Máy chủ gặp lỗi. Thử lại sau ít phút.',
 }
 

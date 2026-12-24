@@ -181,7 +181,8 @@ func TestGuardianOfSiblings(t *testing.T) {
 	// Withdrawing a link withdraws it for every child on it.
 	token, names := p.invite(an)
 	assert.ElementsMatch(t, list{"An", "Bình"}, names, "a student who left needs an invitation of their own")
-	p.must(http.StatusOK, http.MethodDelete, p.accessPath(binh, "access"), nil)
+	p.refused(http.StatusConflict, "conflict", "", http.MethodDelete, p.accessPath(binh, "access"), nil)
+	p.must(http.StatusOK, http.MethodDelete, p.accessPath(binh, "invitation"), nil)
 	assert.Equal(t, []any{"NONE", "NONE"}, []any{p.access(an), p.access(binh)})
 	parent.refused(http.StatusNotFound, "link_invalid", "", http.MethodPost, lookupPath, object{"token": token})
 
@@ -189,23 +190,29 @@ func TestGuardianOfSiblings(t *testing.T) {
 	parent.accept(token, "0911111111")
 	assert.Equal(t, []string{"chu: An", "chu: Bình"}, parent.children())
 
+	// Too late to withdraw it, and staff must not think that they did.
+	p.refused(http.StatusConflict, "invitation_accepted", "", http.MethodDelete, p.accessPath(an, "invitation"), nil)
+
 	// Access is taken away for one child, and does not come back with a sibling's link.
 	p.must(http.StatusOK, http.MethodDelete, p.accessPath(binh, "access"), nil)
 	assert.Equal(t, []any{"ACTIVE", "REVOKED"}, []any{p.access(an), p.access(binh)})
+
+	shared := firstGuardian(p.must(http.StatusOK, http.MethodGet, p.path(binh), nil))
+	assert.Equal(t, true, shared["sibling_access"])
 	assert.Equal(t, []string{"chu: An"}, parent.children())
 
 	// Not even after a new invitation that was withdrawn.
 	_, names = p.invite(binh)
 	assert.Equal(t, list{"Bình"}, names)
-	p.must(http.StatusOK, http.MethodDelete, p.accessPath(binh, "access"), nil)
+	p.must(http.StatusOK, http.MethodDelete, p.accessPath(binh, "invitation"), nil)
 	assert.Equal(t, "REVOKED", p.access(binh))
 
 	_, names = p.invite(chi)
 	assert.Equal(t, list{"Chi"}, names)
 }
 
-// A student who left does not come along because an old link had them.
-func TestNewLinkLeavesOutWhoLeft(t *testing.T) {
+// A student who leaves is taken off the link that waits.
+func TestLinkLeavesOutWhoLeft(t *testing.T) {
 	t.Parallel()
 
 	a := start(t)
@@ -218,19 +225,19 @@ func TestNewLinkLeavesOutWhoLeft(t *testing.T) {
 		students = append(students, p.add(student))
 	}
 
-	old, names := p.invite(students[0])
+	token, names := p.invite(students[0])
 	assert.Len(t, names, 2)
 	p.must(http.StatusOK, http.MethodPatch, p.path(students[1]), object{"archived": true})
+	assert.Equal(t, []any{"INVITED", "NONE"}, []any{p.access(students[0]), p.access(students[1])})
 
-	_, names = p.invite(students[0])
-	assert.Equal(t, list{"An"}, names)
-	assert.Equal(t, "NONE", p.access(students[1]))
-	p.refused(http.StatusNotFound, "link_invalid", "", http.MethodPost, lookupPath, object{"token": old})
+	parent := a.register("me")
+	parent.accept(token, "0911111111")
+	assert.Equal(t, []string{"chu: An"}, parent.children())
 
 	var recorded int
 
 	a.scan(&recorded, `SELECT count(*) FROM platform.audit_logs WHERE action = 'student.guardian_withdraw'`)
-	assert.Equal(t, 2, recorded, "one for each child on the link")
+	assert.Equal(t, 1, recorded)
 }
 
 // PAR-04 for an account that accepted the links of both contacts of a student.

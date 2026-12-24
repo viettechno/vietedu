@@ -546,6 +546,12 @@ func (s *Service) handleUpdateStudent(w http.ResponseWriter, r *http.Request) er
 			return err
 		}
 
+		if request.Archived != nil && *request.Archived {
+			if err := withdrawFromLinks(r.Context(), tx, member.OrganizationID, id); err != nil {
+				return err
+			}
+		}
+
 		return freeMootMakeups(r.Context(), tx, member.OrganizationID)
 	})
 }
