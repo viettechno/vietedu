@@ -7,6 +7,7 @@ include make/lint.mk
 include make/web.mk
 include make/docs-site.mk
 include make/help-site.mk
+include make/landing-site.mk
 include make/docker.mk
 include make/migrate.mk
 include make/build.mk
@@ -31,5 +32,6 @@ check: ## Mọi kiểm tra mà CI chạy (cần Docker, Go và Node)
 	@$(MAKE) --no-print-directory lint-web test-web build-web api-check
 	@$(MAKE) --no-print-directory lint-docs build-docs
 	@$(MAKE) --no-print-directory lint-help build-help
+	@$(MAKE) --no-print-directory lint-landing build-landing
 	@$(MAKE) --no-print-directory smoke
 	@echo "✓ Đạt mọi kiểm tra của CI"

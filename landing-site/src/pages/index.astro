@@ -1,0 +1,282 @@
+---
+import attendance from '../../../help-site/src/assets/diem-danh/diem-danh/01-diem-danh.png'
+import makeUp from '../../../help-site/src/assets/diem-danh/hoc-bu/04-con-no-buoi-bu.png'
+import closeMonth from '../../../help-site/src/assets/hoc-phi/chot-thang/01-xem-truoc.png'
+import reminder from '../../../help-site/src/assets/hoc-phi/nhac-phi/02-tin-nhac.png'
+import importFile from '../../../help-site/src/assets/hoc-sinh/nhap-excel/02-xem-truoc.png'
+import parentView from '../../../help-site/src/assets/phu-huynh/xem-lich-va-hoc-phi/02-hoc-phi.png'
+import Ledger from '../components/Ledger.astro'
+import Phone from '../components/Phone.astro'
+import Page from '../layouts/Page.astro'
+import { guide, product } from '../product.mjs'
+
+const month = [
+  {
+    when: 'Mỗi buổi học',
+    title: 'Điểm danh trên điện thoại',
+    text: 'Bấm "Tất cả có mặt" rồi sửa riêng em đi muộn hoặc vắng. Sửa lại sau buổi học thì phải ghi lý do.',
+    shot: attendance,
+    alt: 'Màn hình điểm danh lớp Toán 6A với các nút Có mặt, Đi muộn, Vắng, Có phép',
+    link: '/diem-danh/diem-danh/',
+    more: 'Cách điểm danh',
+  },
+  {
+    when: 'Khi có em vắng',
+    title: 'Xếp học bù, không sót ai',
+    text: 'Em vắng có phép hoặc có buổi bị trung tâm hủy nằm trong một danh sách cho tới khi học bù xong.',
+    shot: makeUp,
+    alt: 'Danh sách học sinh còn nợ buổi bù, có nút Xếp học bù',
+    link: '/diem-danh/hoc-bu/',
+    more: 'Cách xếp học bù',
+  },
+  {
+    when: 'Cuối tháng',
+    title: 'Xem trước rồi phát hành',
+    text: 'Mỗi em một dòng, ghi rõ vì sao ra số tiền đó. Lớp nào chưa điểm danh xong thì được nhắc trước.',
+    shot: closeMonth,
+    alt: 'Xem trước học phí tháng 12: số tiền và cách tính của bốn học sinh',
+    link: '/hoc-phi/chot-thang/',
+    more: 'Cách chốt học phí tháng',
+  },
+  {
+    when: 'Đến hạn đóng',
+    title: 'Gửi tin nhắc kèm mã QR',
+    text: 'Tin nhắn và mã VietQR đã có sẵn số tiền, nội dung. Bạn đọc lại rồi gửi cho phụ huynh qua Zalo.',
+    shot: reminder,
+    alt: 'Tin nhắc học phí soạn sẵn kèm mã QR mẫu',
+    link: '/hoc-phi/nhac-phi/',
+    more: 'Cách nhắc phí',
+  },
+]
+
+const methods = [
+  {
+    name: 'Theo tháng',
+    fit: 'Lớp học đều quanh năm',
+    total: 8,
+    on: 5,
+    example: 'Học phí 800.000đ, tháng có 8 buổi. Em vào lớp khi còn 5 buổi.',
+    sum: '800.000 × 5/8',
+    result: '500.000đ',
+    note: 'Vắng có phép thì giảm hay không là do trung tâm chọn.',
+  },
+  {
+    name: 'Gói buổi trả trước',
+    fit: 'Học buổi nào trừ buổi đó',
+    total: 12,
+    on: 12,
+    example: 'Gói 12 buổi, mỗi buổi 150.000đ, đóng trước khi học.',
+    sum: '150.000 × 12',
+    result: '1.800.000đ',
+    note: 'Vắng thì không bị trừ buổi. Còn 2 buổi thì phần mềm nhắc thu gói mới.',
+  },
+  {
+    name: 'Theo khóa',
+    fit: 'Khóa có số buổi cố định, như luyện thi',
+    total: 24,
+    on: 18,
+    example: 'Khóa 24 buổi, học phí 3.000.000đ. Em vào sau 6 buổi.',
+    sum: '3.000.000 × 18/24',
+    result: '2.250.000đ',
+    note: 'Đóng một lần hoặc chia đợt. Nghỉ giữa khóa thì trả lại, không trả lại hoặc bảo lưu.',
+  },
+]
+
+const roles = [
+  ['Chủ trung tâm', 'Làm được mọi việc, và là người chọn ai làm việc gì.', ''],
+  ['Quản trị', 'Giúp chủ điều hành: nhân viên, lớp, học sinh, học phí.', 'Không tự xác nhận được tiền.'],
+  ['Kế toán', 'Chốt học phí, theo dõi công nợ, xác nhận tiền đã về.', 'Không sửa hồ sơ, lịch học hay điểm danh.'],
+  ['Lễ tân', 'Thêm học sinh, xếp lớp, đổi lịch, nhắc phí, ghi tiền đã nhận.', 'Không tự xác nhận được tiền.'],
+  ['Giáo viên', 'Điểm danh và xếp học bù cho lớp mình dạy.', 'Không thấy học phí và lớp của người khác.'],
+  ['Phụ huynh', 'Xem lịch, điểm danh, học phí và mã QR của con.', 'Không thấy học sinh khác.'],
+]
+
+const questions = [
+  {
+    q: 'Phụ huynh chuyển khoản thì phần mềm có tự biết không?',
+    a: 'Chưa. Phần mềm chưa nối với ngân hàng. Mỗi phiếu có mã riêng trong nội dung chuyển khoản, chủ hoặc kế toán xem app ngân hàng rồi xác nhận. Xác nhận được nhiều phiếu cùng lúc.',
+  },
+  {
+    q: 'Phần mềm có tự nhắn Zalo cho phụ huynh không?',
+    a: 'Không. Phần mềm soạn sẵn tin và mã QR, còn bạn là người bấm gửi. Nhờ vậy bạn luôn đọc lại được trước khi tin đi.',
+  },
+  {
+    q: 'Có phải cài ứng dụng không?',
+    a: 'Không. Bạn mở bằng trình duyệt trên điện thoại hoặc máy tính, và đưa ra màn hình chính được như một ứng dụng. Khi dùng cần có mạng, kể cả lúc điểm danh.',
+  },
+  {
+    q: 'Trung tâm hủy một buổi thì học phí có giảm không?',
+    a: 'Không giảm tiền, buổi đó được học bù. Với gói buổi, em chưa học thì chưa bị trừ buổi.',
+  },
+  {
+    q: 'Phụ huynh có phải đồng ý cho dùng thông tin của con không?',
+    a: 'Có mẫu xin đồng ý sẵn và chỗ ghi câu trả lời của phụ huynh. Nếu phụ huynh từ chối, phần mềm ngừng điểm danh và ngừng tạo học phí mới cho em đó.',
+  },
+  {
+    q: 'Giá bao nhiêu?',
+    a: 'Giá chưa chốt nên trang này chưa ghi.',
+  },
+]
+---
+
+<Page
+  title={`${product.name} | Quản lý lớp, điểm danh và học phí`}
+  description="Phần mềm cho trung tâm dạy thêm và giáo viên: điểm danh trên điện thoại, tính học phí theo tháng, gói buổi hoặc khóa, nhắc phí bằng mã QR."
+>
+  <section class="hero">
+    <div class="wrap">
+      <div class="lead">
+        <h1>Điểm danh mỗi buổi, cuối tháng học phí đã tính sẵn</h1>
+        <p>
+          {product.name} giữ danh sách lớp, điểm danh và học phí của trung tâm ở cùng một chỗ. Số tiền của từng em luôn kèm
+          cách tính, để bạn trả lời được ngay khi phụ huynh hỏi.
+        </p>
+        <p class="actions">
+          {
+            product.signupUrl ? (
+              <a class="button light" href={product.signupUrl}>
+                Đăng ký dùng thử
+              </a>
+            ) : (
+              <a class="button light" href={guide()}>
+                Xem hướng dẫn sử dụng
+              </a>
+            )
+          }
+          <a class="plain" href="#mot-thang">Xem một tháng làm việc</a>
+        </p>
+        {!product.signupUrl && <p class="state">Phần mềm đang chuẩn bị cho đợt dùng thử đầu tiên, chưa mở đăng ký.</p>}
+      </div>
+      <Ledger />
+    </div>
+  </section>
+
+  <section class="month wrap" id="mot-thang">
+    <h2>Một tháng ở trung tâm</h2>
+    <p class="intro">Bốn việc nối nhau. Làm xong việc trước thì việc sau đã có sẵn số liệu.</p>
+    <ol>
+      {
+        month.map((step) => (
+          <li>
+            <p class="when">{step.when}</p>
+            <h3>{step.title}</h3>
+            <p>{step.text}</p>
+            <a href={guide(step.link)}>{step.more}</a>
+            <Phone shot={step.shot} alt={step.alt} />
+          </li>
+        ))
+      }
+    </ol>
+    <p class="fine">Ảnh chụp từ phần mềm, dùng dữ liệu mẫu.</p>
+  </section>
+
+  <section class="methods" id="cach-tinh">
+    <div class="wrap">
+      <h2>Ba cách tính học phí, chọn riêng cho từng lớp</h2>
+      <ul>
+        {
+          methods.map((one) => (
+            <li>
+              <div>
+                <h3>{one.name}</h3>
+                <p>{one.fit}</p>
+              </div>
+              <div>
+                <div class="boxes" aria-hidden="true">
+                  {Array.from({ length: one.total }, (_, i) => (
+                    <i class:list={{ on: i >= one.total - one.on }} />
+                  ))}
+                </div>
+                <p>{one.example}</p>
+              </div>
+              <p class="result">
+                <span>{one.sum}</span>
+                <b>{one.result}</b>
+              </p>
+              <p class="note">{one.note}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="fine">
+        Giảm giá riêng cho từng em được. Khoản đã phát hành không tự đổi, muốn sửa phải ghi lý do.{' '}
+        <a href={guide('/hoc-phi/cach-tinh/')}>Xem đầy đủ cách tính</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="roles" id="vai-tro">
+    <div class="wrap">
+      <div>
+        <h2>Mỗi người chỉ thấy phần việc của mình</h2>
+        <dl>
+          {
+            roles.map(([who, can, cannot]) => (
+              <div>
+                <dt>{who}</dt>
+                <dd>
+                  {can} {cannot && <span>{cannot}</span>}
+                </dd>
+              </div>
+            ))
+          }
+        </dl>
+        <a href={guide('/bat-dau/vai-tro/')}>Xem bảng quyền đầy đủ</a>
+      </div>
+      <figure>
+        <Phone shot={parentView} alt="Phụ huynh xem học phí còn phải đóng của con và mã QR mẫu" />
+        <figcaption>Phụ huynh mở link trung tâm gửi, rồi tự xem được phần này.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="start wrap">
+    <figure>
+      <Phone shot={importFile} alt="Xem trước file Excel: một dòng lỗi, một dòng có thể trùng, ba dòng sẵn sàng" />
+    </figure>
+    <div>
+      <h2>Bắt đầu từ file Excel đang có</h2>
+      <p>
+        Tải file mẫu, chép danh sách học sinh vào rồi chọn file. Phần mềm chỉ ra dòng lỗi và dòng có thể trùng trước khi
+        lưu, mỗi lần nhập được tới 1.000 em.
+      </p>
+      <p>Sau đó tạo lớp, chọn cách tính học phí và xếp học sinh vào lớp.</p>
+      <a href={guide('/bat-dau/tong-quan/')}>Xem thứ tự nên làm</a>
+      <h3>Dạy một mình cũng dùng được</h3>
+      <p>
+        Giáo viên tự do tạo nơi dạy của riêng mình và làm mọi việc trên một tài khoản. Khi có người làm cùng thì mời
+        thêm.
+      </p>
+    </div>
+  </section>
+
+  <section class="asked wrap" id="cau-hoi">
+    <h2>Câu hỏi thường gặp</h2>
+    <div>
+      {
+        questions.map(({ q, a }) => (
+          <details>
+            <summary>{q}</summary>
+            <p>{a}</p>
+          </details>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="end">
+    <div class="wrap">
+      <h2>Xem trước từng màn hình trong phần hướng dẫn</h2>
+      <p class="actions">
+        {
+          product.signupUrl && (
+            <a class="button light" href={product.signupUrl}>
+              Đăng ký dùng thử
+            </a>
+          )
+        }
+        <a class:list={product.signupUrl ? 'plain' : 'button light'} href={guide()}>Mở hướng dẫn sử dụng</a>
+      </p>
+    </div>
+  </section>
+</Page>
