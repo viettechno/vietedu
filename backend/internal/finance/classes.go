@@ -124,7 +124,6 @@ func (s *Service) setClass(ctx context.Context, tx pgx.Tx, member identity.Membe
 	}
 
 	all, affected := []uuid.UUID{}, []uuid.UUID{}
-	replaced := before.PolicyID != nil && (request.PolicyID == nil || *request.PolicyID != *before.PolicyID)
 
 	for _, enrollment := range enrollments {
 		all = append(all, enrollment.EnrollmentID)
@@ -133,14 +132,10 @@ func (s *Service) setClass(ctx context.Context, tx pgx.Tx, member identity.Membe
 		if enrollment.OwnPolicy == nil && !enrollment.Over {
 			affected = append(affected, enrollment.EnrollmentID)
 		}
+	}
 
-		// Who has left keeps the policy they were charged by.
-		if enrollment.OwnPolicy == nil && enrollment.Over && replaced {
-			if err := learning.SetEnrollmentTuition(
-				ctx, tx, orgID, enrollment.EnrollmentID, before.PolicyID, enrollment.Discount); err != nil {
-				return err
-			}
-		}
+	if err := pinPolicy(ctx, tx, orgID, before.PolicyID, request.PolicyID, enrollments); err != nil {
+		return err
 	}
 
 	if err := s.allowPolicy(ctx, tx, orgID, request.PolicyID, affected); err != nil {
@@ -149,13 +144,8 @@ func (s *Service) setClass(ctx context.Context, tx pgx.Tx, member identity.Membe
 
 	// Other months than those issued would overlap them, or leave days out.
 	if request.PeriodDay != before.PeriodDay {
-		issued, err := readCharges(ctx, tx, orgID, chargeFilter{enrollments: all, kind: methodMonthly})
-		if err != nil {
+		if err := refuseIssued(ctx, tx, orgID, all); err != nil {
 			return err
-		}
-
-		if len(issued) > 0 {
-			return errPolicyInUse
 		}
 	}
 
@@ -172,6 +162,38 @@ func (s *Service) setClass(ctx context.Context, tx pgx.Tx, member identity.Membe
 
 	// Lessons they already had count towards the first package.
 	return s.Attended(ctx, tx, member, affected)
+}
+
+// pinPolicy makes those who have left keep the policy they were charged by when
+// their class gets another one.
+func pinPolicy(
+	ctx context.Context, tx pgx.Tx, orgID uuid.UUID, before, after *uuid.UUID, enrollments []learning.EnrollmentTuition,
+) error {
+	if before == nil || (after != nil && *after == *before) {
+		return nil
+	}
+
+	for _, e := range enrollments {
+		if e.OwnPolicy != nil || !e.Over {
+			continue
+		}
+
+		if err := learning.SetEnrollmentTuition(ctx, tx, orgID, e.EnrollmentID, before, e.Discount); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// refuseIssued returns errPolicyInUse if a month of enrollments was issued.
+func refuseIssued(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, enrollments []uuid.UUID) error {
+	issued, err := readCharges(ctx, tx, orgID, chargeFilter{enrollments: enrollments, kind: methodMonthly})
+	if err == nil && len(issued) > 0 {
+		return errPolicyInUse
+	}
+
+	return err
 }
 
 // allowPolicy refuses a policy that charges enrollments in another way than they

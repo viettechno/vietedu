@@ -813,7 +813,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Đóng gói buổi hoặc khóa học của một em, trả lại phần chưa học
+         * Đóng gói buổi hoặc khóa học của một em, trả lại hoặc bảo lưu phần chưa học
          * @description Phần trả lại trừ vào khoản còn nợ trước, phần đã đóng dư thì vào số dư của học sinh.
          */
         post: operations["settleEnrollment"];
@@ -1579,6 +1579,11 @@ export interface components {
             amount: components["schemas"]["Money"];
             due_on: components["schemas"]["Date"];
         };
+        /**
+         * @description COURSE: xử lý phần chưa học khi em nghỉ giữa khóa. NONE là không trả lại (mặc định), REFUND là trả lại tiền, RESERVE là bảo lưu số buổi để học tiếp ở lớp cùng khóa.
+         * @enum {string}
+         */
+        OnLeaving: "" | "NONE" | "REFUND" | "RESERVE";
         /** @description Mỗi kiểu tính chỉ nhận các trường của nó; trường khác bỏ trống */
         TuitionTerms: {
             /** @description MONTHLY: phí một tháng. PACKAGE: đơn giá một buổi. COURSE: phí cả khóa */
@@ -1596,8 +1601,7 @@ export interface components {
             package_valid_days?: number;
             /** @description COURSE: số buổi của khóa */
             course_sessions?: number;
-            /** @description COURSE: nghỉ giữa khóa thì trả lại phần chưa học. Mặc định là không */
-            refunds_unused?: boolean;
+            on_leaving?: components["schemas"]["OnLeaving"];
             /** @description COURSE: các đợt đóng theo thứ tự ngày, cộng lại đúng bằng phí cả khóa */
             installments?: components["schemas"]["Installment"][];
         };
@@ -1705,8 +1709,9 @@ export interface components {
             sessions: number;
             /** @description Số buổi của khóa đã học trước khi em vào. Các buổi này không tính tiền */
             missed: number;
-            /** @description COURSE: nghỉ giữa khóa thì trả lại phần chưa học */
-            refunds_unused: boolean;
+            /** @description Số buổi bảo lưu từ lớp trước của cùng khóa. Các buổi này không tính tiền */
+            reserved: number;
+            on_leaving: components["schemas"]["OnLeaving"];
             /** @description Đợt thứ mấy của khóa, từ 1 */
             installment: number;
             installments: number;
@@ -1723,6 +1728,8 @@ export interface components {
             /** @description Số gói đã phát hành. Là 0 khi chưa có gói nào */
             packages: number;
             sessions_left: number;
+            /** @description Số buổi bảo lưu được trừ. Lớn hơn 0 là em học lại sớm hơn chỗ đã nghỉ, nên chờ kế toán xem */
+            reserved: number;
             /** @description Số buổi của gói sẽ phát hành. Em đã nghỉ mà học vượt gói thì chỉ gồm các buổi còn nợ */
             sessions: number;
             amount: number;
@@ -1733,19 +1740,24 @@ export interface components {
             /** Format: uuid */
             class_id: string;
             class_name: string;
+            /** @description Khóa của lớp. Buổi bảo lưu dùng được ở mọi lớp của khóa này */
+            course_name: string;
             /** @enum {string} */
             method: "PACKAGE" | "COURSE";
             /**
-             * @description LEFT là em đã nghỉ hoặc chuyển lớp, EXPIRED là gói quá hạn mà còn buổi, OPEN là em vẫn đang học, KEPT là em nghỉ giữa khóa mà cách tính chọn không trả lại: trung tâm vẫn trả riêng được
+             * @description LEFT là em đã nghỉ, TRANSFERRED là em đã chuyển lớp nên không bảo lưu được, EXPIRED là gói quá hạn mà còn buổi, OPEN là em vẫn đang học, KEPT là em nghỉ giữa khóa mà cách tính chọn không trả lại: trung tâm vẫn trả hoặc bảo lưu riêng được
              * @enum {string}
              */
-            reason: "LEFT" | "EXPIRED" | "OPEN" | "KEPT";
+            reason: "LEFT" | "TRANSFERRED" | "EXPIRED" | "OPEN" | "KEPT";
             /** @description Hạn của gói cũ nhất còn buổi. Rỗng là không có hạn */
             expires_on: string;
             /** @description Số buổi của các gói còn buổi hoặc của khóa */
             sessions: number;
             /** @description Số buổi đã học trong đó */
             had: number;
+            /** @description Số buổi chưa học */
+            unused: number;
+            on_leaving: components["schemas"]["OnLeaving"];
             /** @description Phần chưa học trả lại */
             amount: number;
             /** @description Phần trừ vào khoản còn nợ */
@@ -1782,6 +1794,11 @@ export interface components {
         SettleRequest: {
             /** @description amount của bản đang xem */
             amount: number;
+            /**
+             * @description Chỉ với COURSE: bảo lưu số buổi chưa học thay vì trả lại tiền
+             * @default false
+             */
+            reserve: boolean;
         };
         MonthLine: components["schemas"]["StudentName"] & {
             /** Format: uuid */
@@ -1895,6 +1912,15 @@ export interface components {
             charges: components["schemas"]["Charge"][];
             statements: components["schemas"]["TuitionStatement"][];
             settlements: components["schemas"]["Settlement"][];
+            /** @description Buổi bảo lưu còn lại. Tự trừ khi em vào lớp khác của cùng khóa, hoặc đang học lớp đó khi bảo lưu */
+            reserved: {
+                /** Format: uuid */
+                enrollment_id: string;
+                /** @description Lớp em đã nghỉ */
+                class_name: string;
+                course_name: string;
+                sessions: number;
+            }[];
         };
         Debt: components["schemas"]["StudentName"] & {
             owed: number;

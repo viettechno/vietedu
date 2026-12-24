@@ -40,7 +40,9 @@ type account struct {
 	packages []sessionPackage // oldest first
 	over     int64            // sessions attended without a package, as a negative number
 	courses  []charge
-	missed   int64 // lessons of the course before they joined
+	missed   int64     // lessons of the course before they joined
+	reserves []reserve // that could be used for the course
+	reserved int64     // lessons that were kept from before, and used for the course
 }
 
 func (a account) method() string {
@@ -107,10 +109,15 @@ func (s *Service) readAccounts(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, 
 		return nil, err
 	}
 
+	if err := attachReserved(ctx, tx, orgID, ids, byID); err != nil {
+		return nil, err
+	}
+
 	return accounts, attachMissed(ctx, tx, orgID, byID)
 }
 
-// attachMissed counts the lessons before those joined whose course is still to be charged.
+// attachMissed finds which lessons need not be paid for by those whose course is
+// still to be charged: earlier ones, and those that were kept for them.
 func attachMissed(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, byID map[uuid.UUID]*account) error {
 	ids := []uuid.UUID{}
 
@@ -131,6 +138,24 @@ func attachMissed(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, byID map[uuid
 
 	for id, count := range missed {
 		byID[id].missed = count
+	}
+
+	students := make([]uuid.UUID, len(ids))
+	for i, id := range ids {
+		students[i] = byID[id].ID
+	}
+
+	reserves, err := readReserves(ctx, tx, orgID, students)
+	if err != nil {
+		return err
+	}
+
+	for _, id := range ids {
+		for _, kept := range reserves {
+			if kept.studentID == byID[id].ID && kept.courseID == byID[id].CourseID {
+				byID[id].reserves = append(byID[id].reserves, kept)
+			}
+		}
 	}
 
 	return nil
@@ -185,31 +210,45 @@ func attachCharges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.U
 }
 
 func attachOverdrawn(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.UUID, byID map[uuid.UUID]*account) error {
-	rows, err := tx.Query(ctx, `
+	counts, err := countSessions(ctx, tx, `
 		SELECT enrollment_id, sum(delta)::bigint FROM finance.session_ledger_entries
 		WHERE organization_id = $1 AND enrollment_id = ANY ($2) AND package_id IS NULL GROUP BY 1`, orgID, ids)
-	if err != nil {
-		return fmt.Errorf("read sessions beyond packages: %w", err)
+	for id, over := range counts {
+		byID[id].over = over
 	}
 
+	return err
+}
+
+// countSessions reads a number of sessions for each enrollment that sql finds one for.
+func countSessions(ctx context.Context, tx pgx.Tx, sql string, orgID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
+	rows, err := tx.Query(ctx, sql, orgID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("count sessions: %w", err)
+	}
+
+	counts := map[uuid.UUID]int64{}
+
 	var (
-		id   uuid.UUID
-		over int64
+		id    uuid.UUID
+		count int64
 	)
 
-	if _, err := pgx.ForEachRow(rows, []any{&id, &over}, func() error {
-		byID[id].over = over
+	if _, err := pgx.ForEachRow(rows, []any{&id, &count}, func() error {
+		counts[id] = count
 
 		return nil
 	}); err != nil {
-		return fmt.Errorf("read sessions beyond packages: %w", err)
+		return nil, fmt.Errorf("count sessions: %w", err)
 	}
 
-	return nil
+	return counts, nil
 }
 
 // Enrolled charges the first package or the whole course of new enrollments. A
 // class without a policy, or a refused consent (CON-04), leaves that for later.
+// So does someone who comes back to more lessons than were kept for them: they
+// are meant to go on where they stopped, so the accountant looks at it first.
 func (s *Service) Enrolled(ctx context.Context, tx pgx.Tx, member identity.Member, enrollments []uuid.UUID) error {
 	accounts, err := s.readAccounts(ctx, tx, member.OrganizationID, learning.EnrollmentFilter{IDs: enrollments})
 	if err != nil {
@@ -217,7 +256,8 @@ func (s *Service) Enrolled(ctx context.Context, tx pgx.Tx, member identity.Membe
 	}
 
 	for i := range accounts {
-		if task, ok := s.chargeTask(accounts[i], 0); ok && !accounts[i].Refused() {
+		task, ok := s.chargeTask(accounts[i], 0)
+		if ok && !accounts[i].Refused() && (task.Reserved == 0 || task.Sessions == 0) {
 			if err := s.issue(ctx, tx, member, &accounts[i], task); err != nil {
 				return err
 			}
@@ -401,7 +441,9 @@ func (s *Service) chargeTask(a account, low int64) (chargeTask, bool) {
 	switch {
 	case task.Method == methodCourse && a.Active() && len(a.courses) == 0:
 		calculation.Sessions, calculation.Missed = version.CourseSessions, a.missed
-		calculation.RefundsUnused = version.RefundsUnused
+		calculation.OnLeaving = version.OnLeaving
+		calculation.Reserved = min(sessionsIn(a.reserves), calculation.remaining())
+		task.Reserved = calculation.Reserved
 		task.parts = calculation.course(amountsOf(version.Installments))
 	case task.Method == methodPackage && a.Active() && (task.Packages == 0 || task.SessionsLeft <= low):
 		calculation.Sessions = version.PackageSessions
@@ -415,7 +457,7 @@ func (s *Service) chargeTask(a account, low int64) (chargeTask, bool) {
 		return task, false
 	}
 
-	task.Sessions, task.version = calculation.remaining(), version
+	task.Sessions, task.version = calculation.charged(), version
 	for _, part := range task.parts {
 		task.Amount += part.Amount
 	}
@@ -441,6 +483,7 @@ type chargeTask struct {
 	Method       string    `json:"method"`
 	Packages     int       `json:"packages"`
 	SessionsLeft int64     `json:"sessions_left"`
+	Reserved     int64     `json:"reserved"` // kept lessons that this uses
 	Sessions     int64     `json:"sessions"`
 	Amount       int64     `json:"amount"`
 
@@ -453,6 +496,10 @@ type chargeTask struct {
 func (s *Service) issue(ctx context.Context, tx pgx.Tx, member identity.Member, a *account, task chargeTask) error {
 	if task.Method == methodPackage {
 		return s.issuePackage(ctx, tx, member, a, task)
+	}
+
+	if err := a.useReserves(ctx, tx, member, task.parts[0].Reserved); err != nil {
+		return err
 	}
 
 	for i, part := range task.parts {
@@ -554,23 +601,32 @@ type settlement struct {
 	EnrollmentID uuid.UUID `json:"enrollment_id"`
 	ClassID      uuid.UUID `json:"class_id"`
 	ClassName    string    `json:"class_name"`
+	CourseName   string    `json:"course_name"`
 	Method       string    `json:"method"`
 	Reason       string    `json:"reason"`
 	ExpiresOn    string    `json:"expires_on"`
 	Sessions     int64     `json:"sessions"`
 	Had          int64     `json:"had"`
+	Unused       int64     `json:"unused"`
 	Amount       int64     `json:"amount"`
 	OffDebt      int64     `json:"off_debt"`
 	ToCredit     int64     `json:"to_credit"`
 
+	// OnLeaving is what the policy of a course suggests.
+	OnLeaving string `json:"on_leaving"`
+
 	packages []int // that are closed, by index
+	reserved int64 // lessons kept from before that were not had, and stay kept
 }
 
 const (
 	reasonLeft    = "LEFT"
 	reasonExpired = "EXPIRED"
 	reasonOpen    = "OPEN"
-	reasonKept    = "KEPT"
+	// Their course goes on in another class, which charges for it.
+	reasonTransferred = "TRANSFERRED"
+	// The center gives nothing back, but can still decide otherwise.
+	reasonKept = "KEPT"
 )
 
 func (s settlement) with(amount, owed, cost int64) settlement {
@@ -608,7 +664,8 @@ func (s *Service) closable(a account) []int {
 // back, if there is something to close. had counts the lessons of the course so far.
 func (s *Service) settle(a account, had int64) (settlement, bool) {
 	found := settlement{
-		StudentName: a.StudentName, EnrollmentID: a.EnrollmentID, ClassID: a.ClassID, ClassName: a.ClassName, Reason: reasonOpen,
+		StudentName: a.StudentName, EnrollmentID: a.EnrollmentID, ClassID: a.ClassID, ClassName: a.ClassName,
+		CourseName: a.CourseName, Reason: reasonOpen,
 	}
 
 	if a.Over {
@@ -625,6 +682,7 @@ func (s *Service) settle(a account, had int64) (settlement, bool) {
 
 		found.Sessions += p.sessions
 		found.Had += p.used
+		found.Unused += p.left
 		found = found.with(p.charge.cost()-worth(p.charge.price(), p.used, p.sessions), p.charge.owed(), p.charge.cost())
 	}
 
@@ -636,14 +694,22 @@ func (s *Service) settle(a account, had int64) (settlement, bool) {
 		return found, true
 	}
 
+	return settleCourse(a, found, had)
+}
+
+// settleCourse completes found for the course of a.
+func settleCourse(a account, found settlement, had int64) (settlement, bool) {
 	// A course that ended as planned was had in full, however many lessons it took.
 	if len(a.courses) == 0 || !a.Withdrawn() || a.courses[0].settled {
 		return found, false
 	}
 
-	// Who moves to another class pays for the rest there. For others the center
-	// can still decide to give something back, but is not asked to.
-	if !a.courses[0].calculation.RefundsUnused && !a.Transferred {
+	calculation := a.courses[0].calculation
+
+	switch {
+	case a.Transferred:
+		found.Reason = reasonTransferred
+	case calculation.OnLeaving != leavingRefund && calculation.OnLeaving != leavingReserve:
 		found.Reason = reasonKept
 	}
 
@@ -653,10 +719,14 @@ func (s *Service) settle(a account, had int64) (settlement, bool) {
 		price, cost, owed = price+c.price(), cost+c.cost(), owed+c.owed()
 	}
 
-	found.Method, found.Sessions, found.Had = methodCourse, a.courses[0].calculation.remaining(), had
-	found = found.with(cost-worth(price, had, found.Sessions), owed, cost)
+	found.Method, found.Sessions, found.Had = methodCourse, calculation.remaining(), had
+	found.Unused = max(found.Sessions-had, 0)
+	found.OnLeaving = calculation.OnLeaving
+	// Lessons that were kept from before are had first: no money came back for them.
+	found.reserved = max(a.reserved-had, 0)
+	found = found.with(cost-worth(price, had-a.reserved, calculation.remaining()-a.reserved), owed, cost)
 
-	return found, found.Amount > 0
+	return found, found.Unused > 0 || found.Amount > 0
 }
 
 // lessonsHad counts the lessons of those accounts that were charged a course.
@@ -672,12 +742,27 @@ func lessonsHad(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, accounts []acco
 	return learning.LessonsHad(ctx, tx, orgID, ids)
 }
 
-// close carries out a settlement that settle returned for a.
-func (a *account) close(ctx context.Context, tx pgx.Tx, member identity.Member, of settlement) error {
+// close carries out a settlement that settle returned for a. With reserve, the
+// unused lessons of a course are kept for later, and what they cost stays.
+func (a *account) close(ctx context.Context, tx pgx.Tx, member identity.Member, of settlement, reserve bool) error {
 	if of.Method == methodCourse {
-		reason := fmt.Sprintf("Nghỉ giữa khóa, đã học %d trên %d buổi", of.Had, of.Sessions)
+		kept, amount := of.reserved, of.Amount
+		if reserve {
+			kept, amount = of.Unused, 0
+		}
 
-		if err := a.takeOffCourse(ctx, tx, member, of.Amount, reason); err != nil {
+		reason := fmt.Sprintf("Nghỉ giữa khóa, đã học %d trên %d buổi", of.Had, of.Sessions)
+		if err := a.takeOffCourse(ctx, tx, member, amount, false, reason); err != nil {
+			return err
+		}
+
+		if _, err := tx.Exec(ctx, `
+			UPDATE finance.receivables SET settled_at = now() WHERE organization_id = $1 AND enrollment_id = $2 AND kind = 'COURSE'`,
+			member.OrganizationID, a.EnrollmentID); err != nil {
+			return fmt.Errorf("close course: %w", err)
+		}
+
+		if err := a.keep(ctx, tx, member, kept); err != nil {
 			return err
 		}
 	}
@@ -704,13 +789,16 @@ func (a *account) close(ctx context.Context, tx pgx.Tx, member identity.Member, 
 
 	return audit.Record(ctx, tx, audit.Entry{
 		Action: "tuition.settle", EntityType: "enrollment", EntityID: a.EnrollmentID,
-		After: map[string]any{"method": of.Method, "had": of.Had, "sessions": of.Sessions, "amount": of.Amount},
+		After: map[string]any{"method": of.Method, "had": of.Had, "sessions": of.Sessions, "amount": of.Amount, "reserve": reserve},
 	})
 }
 
 // takeOffCourse takes amount off the installments of a, the last one first: what
-// is still owed anywhere before what was paid.
-func (a *account) takeOffCourse(ctx context.Context, tx pgx.Tx, member identity.Member, amount int64, reason string) error {
+// is still owed anywhere before what was paid. With reprices, the course also
+// costs that much less from now on.
+func (a *account) takeOffCourse(
+	ctx context.Context, tx pgx.Tx, member identity.Member, amount int64, reprices bool, reason string,
+) error {
 	for _, available := range []func(charge) int64{charge.owed, charge.cost} {
 		for i := range slices.Backward(a.courses) {
 			by := min(amount, available(a.courses[i]))
@@ -718,18 +806,17 @@ func (a *account) takeOffCourse(ctx context.Context, tx pgx.Tx, member identity.
 				continue
 			}
 
-			if err := a.courses[i].apply(ctx, tx, member, change{by: -by, reason: reason, credit: creditAdjustment}); err != nil {
+			correction := change{by: -by, reason: reason, credit: creditAdjustment}
+			if reprices {
+				correction.reprices = -by
+			}
+
+			if err := a.courses[i].apply(ctx, tx, member, correction); err != nil {
 				return err
 			}
 
 			amount -= by
 		}
-	}
-
-	if _, err := tx.Exec(ctx, `
-		UPDATE finance.receivables SET settled_at = now() WHERE organization_id = $1 AND enrollment_id = $2 AND kind = 'COURSE'`,
-		member.OrganizationID, a.EnrollmentID); err != nil {
-		return fmt.Errorf("close course: %w", err)
 	}
 
 	return nil

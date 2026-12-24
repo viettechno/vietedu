@@ -52,12 +52,23 @@ export function StudentLine({
 
 /** Closes the packages or the course of someone and gives back what they did not use. */
 export function Settle({ of }: { of: Settlement }) {
-  const [confirming, setConfirming] = useState(false)
+  const [confirming, setConfirming] = useState<'refund' | 'reserve' | null>(null)
   const settle = useTuitionChange(
-    (id) => settleEnrollment(id, of.enrollment_id, { amount: of.amount }),
-    () => setConfirming(false),
+    (id, reserve: boolean) => settleEnrollment(id, of.enrollment_id, { amount: of.amount, reserve }),
+    () => setConfirming(null),
   )
   const what = of.method === 'PACKAGE' ? 'gói' : 'khóa'
+  const whose = `của ${of.full_name}, ${of.class_name}`
+  const canReserve = of.method === 'COURSE' && of.reason !== 'TRANSFERRED' && of.unused > 0
+  const reserve = canReserve && (
+    <Button
+      look={of.on_leaving === 'RESERVE' ? undefined : 'plain'}
+      aria-label={`Bảo lưu ${of.unused} buổi ${whose}`}
+      onClick={() => setConfirming('reserve')}
+    >
+      Bảo lưu {of.unused} buổi
+    </Button>
+  )
   return (
     <div className="space-y-3">
       <p>
@@ -66,38 +77,49 @@ export function Settle({ of }: { of: Settlement }) {
       </p>
       {of.reason === 'KEPT' && (
         <p className="text-sm text-slate-600">
-          Cách tính của khóa là không trả lại khi nghỉ giữa khóa. Nếu muốn, bạn vẫn trả lại riêng cho em được.
+          Cách tính của khóa là không trả lại khi nghỉ giữa khóa. Nếu muốn, bạn vẫn bảo lưu hoặc trả lại riêng cho em
+          được.
         </p>
+      )}
+      {of.reason === 'TRANSFERRED' && (
+        <p className="text-sm text-slate-600">Em đã chuyển lớp, và lớp mới đã tính học phí các buổi còn lại.</p>
       )}
       <ErrorNote error={settle.error} />
       {confirming ? (
         <>
           <p>
-            {[
-              of.off_debt > 0 && `Giảm ${money(of.off_debt)} vào khoản còn nợ.`,
-              of.to_credit > 0 && `Chuyển ${money(of.to_credit)} đã đóng vào số dư của em.`,
-              'Đóng rồi không mở lại được.',
-            ]
+            {(confirming === 'reserve'
+              ? [
+                  `Giữ ${of.unused} buổi, tự trừ khi em học lớp khác của khóa ${of.course_name}.`,
+                  'Không trả lại tiền, khoản còn nợ giữ nguyên.',
+                ]
+              : [
+                  of.off_debt > 0 && `Giảm ${money(of.off_debt)} vào khoản còn nợ.`,
+                  of.to_credit > 0 && `Chuyển ${money(of.to_credit)} đã đóng vào số dư của em.`,
+                ]
+            )
+              .concat('Đóng rồi không mở lại được.')
               .filter(Boolean)
               .join(' ')}
           </p>
           <div className="grid grid-cols-2 gap-3">
-            <Button busy={settle.isPending} onClick={() => settle.mutate(undefined)}>
-              Đóng {what}
+            <Button busy={settle.isPending} onClick={() => settle.mutate(confirming === 'reserve')}>
+              {confirming === 'reserve' ? 'Bảo lưu' : `Đóng ${what}`}
             </Button>
-            <Button look="plain" onClick={() => setConfirming(false)}>
+            <Button look="plain" onClick={() => setConfirming(null)}>
               Hủy
             </Button>
           </div>
         </>
       ) : (
-        <Button
-          look="plain"
-          aria-label={`Đóng ${what} của ${of.full_name}, ${of.class_name}`}
-          onClick={() => setConfirming(true)}
-        >
-          Đóng {what}, trả lại phần chưa học
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          {reserve}
+          {(of.amount > 0 || !canReserve) && (
+            <Button look="plain" aria-label={`Đóng ${what} ${whose}`} onClick={() => setConfirming('refund')}>
+              Đóng {what}, trả lại phần chưa học
+            </Button>
+          )}
+        </div>
       )}
     </div>
   )

@@ -102,6 +102,8 @@ type EnrollmentTuition struct {
 
 	EnrollmentID uuid.UUID
 	ClassID      uuid.UUID
+	CourseID     uuid.UUID
+	CourseName   string
 	BranchID     uuid.UUID
 	ClassName    string
 	Status       string
@@ -154,11 +156,12 @@ func EnrollmentTuitions(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, filter 
 	rows, err := tx.Query(ctx, `
 		SELECT v.id, v.code, v.full_name, `+consentOf("v")+`, coalesce(e.discount_percent, 0), coalesce(e.discount_amount, 0),
 			coalesce(e.discount_reason, ''), coalesce(to_char(e.discount_until, 'YYYY-MM-DD'), ''),
-			e.id, k.id, k.branch_id, k.name, e.status, e.policy_id, k.default_policy_id, k.tuition_day, e.transferred,
+			e.id, k.id, k.course_id, c.name, k.branch_id, k.name, e.status, e.policy_id, k.default_policy_id, k.tuition_day, e.transferred,
 			e.status IN ('COMPLETED', 'WITHDRAWN') AND coalesce(e.ends_on < `+sqlToday+`, true)
 		FROM learning.enrollments e
 		JOIN learning.students v ON v.organization_id = e.organization_id AND v.id = e.student_id
 		JOIN learning.classes k ON k.organization_id = e.organization_id AND k.id = e.class_id
+		JOIN learning.courses c ON c.organization_id = k.organization_id AND c.id = k.course_id
 		WHERE `+selected+`
 		ORDER BY substring(v.name_key FROM '[^ ]+$'), v.name_key, v.id, lower(k.name), e.id`, args...)
 	if err != nil {
@@ -169,7 +172,8 @@ func EnrollmentTuitions(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, filter 
 		var e EnrollmentTuition
 
 		return e, row.Scan(&e.ID, &e.Code, &e.FullName, &e.Consent, &e.Percent, &e.Amount, &e.Reason, &e.Until,
-			&e.EnrollmentID, &e.ClassID, &e.BranchID, &e.ClassName, &e.Status, &e.OwnPolicy, &e.ClassPolicy, &e.PeriodDay, &e.Transferred, &e.Over)
+			&e.EnrollmentID, &e.ClassID, &e.CourseID, &e.CourseName, &e.BranchID, &e.ClassName, &e.Status, &e.OwnPolicy, &e.ClassPolicy,
+			&e.PeriodDay, &e.Transferred, &e.Over)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read enrollments to charge: %w", err)

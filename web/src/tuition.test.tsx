@@ -35,7 +35,8 @@ const calculation = (extra: Partial<Calculation> = {}): Calculation => ({
   reduces_excused: false,
   sessions: 0,
   missed: 0,
-  refunds_unused: false,
+  reserved: 0,
+  on_leaving: '',
   installment: 0,
   installments: 0,
   amount: 800_000,
@@ -137,6 +138,7 @@ test('works through what is left to do', async () => {
         method: 'PACKAGE',
         packages: 1,
         sessions_left: 2,
+        reserved: 0,
         sessions: 12,
         amount: 1_800_000,
       },
@@ -147,6 +149,7 @@ test('works through what is left to do', async () => {
         method: 'PACKAGE',
         packages: 0,
         sessions_left: 0,
+        reserved: 0,
         sessions: 12,
         amount: 1_800_000,
       },
@@ -161,6 +164,9 @@ test('works through what is left to do', async () => {
         expires_on: '',
         sessions: 12,
         had: 5,
+        unused: 7,
+        on_leaving: '',
+        course_name: 'Toán 6',
         amount: 1_050_000,
         off_debt: 50_000,
         to_credit: 1_000_000,
@@ -203,7 +209,7 @@ test('works through what is left to do', async () => {
   await waitFor(() => expect(sent(calls)).toHaveLength(3))
   expect(sent(calls)).toEqual([
     [`POST ${api}/tuition-charges`, { enrollments: [{ enrollment_id: 'e1', packages: 1, amount: 1_800_000 }] }],
-    [`POST ${api}/enrollments/e2/settlement`, { amount: 1_050_000 }],
+    [`POST ${api}/enrollments/e2/settlement`, { amount: 1_050_000, reserve: false }],
     [`POST ${api}/charges/h1/recalculation`, { amount: 700_000, apply: true }],
   ])
 })
@@ -220,7 +226,7 @@ const policy: TuitionPolicy = {
     package_sessions: 0,
     package_valid_days: 0,
     course_sessions: 0,
-    refunds_unused: false,
+    on_leaving: 'NONE',
     installments: [],
   },
   upcoming: [],
@@ -244,6 +250,7 @@ test('adds a course in two installments', async () => {
   type('Học phí cả khóa', '3000000')
   expect(screen.getByLabelText('Học phí cả khóa')).toHaveValue('3.000.000')
   type('Số buổi của khóa', '24')
+  type('Khi em nghỉ giữa khóa', 'RESERVE')
   press('Chia thêm một đợt')
   type('Số tiền đợt 1', '1500000')
   type('Số tiền đợt 2', '1000000')
@@ -260,7 +267,7 @@ test('adds a course in two installments', async () => {
     terms: {
       amount: 3_000_000,
       course_sessions: 24,
-      refunds_unused: false,
+      on_leaving: 'RESERVE',
       installments: [
         { amount: 1_500_000, due_on: '2026-12-24' },
         { amount: 1_500_000, due_on: '2027-02-01' },
@@ -344,6 +351,7 @@ test('shows what a student owes and lowers a charge', async () => {
     adjustments: [{ amount: -100_000, reason: 'Hỗ trợ', by: 'Lan', at: '2026-12-11T03:00:00Z' }],
   }
   const tuition: StudentTuition = {
+    reserved: [],
     ...an,
     owed: 500_000,
     overdue: 500_000,
@@ -403,4 +411,53 @@ test('is not offered to those who do not manage tuition', async () => {
   open('/noi-day/c1')
   expect(await screen.findByRole('link', { name: 'Lớp học' })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Học phí và công nợ' })).not.toBeInTheDocument()
+})
+
+test('keeps the lessons that a student who left did not have', async () => {
+  const student: StudentTuition = {
+    ...an,
+    owed: 3_000_000,
+    overdue: 0,
+    credit: 0,
+    enrollments: [],
+    charges: [],
+    statements: [],
+    settlements: [
+      {
+        ...an,
+        enrollment_id: 'e1',
+        class_id: 'k1',
+        class_name: 'Toán 6A',
+        course_name: 'Toán 6',
+        method: 'COURSE',
+        reason: 'KEPT',
+        expires_on: '',
+        sessions: 24,
+        had: 10,
+        unused: 14,
+        on_leaving: 'NONE',
+        amount: 1_750_000,
+        off_debt: 1_750_000,
+        to_credit: 0,
+      },
+    ],
+    reserved: [],
+  }
+  const reserved = [{ enrollment_id: 'e1', class_name: 'Toán 6A', course_name: 'Toán 6', sessions: 14 }]
+  const calls = serve({
+    ...signedIn,
+    [`GET ${api}/students/s1/tuition`]: [
+      [200, student],
+      [200, { ...student, settlements: [], reserved }],
+    ],
+    [`POST ${api}/enrollments/e1/settlement`]: [[200, {}]],
+  })
+  open('/noi-day/c1/hoc-sinh/s1/hoc-phi')
+
+  expect(await screen.findByText(/không trả lại khi nghỉ giữa khóa/)).toBeInTheDocument()
+  press('Bảo lưu 14 buổi của Nguyễn An, Toán 6A')
+  expect(screen.getByText(/lớp khác của khóa Toán 6. Không trả lại tiền, khoản còn nợ giữ nguyên/)).toBeInTheDocument()
+  press('Bảo lưu')
+  expect(await screen.findByText('Còn 14 buổi của Toán 6A')).toBeInTheDocument()
+  expect(sent(calls)).toEqual([[`POST ${api}/enrollments/e1/settlement`, { amount: 1_750_000, reserve: true }]])
 })

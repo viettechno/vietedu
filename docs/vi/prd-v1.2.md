@@ -197,7 +197,8 @@ Akagi đã chốt cách thu theo gói buổi, mặc định không giảm học 
 | Theo buổi, nghỉ hẳn | Số buổi chưa học × đơn giá đã đóng | Học 5 trên 12 buổi: dư 7 buổi, 1.050.000đ |
 | Theo khóa | Tổng phí, thu một lần hoặc chia nhiều đợt có hạn | 3.000.000đ cho 24 buổi, chia hai đợt 1.500.000đ |
 | Theo khóa, vào muộn | Tổng phí × số buổi còn lại ÷ tổng số buổi | Vào sau 6 trên 24 buổi: 2.250.000đ |
-| Theo khóa, nghỉ giữa chừng | Trung tâm chọn khi đặt cách tính. Mặc định không trả lại. Nếu trả lại: phần đã học = tổng phí ÷ số buổi × số buổi đã diễn ra trong thời gian ghi danh | Trả lại, sau 10 buổi: phần đã học 1.250.000đ. Nếu đã đóng 1.500.000đ thì dư 250.000đ |
+| Theo khóa, nghỉ giữa chừng | Trung tâm chọn khi đặt cách tính, đổi được cho từng em: không trả lại (mặc định), trả lại tiền, hoặc bảo lưu. Nếu trả lại: phần đã học = tổng phí ÷ số buổi × số buổi đã diễn ra trong thời gian ghi danh | Trả lại, sau 10 buổi: phần đã học 1.250.000đ. Nếu đã đóng 1.500.000đ thì dư 250.000đ |
+| Theo khóa, bảo lưu | Giữ số buổi chưa học, không có hạn. Tự trừ khi em học lớp khác của cùng khóa; trung tâm chọn buổi bắt đầu phù hợp với chỗ đã nghỉ. Nếu lớp còn nhiều buổi hơn số bảo lưu thì phần chênh chờ kế toán xem, không tự thu. Không trả lại tiền, nợ khóa cũ giữ nguyên | Nghỉ sau 10 trên 24 buổi: bảo lưu 14 buổi. Vào lại từ buổi 11 thì không đóng thêm |
 
 Điểm danh tác động đến học phí như sau:
 
@@ -445,9 +446,12 @@ Cột “Bản” cho biết tiêu chí phải đạt ở bản dùng thử cho 
 | CON-04 | Phụ huynh từ chối hoặc rút đồng ý: hệ thống ngừng tạo điểm danh và phiếu mới cho học sinh đó, và báo trung tâm | T |
 | TUI-04 | Khóa 3.000.000đ chia hai đợt tạo đúng hai khoản có hạn riêng, không tạo lại khi chạy lại | T |
 | TUI-05 | Đổi giá không làm thay đổi phiếu đã phát hành | T |
-| TUI-06 | Lớp mở ngày 20/1, phí tháng 800.000đ: kỳ đầu từ 20/1 đến 19/2, thu đủ 800.000đ | T |
-| TUI-07 | Khóa 3.000.000đ có 24 buổi, vào sau 6 buổi, ra đúng 2.250.000đ | T |
-| TUI-08 | Nghỉ giữa khóa thì mặc định không trả lại tiền; trung tâm chọn trả lại thì hệ thống tính phần chưa học | T |
+| TUI-06 | Lớp theo tháng mở ngày 20/1 có kỳ đầu từ 20/1 đến 19/2, thu trọn phí tháng | T |
+| TUI-07 | Trung tâm hủy một buổi: học phí tháng không đổi, buổi đó cần học bù | T |
+| TUI-08 | Khóa 3.000.000đ có 24 buổi, vào khi đã học 6 buổi, ra đúng 2.250.000đ | T |
+| TUI-09 | Khóa đó đã đóng đủ, nghỉ sau 10 buổi: mặc định không trả lại; chọn trả lại thì ra đúng 1.750.000đ; chọn bảo lưu thì giữ đúng 14 buổi | T |
+| TUI-10 | Học sinh bảo lưu 14 buổi vào lại từ buổi 11 của khóa 24 buổi: không phải đóng thêm, số buổi bảo lưu về 0 | T |
+| TUI-11 | Bảo lưu 14 buổi, vào lớp khi còn 18 buổi: không tự tạo khoản thu, 4 buổi chênh hiện trong danh sách chờ kế toán | T |
 | PAY-01 | Quét QR trên các app ngân hàng đã chọn hiện đúng tài khoản, số tiền và mã tham chiếu | T |
 | PAY-02 | Tạo QR, phụ huynh báo đã chuyển hoặc lễ tân ghi nhận đều không làm giảm công nợ | T |
 | PAY-03 | Xác nhận tiền, phân bổ và nhật ký cùng thành công hoặc cùng thất bại | T |

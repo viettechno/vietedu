@@ -33,10 +33,13 @@ type Calculation struct {
 	ReducesExcused bool   `json:"reduces_excused"`
 
 	Sessions int64 `json:"sessions"` // of a package or a course
-	// Of a course: the lessons before the student joined, which are not charged,
-	// and whether someone who leaves gets back what is left.
-	Missed        int64 `json:"missed"`
-	RefundsUnused bool  `json:"refunds_unused"`
+	// Of a course: the lessons before the student joined, and those kept from an
+	// earlier class of the course. Neither are charged.
+	Missed   int64 `json:"missed"`
+	Reserved int64 `json:"reserved"`
+	// OnLeaving is what the center does with the lessons that someone who leaves
+	// did not have.
+	OnLeaving string `json:"on_leaving"`
 
 	// Which installment of a course this is, counted from 1.
 	Installment  int64 `json:"installment"`
@@ -82,13 +85,16 @@ func (c Calculation) sessionPackage() Calculation {
 	return c
 }
 
-// remaining is how many lessons of a course the student pays for.
+// remaining is how many lessons of a course there are for the student.
 func (c Calculation) remaining() int64 { return max(c.Sessions-c.Missed, 0) }
 
+// charged is how many of those they pay for.
+func (c Calculation) charged() int64 { return max(c.remaining()-c.Reserved, 0) }
+
 // course returns one calculation for each installment. Together they are exactly
-// the discounted price of the lessons that remain, however that divides.
+// the discounted price of the lessons to pay for, however that divides.
 func (c Calculation) course(installments []int64) []Calculation {
-	total := c.discounted(c.Price, c.remaining(), c.Sessions)
+	total := c.discounted(c.Price, c.charged(), c.Sessions)
 	parts := make([]Calculation, 0, len(installments))
 
 	var due, charged int64
@@ -109,6 +115,13 @@ func (c Calculation) course(installments []int64) []Calculation {
 // worth is what the sessions someone had are worth, out of a package or a
 // course that cost price. The rest is given back when they leave.
 func worth(price, had, sessions int64) int64 { return share(price, had, sessions) }
+
+// What a center does with the unused part of a course.
+const (
+	leavingNone    = "NONE"
+	leavingRefund  = "REFUND"
+	leavingReserve = "RESERVE"
+)
 
 // giveBack splits what is taken off a charge: first off what is still owed, and
 // the rest, which was paid, goes to the credit of the student. It never exceeds

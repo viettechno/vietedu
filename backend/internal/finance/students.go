@@ -224,6 +224,13 @@ type packageEnrollment struct {
 	SessionsLeft int64     `json:"sessions_left"`
 }
 
+type reservedLessons struct {
+	EnrollmentID uuid.UUID `json:"enrollment_id"`
+	ClassName    string    `json:"class_name"`
+	CourseName   string    `json:"course_name"`
+	Sessions     int64     `json:"sessions"`
+}
+
 type studentTuition struct {
 	learning.StudentName
 	balances
@@ -232,6 +239,7 @@ type studentTuition struct {
 	Charges     []chargeView        `json:"charges"`
 	Statements  []statementView     `json:"statements"`
 	Settlements []settlement        `json:"settlements"`
+	Reserved    []reservedLessons   `json:"reserved"`
 }
 
 func (s *Service) handleGetStudent(w http.ResponseWriter, r *http.Request) error {
@@ -246,7 +254,7 @@ func (s *Service) handleGetStudent(w http.ResponseWriter, r *http.Request) error
 }
 
 func (s *Service) readStudent(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUID) (studentTuition, error) {
-	view := studentTuition{Enrollments: []packageEnrollment{}, Settlements: []settlement{}}
+	view := studentTuition{Enrollments: []packageEnrollment{}, Settlements: []settlement{}, Reserved: []reservedLessons{}}
 
 	names, err := learning.StudentNames(ctx, tx, orgID, []uuid.UUID{id})
 	if err != nil {
@@ -286,6 +294,17 @@ func (s *Service) readStudent(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUI
 		if found, ok := s.settle(a, had[a.EnrollmentID]); ok {
 			view.Settlements = append(view.Settlements, found)
 		}
+	}
+
+	reserves, err := readReserves(ctx, tx, orgID, []uuid.UUID{id})
+	if err != nil {
+		return view, err
+	}
+
+	for _, kept := range reserves {
+		at := slices.IndexFunc(accounts, func(a account) bool { return a.EnrollmentID == kept.enrollmentID })
+		view.Reserved = append(view.Reserved,
+			reservedLessons{kept.enrollmentID, accounts[at].ClassName, accounts[at].CourseName, kept.sessions})
 	}
 
 	if view.Charges, err = s.readChargeViews(ctx, tx, orgID, id, classes); err != nil {

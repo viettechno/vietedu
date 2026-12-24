@@ -50,7 +50,7 @@ func (s *Service) readTasks(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (ta
 			found.ToCharge = append(found.ToCharge, task)
 		}
 
-		if task, ok := s.settle(a, had[a.EnrollmentID]); ok && (task.Reason == reasonLeft || task.Reason == reasonExpired) {
+		if task, ok := s.settle(a, had[a.EnrollmentID]); ok && task.Reason != reasonOpen && task.Reason != reasonKept {
 			found.ToSettle = append(found.ToSettle, task)
 		}
 	}
@@ -144,7 +144,8 @@ func (s *Service) chargeSeen(
 }
 
 type settleRequest struct {
-	Amount int64 `json:"amount"`
+	Amount  int64 `json:"amount"`
+	Reserve bool  `json:"reserve"`
 }
 
 func (s *Service) handleSettle(w http.ResponseWriter, r *http.Request) error {
@@ -174,7 +175,15 @@ func (s *Service) handleSettle(w http.ResponseWriter, r *http.Request) error {
 			return studentTuition{}, errChanged
 		}
 
-		if err := a.close(ctx, tx, member, task); err != nil {
+		if request.Reserve && (task.Method != methodCourse || task.Reason == reasonTransferred || task.Unused == 0) {
+			return studentTuition{}, httpapi.ErrInvalidRequest.On("reserve")
+		}
+
+		if err := a.close(ctx, tx, member, task, request.Reserve); err != nil {
+			return studentTuition{}, err
+		}
+
+		if err := s.applyReserves(ctx, tx, member, a); err != nil {
 			return studentTuition{}, err
 		}
 

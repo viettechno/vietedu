@@ -1,6 +1,7 @@
 package finance
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -48,7 +49,7 @@ type terms struct {
 	PackageSessions  int64         `json:"package_sessions"`
 	PackageValidDays int           `json:"package_valid_days"`
 	CourseSessions   int64         `json:"course_sessions"`
-	RefundsUnused    bool          `json:"refunds_unused"`
+	OnLeaving        string        `json:"on_leaving"`
 	Installments     []installment `json:"installments"`
 }
 
@@ -58,7 +59,7 @@ func (t terms) clean(method string) (terms, error) {
 		return t, errInvalidAmount.On(fieldAmount)
 	}
 
-	kept := terms{Amount: t.Amount, Installments: []installment{}}
+	kept := terms{Amount: t.Amount, OnLeaving: leavingNone, Installments: []installment{}}
 
 	switch method {
 	case methodMonthly:
@@ -72,13 +73,9 @@ func (t terms) clean(method string) (terms, error) {
 
 		return kept, checkPackage(t.PackageSessions, t.PackageValidDays)
 	case methodCourse:
-		if t.CourseSessions < 1 || t.CourseSessions > maxCourseSessions {
-			return t, httpapi.ErrInvalidRequest.On("course_sessions")
-		}
+		kept.CourseSessions, kept.OnLeaving, kept.Installments = t.CourseSessions, cmp.Or(t.OnLeaving, leavingNone), t.Installments
 
-		kept.CourseSessions, kept.RefundsUnused, kept.Installments = t.CourseSessions, t.RefundsUnused, t.Installments
-
-		return kept, checkInstallments(t.Amount, t.Installments)
+		return kept, kept.checkCourse()
 	default:
 		return t, httpapi.ErrInvalidRequest.On("method")
 	}
@@ -96,6 +93,18 @@ func checkPackage(sessions int64, validDays int) error {
 	}
 
 	return nil
+}
+
+func (t terms) checkCourse() error {
+	if t.CourseSessions < 1 || t.CourseSessions > maxCourseSessions {
+		return httpapi.ErrInvalidRequest.On("course_sessions")
+	}
+
+	if !slices.Contains([]string{leavingNone, leavingRefund, leavingReserve}, t.OnLeaving) {
+		return httpapi.ErrInvalidRequest.On("on_leaving")
+	}
+
+	return checkInstallments(t.Amount, t.Installments)
 }
 
 func checkInstallments(amount int64, installments []installment) error {
@@ -162,7 +171,7 @@ func (s *Service) readPolicies(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) 
 	rows, err := tx.Query(ctx, `
 		SELECT p.id, p.name, v.method, v.id, to_char(v.effective_from, 'YYYY-MM-DD'), v.amount, coalesce(v.monthly_due, ''),
 			v.excused_absence_reduces, coalesce(v.package_sessions, 0), coalesce(v.package_valid_days, 0),
-			coalesce(v.course_sessions, 0), v.refunds_unused, coalesce(v.installments, '[]')
+			coalesce(v.course_sessions, 0), v.on_leaving, coalesce(v.installments, '[]')
 		FROM finance.tuition_policies p
 		JOIN finance.tuition_policy_versions v ON v.organization_id = p.organization_id AND v.policy_id = p.id
 		WHERE p.organization_id = $1 ORDER BY lower(p.name), p.id, v.effective_from, v.version`, orgID)
@@ -180,7 +189,7 @@ func (s *Service) readPolicies(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) 
 	if _, err := pgx.ForEachRow(rows, []any{
 		&next.ID, &next.Name, &next.Method, &version.id, &version.EffectiveFrom, &version.Amount, &version.MonthlyDue,
 		&version.ReducesExcused, &version.PackageSessions, &version.PackageValidDays, &version.CourseSessions,
-		&version.RefundsUnused, &version.Installments,
+		&version.OnLeaving, &version.Installments,
 	}, func() error {
 		if len(policies) == 0 || policies[len(policies)-1].ID != next.ID {
 			policies = append(policies, next)
@@ -292,12 +301,12 @@ func insertVersion(ctx context.Context, tx pgx.Tx, orgID, policyID uuid.UUID, me
 
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO finance.tuition_policy_versions (organization_id, policy_id, version, method, effective_from, amount,
-			monthly_due, excused_absence_reduces, package_sessions, package_valid_days, course_sessions, installments, refunds_unused)
+			monthly_due, excused_absence_reduces, package_sessions, package_valid_days, course_sessions, installments, on_leaving)
 		SELECT $1, $2, (SELECT coalesce(max(version), 0) + 1 FROM finance.tuition_policy_versions WHERE organization_id = $1 AND policy_id = $2),
 			$3, $4, $5, nullif($6, ''), $7, nullif($8::int, 0), nullif($9::int, 0), nullif($10::int, 0),
 			CASE WHEN $3 = 'COURSE' THEN $11::jsonb END, $12`,
 		orgID, policyID, method, version.EffectiveFrom, version.Amount, version.MonthlyDue, version.ReducesExcused,
-		version.PackageSessions, version.PackageValidDays, version.CourseSessions, installments, version.RefundsUnused); err != nil {
+		version.PackageSessions, version.PackageValidDays, version.CourseSessions, installments, version.OnLeaving); err != nil {
 		return fmt.Errorf("insert tuition policy version: %w", err)
 	}
 
@@ -387,5 +396,5 @@ func changePolicy(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, before policy
 func (t terms) equal(other terms) bool {
 	return t.Amount == other.Amount && t.MonthlyDue == other.MonthlyDue && t.ReducesExcused == other.ReducesExcused &&
 		t.PackageSessions == other.PackageSessions && t.PackageValidDays == other.PackageValidDays &&
-		t.CourseSessions == other.CourseSessions && t.RefundsUnused == other.RefundsUnused && slices.Equal(t.Installments, other.Installments)
+		t.CourseSessions == other.CourseSessions && t.OnLeaving == other.OnLeaving && slices.Equal(t.Installments, other.Installments)
 }

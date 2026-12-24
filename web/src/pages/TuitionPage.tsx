@@ -113,6 +113,12 @@ function ToCharge({ tasks }: { tasks: ChargeTask[] }) {
               {task.method === 'PACKAGE' && (
                 <p>{task.packages === 0 ? 'Chưa có gói nào.' : `${describeSessionsLeft(task.sessions_left)}.`}</p>
               )}
+              {task.reserved > 0 && task.sessions > 0 && (
+                <p>
+                  Em học lại, đã trừ {task.reserved} buổi bảo lưu mà lớp còn nhiều hơn {task.sessions} buổi. Nếu em phải
+                  bắt đầu từ buổi muộn hơn, hãy cho em nghỉ lớp này rồi ghi danh lại với ngày đúng.
+                </p>
+              )}
               {refused(task) ? (
                 <p className="text-sm">Phụ huynh không cho dùng dữ liệu của em nên không thu khoản mới.</p>
               ) : (

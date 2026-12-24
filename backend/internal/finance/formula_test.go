@@ -65,6 +65,7 @@ func TestCourse(t *testing.T) {
 		amounts(Calculation{Price: 1_200_000, Sessions: 24, DiscountAmount: 200_000}, 400_000, 400_000, 400_000), "the parts add up")
 	assert.Equal(t, []int64{1_125_000, 1_125_000},
 		amounts(Calculation{Price: 3_000_000, Sessions: 24, Missed: 6}, 1_500_000, 1_500_000), "joined after 6 of 24")
+	assert.Equal(t, []int64{500_000}, amounts(Calculation{Price: 3_000_000, Sessions: 24, Missed: 6, Reserved: 14}, 3_000_000), "14 kept")
 	assert.Equal(t, []int64{0, 0}, amounts(Calculation{Price: 3_000_000, Sessions: 24, Missed: 30}, 1_500_000, 1_500_000))
 }
 

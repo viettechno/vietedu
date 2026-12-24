@@ -781,6 +781,146 @@ func TestPackages(t *testing.T) {
 	a.sound()
 }
 
+// TUI-10: they come back at lesson 11 and pay nothing.
+func TestComingBack(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	course := p.policy("COURSE", object{
+		"amount": 3_000_000, "course_sessions": 24, "installments": list{object{"amount": 3_000_000, "due_on": days(20)}},
+	})
+	first, second := p.class("Khóa cũ", course), p.class("Khóa mới", course)
+	an := p.student("An")
+
+	p.lessons(first, firstDays(10)...)
+	p.lessons(second, firstDays(10)...)
+
+	old := p.enroll(first, day(lastMonth(1)), an)["An"]
+	p.withdraw(first, old, days(-1))
+	p.post("/enrollments/"+old+"/settlement", object{"amount": 1_750_000, "reserve": true})
+	p.enroll(second, days(0), an)
+
+	of := p.tuition(an)
+	assert.EqualValues(t, 3_000_000, number(of["owed"]), "only the first course")
+	assert.Empty(t, of["reserved"])
+	assert.Empty(t, p.tasks()["to_charge"])
+	a.sound()
+}
+
+// TUI-09 and TUI-11: lessons that were not had can be kept, and are used in another class of the course.
+func TestReservedLessons(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	course := p.policy("COURSE", object{
+		"amount": 3_000_000, "course_sessions": 24, "on_leaving": "RESERVE",
+		"installments": list{object{"amount": 3_000_000, "due_on": days(20)}},
+	})
+	first, second := p.class("Lớp 1", course), p.class("Lớp 2", course)
+	third := p.class("Lớp 3", course)
+	an := p.student("An")
+	p.lessons(first, firstDays(10)...)
+	p.lessons(second, firstDays(6)...)
+
+	settle := func(enrollment string, amount int, reserve bool) object {
+		return p.post("/enrollments/"+enrollment+"/settlement", object{"amount": amount, "reserve": reserve})
+	}
+
+	old := p.enroll(first, day(lastMonth(1)), an)["An"]
+	p.refused(http.StatusConflict, "tuition_changed", http.MethodPost, "/enrollments/"+old+"/settlement", object{"amount": 0, "reserve": true})
+	p.withdraw(first, old, days(-1))
+
+	task := items(p.tasks()["to_settle"])[0]
+	assert.Equal(t, "RESERVE", task["on_leaving"])
+	assert.Equal(t, []int64{24, 10, 14}, numbers(task, "sessions", "had", "unused"))
+	assert.Equal(t, map[int]int{http.StatusOK: 1, http.StatusConflict: 4},
+		p.together(http.MethodPost, "/enrollments/"+old+"/settlement", object{"amount": 1_750_000, "reserve": true}))
+	assert.Empty(t, p.tasks()["to_settle"])
+
+	of := p.tuition(an)
+	assert.EqualValues(t, 3_000_000, number(of["owed"]), "what they owe stays")
+	assert.EqualValues(t, 14, number(items(of["reserved"])[0]["sessions"]))
+
+	// 18 lessons remain in the second class, and 14 were kept. The other 4 wait for the accountant.
+	again := p.enroll(second, days(0), an)["An"]
+	of = p.tuition(an)
+	assert.EqualValues(t, 3_000_000, number(of["owed"]))
+	assert.NotEmpty(t, of["reserved"])
+	assert.Equal(t, []int64{14, 4, 500_000}, numbers(items(p.tasks()["to_charge"])[0], "reserved", "sessions", "amount"))
+	p.post("/tuition-charges", object{"enrollments": list{object{"enrollment_id": again, "packages": 0, "amount": 500_000}}})
+	of = p.tuition(an)
+	assert.EqualValues(t, 3_500_000, number(of["owed"]))
+	assert.Empty(t, of["reserved"])
+
+	// They leave that one after none of them, and take money back for the four. The 14 stay kept.
+	a.exec(`UPDATE learning.enrollments SET starts_on = current_date - 5 WHERE id = $1`, again)
+	p.withdraw(second, again, days(-1))
+	task = items(p.tasks()["to_settle"])[0]
+	assert.Equal(t, []int64{18, 0, 18, 500_000}, numbers(task, "sessions", "had", "unused", "amount"))
+
+	of = settle(again, 500_000, false)
+	assert.EqualValues(t, 3_000_000, number(of["owed"]))
+	assert.EqualValues(t, 14, number(items(of["reserved"])[0]["sessions"]))
+
+	// Going on where they can costs nothing. More was kept than the third class has: the rest stays.
+	p.lessons(third, firstDays(20)...)
+	p.enroll(third, days(0), an)
+	of = p.tuition(an)
+	assert.EqualValues(t, 3_000_000, number(of["owed"]))
+	assert.EqualValues(t, 10, number(items(of["reserved"])[0]["sessions"]))
+	assert.Empty(t, p.tasks()["to_charge"])
+	a.sound()
+}
+
+// Kept lessons also cover a course that was charged in full before they were kept.
+func TestReservedLessonsAfterwards(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	course := p.policy("COURSE", object{
+		"amount": 3_000_000, "course_sessions": 24, "installments": list{
+			object{"amount": 2_000_000, "due_on": days(1)}, object{"amount": 1_000_000, "due_on": days(20)},
+		},
+	})
+	first, second, third := p.class("Lớp 1", course), p.class("Lớp 2", course), p.class("Lớp 3", course)
+	other := p.class("Lớp khác", course)
+	p.must(http.StatusOK, http.MethodPatch, fmt.Sprintf("%s/classes/%v", p.org, other["id"]), object{"subject": "Toán", "course": "Toán 9"})
+	an := p.student("An")
+	p.lessons(first, firstDays(10)...)
+	p.lessons(second, firstDays(6)...)
+	p.lessons(third, firstDays(8)...)
+
+	old := p.enroll(first, day(lastMonth(1)), an)["An"]
+	p.withdraw(first, old, days(-1))
+	p.enroll(other, days(0), an)
+	again := p.enroll(second, days(0), an)["An"]
+	assert.EqualValues(t, 3_000_000+3_000_000+2_250_000, number(p.tuition(an)["owed"]))
+
+	// 14 of the 18 lessons of the second class are covered. The other course is not.
+	of := p.post("/enrollments/"+old+"/settlement", object{"amount": 1_750_000, "reserve": true})
+	assert.EqualValues(t, 3_000_000+3_000_000+500_000, number(of["owed"]))
+	assert.Empty(t, of["reserved"])
+
+	// They move to the third class, which charges its 16 lessons. What was kept moves along, and is not given back in money.
+	p.post(fmt.Sprintf("/classes/%v/enrollments/%s/changes", second["id"], again),
+		object{"action": "TRANSFER", "on": days(1), "to_class_id": third["id"]})
+	a.exec(`UPDATE learning.enrollments SET starts_on = starts_on - 1, ends_on = ends_on - 1 WHERE id = $1`, again)
+
+	task := items(p.tasks()["to_settle"])[0]
+	assert.Equal(t, "TRANSFERRED", task["reason"])
+	assert.Equal(t, []int64{18, 0, 18, 500_000}, numbers(task, "sessions", "had", "unused", "amount"))
+
+	path := "/enrollments/" + again + "/settlement"
+	p.refused(http.StatusBadRequest, "invalid_request", http.MethodPost, path, object{"amount": 500_000, "reserve": true})
+	of = p.post(path, object{"amount": 500_000})
+	assert.EqualValues(t, 3_000_000+3_000_000+250_000, number(of["owed"]), "2 of 16 lessons")
+	assert.Empty(t, of["reserved"])
+	a.sound()
+}
+
 // Closing an expired package leaves the next one open.
 func TestExpiredPackage(t *testing.T) {
 	t.Parallel()
@@ -963,6 +1103,7 @@ func TestCourseTransfer(t *testing.T) {
 	course := p.policy("COURSE", object{
 		"amount": 3_000_000, "course_sessions": 24, "installments": list{object{"amount": 3_000_000, "due_on": days(20)}},
 	})
+
 	slots := []object{}
 	for weekday := 1; weekday <= 7; weekday++ {
 		slots = append(slots, object{"weekday": weekday, "start_time": "18:00", "duration_minutes": 90})
@@ -997,7 +1138,7 @@ func TestCourse(t *testing.T) {
 
 	a := start(t)
 	p := a.center("chu")
-	class := p.class("Luyện thi", p.policy("COURSE", object{"amount": 3_000_000, "course_sessions": 24, "refunds_unused": true, "installments": list{
+	class := p.class("Luyện thi", p.policy("COURSE", object{"amount": 3_000_000, "course_sessions": 24, "on_leaving": "REFUND", "installments": list{
 		object{"amount": 1_000_000, "due_on": days(-10)}, object{"amount": 2_000_000, "due_on": days(20)},
 	}}))
 	an := p.student("An")

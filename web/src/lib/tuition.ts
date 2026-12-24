@@ -32,6 +32,13 @@ export function addMonths(month: string, count: number) {
 
 const list = (parts: (string | false | undefined | 0)[]) => parts.filter(Boolean).join(', ')
 
+/** What a center does with the lessons that someone who leaves a course did not have. */
+export const leavingNames = {
+  NONE: 'Không trả lại',
+  REFUND: 'Trả lại tiền phần chưa học',
+  RESERVE: 'Bảo lưu buổi chưa học',
+}
+
 export function describeTerms(method: TuitionMethod, terms: TuitionTerms) {
   switch (method) {
     case 'MONTHLY':
@@ -49,7 +56,7 @@ export function describeTerms(method: TuitionMethod, terms: TuitionTerms) {
       return list([
         `${money(terms.amount)} cả khóa ${terms.course_sessions} buổi`,
         (terms.installments?.length ?? 0) > 1 ? `đóng ${terms.installments?.length} đợt` : 'đóng một lần',
-        terms.refunds_unused ? 'nghỉ giữa khóa được trả lại phần chưa học' : 'nghỉ giữa khóa không trả lại',
+        `nghỉ giữa khóa ${leavingNames[terms.on_leaving || 'NONE'].toLowerCase()}`,
       ])
   }
 }
@@ -86,6 +93,7 @@ export function explain(of: Calculation) {
       return list([
         `Khóa ${of.sessions} buổi, ${money(of.price)}`,
         of.missed && `vào sau ${of.missed} buổi`,
+        of.reserved && `dùng ${of.reserved} buổi bảo lưu`,
         describeDiscount(of),
       ])
   }

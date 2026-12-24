@@ -16,6 +16,7 @@ import { showDate, today } from '../lib/students'
 import {
   addMonths,
   describeTerms,
+  leavingNames,
   groupDigits,
   readMoney,
   showMonth,
@@ -107,7 +108,7 @@ function EditPolicy({ policy, close }: { policy?: TuitionPolicy; close: () => vo
     return {
       amount,
       course_sessions: Number(value('course_sessions')),
-      refunds_unused: value('refunds_unused') === 'yes',
+      on_leaving: value('on_leaving') as TuitionTerms['on_leaving'],
       installments,
     }
   }
@@ -215,12 +216,15 @@ function EditPolicy({ policy, close }: { policy?: TuitionPolicy; close: () => vo
             />
             <Select
               label="Khi em nghỉ giữa khóa"
-              id="refunds_unused"
-              name="refunds_unused"
-              defaultValue={terms?.refunds_unused ? 'yes' : 'no'}
+              id="on_leaving"
+              name="on_leaving"
+              defaultValue={terms?.on_leaving || 'NONE'}
             >
-              <option value="no">Không trả lại tiền</option>
-              <option value="yes">Trả lại phần chưa học</option>
+              {Object.entries(leavingNames).map(([value, name]) => (
+                <option key={value} value={value}>
+                  {name}
+                </option>
+              ))}
             </Select>
             <Installments parts={parts} setParts={setParts} error={save.error} />
           </>

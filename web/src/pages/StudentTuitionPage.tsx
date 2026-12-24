@@ -78,6 +78,26 @@ export function StudentTuitionPage() {
           </ul>
         </section>
       )}
+      {tuition.reserved.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Buổi bảo lưu</h2>
+          <ul className="space-y-3">
+            {tuition.reserved.map((one) => (
+              <li key={one.enrollment_id}>
+                <Card>
+                  <p className="font-semibold break-words">
+                    Còn {one.sessions} buổi của {one.class_name}
+                  </p>
+                  <p className="break-words">
+                    Tự trừ khi em vào lớp khác của khóa {one.course_name}. Khi ghi danh lại, chọn ngày bắt đầu là buổi
+                    học tiếp phù hợp với em.
+                  </p>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Các khoản học phí</h2>
         {tuition.charges.length === 0 && <p>Chưa có khoản nào.</p>}
