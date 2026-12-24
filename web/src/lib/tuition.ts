@@ -110,9 +110,13 @@ export const describeSessionsLeft = (left: number) => (left < 0 ? `Học vượt
 export const dueText = (due: string) => `Hạn ${showDate(due)}`
 
 /** A query about tuition. All of them are read again after any change of tuition. */
-export function useTuition<T>(key: (string | boolean)[], read: (id: string, signal: AbortSignal) => Promise<T>) {
+export function useTuition<T>(
+  key: (string | boolean)[],
+  read: (id: string, signal: AbortSignal) => Promise<T>,
+  options: { gcTime?: number } = {},
+) {
   const { organization_id: id } = useOrganization()
-  return useQuery({ queryKey: ['tuition', id, ...key], queryFn: ({ signal }) => read(id, signal) })
+  return useQuery({ queryKey: ['tuition', id, ...key], queryFn: ({ signal }) => read(id, signal), ...options })
 }
 
 const reloads = ['tuition_changed', 'consent_refused', 'policy_in_use']

@@ -3,6 +3,7 @@ package finance
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -54,6 +55,7 @@ type chargeFilter struct {
 	enrollments []uuid.UUID
 	kind        string
 	from        time.Time // months from here on, with kind MONTHLY
+	open        bool      // only those with something still to be paid
 }
 
 // readCharges lists charges from the oldest to the latest.
@@ -68,8 +70,9 @@ func readCharges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, filter chargeF
 		WHERE r.organization_id = $1 AND r.enrollment_id IS NOT NULL AND ($2::uuid IS NULL OR r.id = $2)
 		  AND ($3::uuid[] IS NULL OR r.student_id = ANY ($3)) AND ($4::uuid[] IS NULL OR r.enrollment_id = ANY ($4))
 		  AND ($5 = '' OR r.kind = $5) AND ($5 <> 'MONTHLY' OR p.month >= $6)
+		  AND (NOT $7 OR r.status IN ('OPEN', 'PARTIALLY_PAID'))
 		ORDER BY r.created_at, r.due_on, r.id`,
-		orgID, filter.id, filter.students, filter.enrollments, filter.kind, filter.from)
+		orgID, filter.id, filter.students, filter.enrollments, filter.kind, filter.from, filter.open)
 	if err != nil {
 		return nil, fmt.Errorf("read charges: %w", err)
 	}
@@ -155,6 +158,39 @@ func insertStatement(ctx context.Context, tx pgx.Tx, member identity.Member, of 
 	return nil
 }
 
+// ensureStatement gives a charge that was free, and no longer is, the statement
+// it did not need before. Without one, nobody could be asked to pay it.
+func (c *charge) ensureStatement(ctx context.Context, tx pgx.Tx, member identity.Member) error {
+	if c.owed() <= 0 {
+		return nil
+	}
+
+	of := statement{student: c.studentID, issueKey: "charge:" + c.ID.String(), items: []statementItem{{c.ID, c.owed()}}}
+
+	err := tx.QueryRow(ctx, `
+		SELECT branch_id, period_id, due_on FROM finance.receivables r WHERE organization_id = $1 AND id = $2 AND NOT EXISTS (
+			SELECT FROM finance.statement_items i WHERE i.organization_id = r.organization_id AND i.receivable_id = r.id)`,
+		member.OrganizationID, c.ID).Scan(&of.branch, &of.period, &of.dueOn)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("find statement of charge: %w", err)
+	}
+
+	names, err := learning.StudentNames(ctx, tx, member.OrganizationID, []uuid.UUID{c.studentID})
+	if err != nil {
+		return err
+	}
+
+	if names[0].Refused() {
+		return errConsentRefused // No new statements (CON-04).
+	}
+
+	return insertStatement(ctx, tx, member, of)
+}
+
 // newRefCode returns the code a parent sends with a transfer. It is unique among
 // all organizations, which row-level security keeps from being checked here: of
 // 32^10 codes, two are never drawn alike in practice, and the database refuses
@@ -235,6 +271,10 @@ func (c *charge) apply(ctx context.Context, tx pgx.Tx, member identity.Member, c
 				WHEN paid_amount > 0 THEN 'PARTIALLY_PAID' ELSE 'OPEN' END
 		WHERE organization_id = $1 AND id = $2`, member.OrganizationID, c.ID, adjustment, correction.reprices, c.agreed); err != nil {
 		return fmt.Errorf("update charge: %w", err)
+	}
+
+	if err := c.ensureStatement(ctx, tx, member); err != nil {
+		return err
 	}
 
 	return audit.Record(ctx, tx, audit.Entry{

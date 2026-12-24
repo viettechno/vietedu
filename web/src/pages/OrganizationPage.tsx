@@ -48,6 +48,11 @@ export function OrganizationPage() {
             Học sinh
           </LinkButton>
         )}
+        {can('payment.record') && (
+          <LinkButton to="thu-tien" look="plain" className="w-full">
+            Thu tiền và nhắc phí
+          </LinkButton>
+        )}
         {can('tuition.manage') && (
           <LinkButton to="hoc-phi" look="plain" className="w-full">
             Học phí và công nợ

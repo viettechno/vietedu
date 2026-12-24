@@ -24,11 +24,13 @@ export function MoneyField({
   )
 }
 
-/** The name of a student, leading to their tuition. */
+/** The name of a student, leading to their tuition or what they paid. */
 export function StudentLine({
   student,
+  to = 'hoc-phi',
   children,
 }: {
+  to?: 'hoc-phi' | 'thu-tien'
   student: { student_id: string; code: string; full_name: string; consent: ConsentStatus }
   children?: string
 }) {
@@ -36,7 +38,7 @@ export function StudentLine({
   return (
     <div>
       <Link
-        to={`/noi-day/${id}/hoc-sinh/${student.student_id}/hoc-phi`}
+        to={`/noi-day/${id}/hoc-sinh/${student.student_id}/${to}`}
         className="flex min-h-11 items-center font-semibold break-words text-brand underline"
       >
         {student.full_name}

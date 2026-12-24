@@ -1105,6 +1105,201 @@ paths:
         "401": { $ref: "#/components/responses/E401" }
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
+  /v1/organizations/{organizationId}/payment-account:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPaymentAccount
+      summary: Tài khoản nhận học phí của trung tâm
+      responses:
+        "200":
+          description: Tài khoản đang dùng và các ngân hàng chọn được
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentAccountSetting" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+    put:
+      operationId: setPaymentAccount
+      summary: Đổi tài khoản nhận học phí. Chỉ chủ trung tâm
+      description: >
+        Mã QR soạn từ lúc này dùng tài khoản mới. Tin đã gửi trước đó vẫn trỏ về tài khoản cũ.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetPaymentAccountRequest" }
+      responses:
+        "200":
+          description: Tài khoản mới
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentAccountSetting" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/open-statements:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listOpenStatements
+      summary: Các phiếu còn phải thu, để nhắc phí và ghi nhận tiền
+      description: >
+        Một khoản nằm trên nhiều phiếu thì chỉ tính vào phiếu mới nhất, nên cộng các phiếu lại không thu trùng.
+      responses:
+        "200":
+          description: Theo tên học sinh
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OpenStatementList" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+  /v1/organizations/{organizationId}/statements/{statementId}/reminder:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: statementId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: draftReminder
+      summary: Soạn tin nhắc phí và mã VietQR theo số còn nợ lúc này (REM-01)
+      description: >
+        Phiếu đã đóng đủ, hoặc các khoản đã chuyển sang phiếu mới hơn thì trả tuition_changed.
+      responses:
+        "200":
+          description: Chưa ghi gì
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reminder" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+    post:
+      operationId: openReminder
+      summary: Ghi là đã mở tin để gửi
+      description: >
+        Hệ thống không biết tin có được gửi hay không. Số tiền đã khác bản đang xem thì trả tuition_changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OpenReminderRequest" }
+      responses:
+        "204":
+          description: Đã ghi
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/payments:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPayments
+      summary: Các khoản chờ xác nhận và 100 khoản gần nhất
+      responses:
+        "200":
+          description: Mới ghi trước
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentList" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+    post:
+      operationId: recordPayments
+      summary: Ghi tiền đã nhận, cho một hoặc nhiều học sinh
+      description: >
+        Được hết hoặc không ghi gì. Khoản chờ xác nhận không làm giảm công nợ (PAY-02). Khoản đã xác nhận trả cho các khoản
+        trong phiếu trước, rồi tới khoản khác đến hạn sớm nhất, phần dư vào số dư của học sinh (PAY-05). Có người vừa ghi
+        hoặc thu của em đó thì revision khác đi và server trả tuition_changed, nên bấm hai lần không ghi hai lần (PAY-04).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecordPaymentsRequest" }
+      responses:
+        "201":
+          description: Các khoản vừa ghi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentList" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/payments/{paymentId}/decision:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: paymentId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: decidePayment
+      summary: Xác nhận, bỏ, hoặc hủy xác nhận một khoản
+      description: >
+        CONFIRM và REJECT chỉ cho khoản PENDING, REVERSE chỉ cho khoản CONFIRMED; khác thì trả tuition_changed.
+        Cần payment.confirm, trừ khi REJECT khoản do chính mình ghi.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DecidePaymentRequest" }
+      responses:
+        "200":
+          description: Khoản đó sau khi đổi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/students/{studentId}/payments:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getStudentPayments
+      summary: Số còn nợ, các phiếu còn phải thu và mọi khoản đã ghi của một học sinh
+      responses:
+        "200":
+          description: Mới nhất trước
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentPayments" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+  /v1/organizations/{organizationId}/students/{studentId}/credit-use:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: useCredit
+      summary: Trừ số dư của học sinh vào các khoản còn nợ
+      description: >
+        Trừ khoản đến hạn sớm nhất trước, tới khi hết số dư hoặc hết nợ.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UseCreditRequest" }
+      responses:
+        "200":
+          description: Sau khi trừ
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentPayments" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
   /v1/organizations/{organizationId}/sessions/{sessionId}/attendance/{studentId}/makeup:
     parameters:
       - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1296,6 +1491,7 @@ components:
         - invalid_amount
         - installments_mismatch
         - tuition_changed
+        - invalid_account_number
         - not_missed
         - already_made_up
         - has_makeup
@@ -2344,3 +2540,145 @@ components:
         owed: { type: integer, description: Tổng còn nợ của các em trong danh sách }
         overdue: { type: integer }
         credit: { type: integer }
+    Bank:
+      type: object
+      required: [bin, name]
+      properties:
+        bin: { type: string, description: Mã ngân hàng 6 chữ số trong mã VietQR }
+        name: { type: string }
+    PaymentAccount:
+      type: object
+      required: [id, bank_bin, bank_name, account_number, account_holder]
+      properties:
+        id: { type: string, format: uuid }
+        bank_bin: { type: string }
+        bank_name: { type: string }
+        account_number: { type: string }
+        account_holder: { type: string, description: "Chữ hoa không dấu, như app ngân hàng hiện" }
+    PaymentAccountSetting:
+      type: object
+      required: [account, banks]
+      properties:
+        account: { oneOf: [{ $ref: "#/components/schemas/PaymentAccount" }, { type: "null" }] }
+        banks: { type: array, items: { $ref: "#/components/schemas/Bank" } }
+    SetPaymentAccountRequest:
+      type: object
+      required: [bank_bin, account_number, account_holder]
+      properties:
+        bank_bin: { type: string }
+        account_number: { type: string, description: "4 đến 19 chữ số hoặc chữ cái không dấu; khoảng trắng được bỏ đi" }
+        account_holder: { type: string, minLength: 1, maxLength: 100 }
+    OwedCharge:
+      type: object
+      required: [class_name, month, calculation, owed, due_on]
+      properties:
+        class_name: { type: string }
+        month: { type: string, description: "Dạng 2027-01, rỗng khi không phải khoản theo tháng" }
+        calculation: { $ref: "#/components/schemas/Calculation" }
+        owed: { type: integer }
+        due_on: { $ref: "#/components/schemas/Date" }
+    OpenStatement:
+      allOf:
+        - $ref: "#/components/schemas/StudentName"
+        - type: object
+          required: [id, ref_code, due_on, overdue, owed, charges, pending, credit, reminded_at, revision]
+          properties:
+            id: { type: string, format: uuid }
+            ref_code: { type: string }
+            due_on: { $ref: "#/components/schemas/Date" }
+            overdue: { type: integer, description: Phần đã quá hạn }
+            owed: { type: integer, description: "Còn phải đóng của phiếu lúc này, cũng là số tiền trong mã QR" }
+            charges: { type: array, items: { $ref: "#/components/schemas/OwedCharge" } }
+            pending: { type: integer, description: Tiền của học sinh đã ghi nhưng chưa ai xác nhận }
+            credit: { type: integer, description: Số dư của học sinh }
+            reminded_at: { type: string, description: "Lần cuối mở tin để gửi, rỗng là chưa" }
+            revision: { type: string, description: Gửi lại khi ghi tiền của học sinh này }
+    OpenStatementList:
+      type: object
+      required: [statements]
+      properties:
+        statements: { type: array, items: { $ref: "#/components/schemas/OpenStatement" } }
+    Reminder:
+      type: object
+      required: [statement, text, account, qr_content, qr_png]
+      properties:
+        statement: { $ref: "#/components/schemas/OpenStatement" }
+        text: { type: string, description: Tin soạn sẵn. Người dùng sửa được trước khi gửi }
+        account: { oneOf: [{ $ref: "#/components/schemas/PaymentAccount" }, { type: "null" }] }
+        qr_content: { type: string, description: "Nội dung mã VietQR, rỗng khi chưa có tài khoản nhận tiền" }
+        qr_png: { type: string, contentEncoding: base64, description: Ảnh PNG của mã đó }
+    OpenReminderRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount: { type: integer, description: owed của phiếu đang xem }
+    PaymentMethod:
+      type: string
+      enum: [CASH, BANK_TRANSFER]
+    PaymentStatus:
+      type: string
+      enum: [PENDING, CONFIRMED, REJECTED, REVERSED]
+    Payment:
+      allOf:
+        - $ref: "#/components/schemas/StudentName"
+        - type: object
+          required: [id, amount, method, status, received_on, ref_code, recorded_by, recorded_at, mine, confirmed_by, closed_by, closed_reason]
+          properties:
+            id: { type: string, format: uuid }
+            amount: { type: integer }
+            method: { $ref: "#/components/schemas/PaymentMethod" }
+            status: { $ref: "#/components/schemas/PaymentStatus" }
+            received_on: { $ref: "#/components/schemas/Date" }
+            ref_code: { type: string, description: "Mã của phiếu được đóng, rỗng khi không chọn phiếu" }
+            recorded_by: { type: string }
+            recorded_at: { type: string, format: date-time }
+            mine: { type: boolean, description: Do người đang xem ghi }
+            confirmed_by: { type: string }
+            closed_by: { type: string, description: "Người bỏ hoặc hủy xác nhận, rỗng nếu chưa" }
+            closed_reason: { type: string }
+    PaymentList:
+      type: object
+      required: [payments]
+      properties:
+        payments: { type: array, items: { $ref: "#/components/schemas/Payment" } }
+    RecordPaymentsRequest:
+      type: object
+      required: [confirmed, method, received_on, payments]
+      properties:
+        confirmed: { type: boolean, description: "true là đã thấy tiền về, cần payment.confirm. false là chờ người khác xác nhận" }
+        method: { $ref: "#/components/schemas/PaymentMethod" }
+        received_on: { allOf: [{ $ref: "#/components/schemas/Date" }], description: "Ngày nhận tiền, trong một năm qua" }
+        payments:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [student_id, statement_id, amount, revision]
+            properties:
+              student_id: { type: string, format: uuid }
+              statement_id: { type: [string, "null"], format: uuid, description: Phiếu được đóng. null là không theo phiếu nào }
+              amount: { type: integer, minimum: 1, maximum: 1000000000 }
+              revision: { type: string, description: revision của học sinh đang xem }
+    DecidePaymentRequest:
+      type: object
+      required: [action, reason]
+      properties:
+        action: { type: string, enum: [CONFIRM, REJECT, REVERSE] }
+        reason: { type: string, maxLength: 200, description: "Bắt buộc, trừ CONFIRM" }
+    StudentPayments:
+      allOf:
+        - $ref: "#/components/schemas/StudentName"
+        - type: object
+          required: [owed, credit, revision, statements, payments]
+          properties:
+            owed: { type: integer, description: "Tổng còn nợ, gồm cả khoản chưa đến hạn" }
+            credit: { type: integer }
+            revision: { type: string }
+            statements: { type: array, items: { $ref: "#/components/schemas/OpenStatement" } }
+            payments: { type: array, items: { $ref: "#/components/schemas/Payment" } }
+    UseCreditRequest:
+      type: object
+      required: [revision]
+      properties:
+        revision: { type: string }

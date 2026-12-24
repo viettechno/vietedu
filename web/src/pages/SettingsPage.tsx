@@ -3,7 +3,7 @@ import { updateOrganization } from '../api/client'
 import { useStoreMembership } from '../api/session'
 import { onSubmit } from '../lib/forms'
 import { useOrganization } from '../lib/organization'
-import { Button, ErrorNote, Field, Notice, Page, TextLink } from '../ui'
+import { Button, ErrorNote, Field, LinkButton, Notice, Page, TextLink } from '../ui'
 
 export function SettingsPage() {
   const organization = useOrganization()
@@ -29,6 +29,13 @@ export function SettingsPage() {
           Lưu
         </Button>
       </form>
+      <section className="space-y-3 border-t border-slate-200 pt-5">
+        <h2 className="text-lg font-semibold">Tài khoản nhận học phí</h2>
+        <p>Dùng để tạo mã QR trong tin nhắc phí.</p>
+        <LinkButton to="tai-khoan" look="plain" className="w-full">
+          Xem và đổi tài khoản
+        </LinkButton>
+      </section>
       {organization.organization_kind === 'INDIVIDUAL' && (
         <section className="space-y-3 border-t border-slate-200 pt-5">
           <h2 className="text-lg font-semibold">Chuyển thành trung tâm</h2>

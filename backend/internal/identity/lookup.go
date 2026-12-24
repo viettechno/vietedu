@@ -20,6 +20,16 @@ func DefaultBranch(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (uuid.UUID, 
 	return id, nil
 }
 
+// OrganizationName returns how an organization calls itself.
+func OrganizationName(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (string, error) {
+	var name string
+	if err := tx.QueryRow(ctx, `SELECT name FROM identity.organizations WHERE id = $1`, orgID).Scan(&name); err != nil {
+		return "", fmt.Errorf("read organization name: %w", err)
+	}
+
+	return name, nil
+}
+
 // DisplayNames returns the names of users, for showing who did something. Pass
 // only IDs that the organization's own records hold.
 func DisplayNames(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]string, error) {
