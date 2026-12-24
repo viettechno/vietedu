@@ -499,7 +499,7 @@ func (a attendance) checkMark(mark attendanceMark) error {
 	case a.Makeup.stands() && !absent(mark.Status):
 		// They cannot have been there and make up for it as well.
 		return errHasMakeup
-	case a.MakeupFor != nil && !a.owed && !absent(mark.Status):
+	case a.MakeupFor != nil && !a.owed && !absent(mark.Status) && mark.Status != markNone:
 		return errNotMissed // The other way round: they were there after all.
 	default:
 		return nil

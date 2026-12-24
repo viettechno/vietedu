@@ -252,7 +252,9 @@ func TestMakeupOfWhoWasThere(t *testing.T) {
 	set(there[0], "ABSENT")
 	set(missed, "PRESENT")
 	p.refused(http.StatusConflict, "not_missed", "", http.MethodPost, p.attendance(there[0]), mark(there[0], "PRESENT"))
+	assert.Empty(t, set(there[0], "NOT_MARKED")["students"], "a mark can always be taken back")
 	set(missed, "ABSENT")
+	p.must(http.StatusOK, http.MethodPut, p.makeup(missed, an), in(there[0]))
 	set(there[0], "PRESENT")
 
 	// The class was the student's own all along: marked again, the lesson is too.

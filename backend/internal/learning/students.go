@@ -245,7 +245,8 @@ func readStudent(ctx context.Context, tx pgx.Tx, member identity.Member, id uuid
 }
 
 // changeStudent answers a request that changes the student in the path: it
-// locks the student, runs change and sends the result.
+// locks the student, runs change and sends the result. Marking and enrolling lock
+// in the same order: lockTeaching, then the students.
 func (s *Service) changeStudent(w http.ResponseWriter, r *http.Request, status int,
 	change func(tx pgx.Tx, member identity.Member, studentID uuid.UUID) error,
 ) error {
@@ -257,6 +258,10 @@ func (s *Service) changeStudent(w http.ResponseWriter, r *http.Request, status i
 	var changed student
 
 	if err := s.inOrg(r, identity.StudentManage, func(tx pgx.Tx, member identity.Member) error {
+		if err := lockTeaching(r.Context(), tx, member.OrganizationID); err != nil {
+			return err
+		}
+
 		tag, err := tx.Exec(r.Context(),
 			`SELECT FROM learning.students WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE`, member.OrganizationID, id)
 		if err != nil {
@@ -537,22 +542,11 @@ func (s *Service) handleUpdateStudent(w http.ResponseWriter, r *http.Request) er
 	}
 
 	return s.changeStudent(w, r, http.StatusOK, func(tx pgx.Tx, member identity.Member, id uuid.UUID) error {
-		ctx, orgID := r.Context(), member.OrganizationID
-
-		if request.Archived == nil {
-			return s.updateStudent(ctx, tx, member, id, request)
-		}
-
-		// Archiving calls off makeups, like other changes to who has a lesson.
-		if err := lockTeaching(ctx, tx, orgID); err != nil {
+		if err := s.updateStudent(r.Context(), tx, member, id, request); err != nil {
 			return err
 		}
 
-		if err := s.updateStudent(ctx, tx, member, id, request); err != nil {
-			return err
-		}
-
-		return freeMootMakeups(ctx, tx, orgID)
+		return freeMootMakeups(r.Context(), tx, member.OrganizationID)
 	})
 }
 

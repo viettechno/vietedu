@@ -281,9 +281,10 @@ func cancelMakeup(ctx context.Context, tx pgx.Tx, orgID, missedID uuid.UUID, stu
 }
 
 // mootMakeup holds for a makeup a that cannot or need not take place: its session
-// is canceled, the student has that lesson anyway or is archived, or they had left
-// the class or paused before the lesson that the center canceled.
-var mootMakeup = `(EXISTS (SELECT FROM learning.students v
+// is canceled, the student has that lesson anyway or is archived, or they did not
+// miss the other one: they were there after all, or had left the class or paused
+// before the lesson that the center canceled.
+var mootMakeup = `(NOT ` + stillOwed + ` OR EXISTS (SELECT FROM learning.students v
 		WHERE v.organization_id = a.organization_id AND v.id = a.student_id AND v.archived_at IS NOT NULL)
 	OR EXISTS (SELECT FROM learning.class_sessions s
 		WHERE s.organization_id = a.organization_id AND s.id = a.session_id AND (s.status = 'CANCELLED'
