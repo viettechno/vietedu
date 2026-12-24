@@ -153,6 +153,63 @@ func TestDroppedMakeup(t *testing.T) {
 	assert.Empty(t, p.owed())
 }
 
+// Whoever left the class still comes to a makeup that was booked before.
+func TestDroppedMakeupOfWhoLeft(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	an, binh := p.add(newStudent("An", "0911111111")), p.add(newStudent("Bình", "0922222222"))
+	mine, other := p.class("6A", ahead()), p.class("6B", ahead())
+	enrolled := items(p.enroll(mine, date(-1), an, binh)["enrollments"])
+	missed, there := p.lessons(mine, -1, -1)[0], p.lessons(other, 1, 1)[0]
+	p.must(http.StatusOK, http.MethodPost, p.attendance(missed), marking("", mark(an, "EXCUSED", 0), mark(binh, "EXCUSED", 0)))
+
+	for _, student := range []object{an, binh} {
+		p.must(http.StatusOK, http.MethodPut, p.makeup(missed, student), in(there))
+	}
+
+	for _, enrollment := range enrolled {
+		p.change(mine, enrollment, "WITHDRAW", date(-1))
+	}
+
+	// Archived by mistake: that is not news about the lesson, which still takes place.
+	p.must(http.StatusOK, http.MethodPatch, p.path(binh), object{"archived": true})
+	p.must(http.StatusOK, http.MethodPatch, p.path(binh), object{"archived": false})
+	assert.Empty(t, p.owed())
+
+	p.cancelLesson(there)
+	assert.Equal(t, []string{"An 6A " + date(-1) + " EXCUSED, dropped 6B true"}, p.owed())
+	p.must(http.StatusOK, http.MethodDelete, without(p.dropped(missed, an), there), nil)
+	assert.Empty(t, p.owed())
+}
+
+// A lesson added long ago was for one that is not listed any more.
+func TestOwedMakeupsOfLongAgo(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	an := p.add(newStudent("An", "0911111111"))
+	mine := p.class("6A", ahead())
+	p.enroll(mine, date(-1), an)
+
+	add := func(days int, planned, status string) {
+		_, err := a.owner.Exec(t.Context(), `
+			INSERT INTO learning.class_sessions (organization_id, branch_id, class_id, planned_date, planned_time, starts_at, ends_at, status, cancel_reason)
+			SELECT organization_id, branch_id, id, $2::date, nullif($3, '')::time, $2::date + interval '11 hours', $2::date + interval '12 hours', $4,
+				CASE WHEN $4 = 'CANCELLED' THEN 'Nghỉ lễ' END FROM learning.classes WHERE id = $1`, mine["id"], date(days), planned, status)
+		require.NoError(t, err)
+	}
+	add(-190, "18:00", "CANCELLED")
+	add(-185, "", "SCHEDULED")
+	add(-170, "18:00", "CANCELLED")
+
+	_, err := a.owner.Exec(t.Context(), `UPDATE learning.enrollments SET starts_on = $1`, date(-200))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"An 6A " + date(-170) + " canceled"}, p.owed())
+}
+
 func TestWhoSeesOwedMakeups(t *testing.T) {
 	t.Parallel()
 

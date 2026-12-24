@@ -25,10 +25,11 @@ const (
 
 // MissedLesson is a lesson that a student did not have, as far as tuition is concerned.
 type MissedLesson struct {
-	Policy    *uuid.UUID // nil: the enrollment is not charged yet
-	Month     string     // in which it is charged, such as 2027-01
-	PeriodDay int        // on which the months of the class begin
-	Excused   bool
+	EnrollmentID uuid.UUID
+	Policy       *uuid.UUID // that applies now. nil: the enrollment is not charged yet
+	Month        string     // in which it is charged, such as 2027-01
+	PeriodDay    int        // on which the months of the class begin
+	Excused      bool
 }
 
 // droppedMakeup is a makeup that was called off because it could not take place,
@@ -51,11 +52,10 @@ type owedLesson struct {
 	Makeup  *makeup        `json:"makeup"`
 	Dropped *droppedMakeup `json:"dropped"`
 
-	student      StudentName
-	enrollmentID uuid.UUID
-	on           time.Time
-	weekly       bool // in the schedule, and not added to it
-	charged      MissedLesson
+	student StudentName
+	on      time.Time
+	weekly  bool // in the schedule, and not added to it
+	charged MissedLesson
 }
 
 type owingStudent struct {
@@ -81,7 +81,8 @@ const droppedFrom = `(SELECT json_build_object('session_id', m.id, 'class_name',
 	ORDER BY m.starts_at DESC, m.id LIMIT 1)`
 
 // readMissed lists the lessons since a day that students missed and do not make
-// up for, by student and time. Who has left the class or is archived is owed nothing.
+// up for, by student and time. Who has left the class or is archived is owed
+// nothing, but whoever left can still expect a makeup that was dropped.
 func readMissed(ctx context.Context, tx pgx.Tx, member identity.Member, since time.Time) ([]owedLesson, error) {
 	var teacher *uuid.UUID
 	if !member.Can(identity.AttendanceView) {
@@ -94,11 +95,14 @@ func readMissed(ctx context.Context, tx pgx.Tx, member identity.Member, since ti
 			k.tuition_day, `+makeupOf+`, `+droppedFrom+`
 		FROM learning.class_sessions s
 		JOIN `+visibleClasses+` k ON k.organization_id = s.organization_id AND k.id = s.class_id
-		JOIN learning.enrollments e ON e.organization_id = s.organization_id AND e.class_id = s.class_id AND `+attendsOn(sessionDay)+`
+		JOIN learning.enrollments e ON e.organization_id = s.organization_id AND e.class_id = s.class_id
 		JOIN learning.students v ON v.organization_id = e.organization_id AND v.id = e.student_id
 		LEFT JOIN learning.attendance_records a ON a.organization_id = s.organization_id AND a.session_id = s.id AND a.student_id = v.id
 		WHERE s.organization_id = $1 AND s.starts_at >= $3 AND v.archived_at IS NULL
-		  AND NOT (e.status = 'WITHDRAWN' AND e.ends_on < `+sqlToday+`)
+		  -- Whoever left as of an earlier day keeps the marks they have.
+		  AND CASE WHEN a.status <> 'NOT_MARKED' THEN e.id = a.enrollment_id ELSE `+attendsOn(sessionDay)+` END
+		  AND (NOT (e.status = 'WITHDRAWN' AND e.ends_on < `+sqlToday+`) OR EXISTS (SELECT FROM learning.attendance_records x
+			WHERE x.organization_id = s.organization_id AND x.dropped_makeup_for = s.id AND x.student_id = v.id))
 		  AND a.makeup_for_session_id IS NULL
 		  AND ((s.status = 'CANCELLED' AND NOT s.retired) OR a.status IN ('ABSENT', 'EXCUSED'))
 		ORDER BY substring(v.name_key FROM '[^ ]+$'), v.name_key, v.id, s.starts_at, s.id`, member.OrganizationID, teacher, since)
@@ -109,7 +113,7 @@ func readMissed(ctx context.Context, tx pgx.Tx, member identity.Member, since ti
 	missed, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (owedLesson, error) {
 		var l owedLesson
 
-		err := row.Scan(&l.student.ID, &l.student.Code, &l.student.FullName, &l.student.Consent, &l.enrollmentID, &l.SessionID, &l.ClassName,
+		err := row.Scan(&l.student.ID, &l.student.Code, &l.student.FullName, &l.student.Consent, &l.charged.EnrollmentID, &l.SessionID, &l.ClassName,
 			&l.on, &l.Canceled, &l.Status, &l.weekly, &l.charged.Policy, &l.charged.Month, &l.charged.PeriodDay, &l.Makeup, &l.Dropped)
 		l.Date = l.on.Format(time.DateOnly)
 		l.charged.Excused = l.Status == markExcused
@@ -128,7 +132,7 @@ func readMissed(ctx context.Context, tx pgx.Tx, member identity.Member, since ti
 func readAdded(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, missed []owedLesson, since time.Time) (map[uuid.UUID][]time.Time, error) {
 	enrollments := make([]uuid.UUID, len(missed))
 	for i, lesson := range missed {
-		enrollments[i] = lesson.enrollmentID
+		enrollments[i] = lesson.charged.EnrollmentID
 	}
 
 	rows, err := tx.Query(ctx, `
@@ -136,7 +140,7 @@ func readAdded(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, missed []owedLes
 		JOIN learning.class_sessions s ON s.organization_id = e.organization_id AND s.class_id = e.class_id
 		WHERE e.organization_id = $1 AND e.id = ANY ($2) AND s.status <> 'CANCELLED' AND s.planned_time IS NULL
 		  AND s.starts_at >= $3 AND `+attendsOn(sessionDay)+`
-		ORDER BY s.starts_at, s.id`, orgID, enrollments, since.AddDate(0, 0, -madeUpAhead))
+		ORDER BY s.starts_at, s.id`, orgID, enrollments, since)
 	if err != nil {
 		return nil, fmt.Errorf("list added lessons: %w", err)
 	}
@@ -171,11 +175,11 @@ func stillOwing(missed []owedLesson, settled []bool, added map[uuid.UUID][]time.
 		owes := !settled[i] && (lesson.Status == markExcused || (lesson.Canceled && lesson.weekly))
 
 		if lesson.Canceled && lesson.weekly {
-			days := added[lesson.enrollmentID]
+			days := added[lesson.charged.EnrollmentID]
 
 			at := slices.IndexFunc(days, func(on time.Time) bool { return !on.Before(lesson.on.AddDate(0, 0, -madeUpAhead)) })
 			if at >= 0 {
-				added[lesson.enrollmentID] = days[at+1:]
+				added[lesson.charged.EnrollmentID] = days[at+1:]
 				owes = false
 			}
 		}
@@ -211,7 +215,10 @@ func (s *Service) readOwed(ctx context.Context, tx pgx.Tx, member identity.Membe
 		return found, httpapi.ErrForbidden
 	}
 
-	missed, err := readMissed(ctx, tx, member, since)
+	// Older lessons show which of the added ones already stand for them.
+	before := since.AddDate(0, 0, -owedDays)
+
+	missed, err := readMissed(ctx, tx, member, before)
 	if err != nil {
 		return found, err
 	}
@@ -221,12 +228,16 @@ func (s *Service) readOwed(ctx context.Context, tx pgx.Tx, member identity.Membe
 		return found, err
 	}
 
-	added, err := readAdded(ctx, tx, member.OrganizationID, missed, since)
+	added, err := readAdded(ctx, tx, member.OrganizationID, missed, before)
 	if err != nil {
 		return found, err
 	}
 
 	for _, lesson := range stillOwing(missed, settled, added) {
+		if lesson.Date < found.Since && lesson.Dropped == nil {
+			continue
+		}
+
 		if last := len(found.Students) - 1; last < 0 || found.Students[last].ID != lesson.student.ID {
 			found.Students = append(found.Students, owingStudent{StudentName: lesson.student})
 		}

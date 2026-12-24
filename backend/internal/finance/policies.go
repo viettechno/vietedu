@@ -408,9 +408,36 @@ func (s *Service) Settled(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, lesso
 		return nil, err
 	}
 
+	enrollments := make([]uuid.UUID, len(lessons))
+	for i, lesson := range lessons {
+		enrollments[i] = lesson.EnrollmentID
+	}
+
+	charges, err := readCharges(ctx, tx, orgID, chargeFilter{enrollments: enrollments, kind: methodMonthly})
+	if err != nil {
+		return nil, err
+	}
+
+	type enrolledMonth struct {
+		enrollment uuid.UUID
+		month      string
+	}
+
+	issued := make(map[enrolledMonth]bool, len(charges)) // whether excused lessons were taken off
+	for _, c := range charges {
+		issued[enrolledMonth{c.enrollmentID, c.month}] = c.calculation.ReducesExcused
+	}
+
 	settled := make([]bool, len(lessons))
 
 	for i, lesson := range lessons {
+		// The class can be charged in another way since.
+		if reduced, ok := issued[enrolledMonth{lesson.EnrollmentID, lesson.Month}]; ok {
+			settled[i] = lesson.Excused && reduced
+
+			continue
+		}
+
 		at := slices.IndexFunc(policies, func(p policy) bool { return lesson.Policy != nil && p.ID == *lesson.Policy })
 		if at < 0 {
 			continue

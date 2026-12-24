@@ -284,16 +284,20 @@ func cancelMakeup(ctx context.Context, tx pgx.Tx, orgID, missedID uuid.UUID, stu
 	})
 }
 
+// lostMakeup holds for a makeup a whose session is canceled or has become a
+// lesson of the student's own.
+var lostMakeup = `EXISTS (SELECT FROM learning.class_sessions s
+	WHERE s.organization_id = a.organization_id AND s.id = a.session_id AND (s.status = 'CANCELLED'
+		OR EXISTS (SELECT FROM learning.enrollments e WHERE e.organization_id = s.organization_id
+			AND e.class_id = s.class_id AND e.student_id = a.student_id AND ` + attendsOn(sessionDay) + `)))`
+
 // mootMakeup holds for a makeup a that cannot or need not take place: its session
 // is canceled, the student has that lesson anyway or is archived, or they did not
 // miss the other one: they were there after all, or had left the class or paused
 // before the lesson that the center canceled.
 var mootMakeup = `(NOT ` + stillOwed + ` OR EXISTS (SELECT FROM learning.students v
 		WHERE v.organization_id = a.organization_id AND v.id = a.student_id AND v.archived_at IS NOT NULL)
-	OR EXISTS (SELECT FROM learning.class_sessions s
-		WHERE s.organization_id = a.organization_id AND s.id = a.session_id AND (s.status = 'CANCELLED'
-			OR EXISTS (SELECT FROM learning.enrollments e WHERE e.organization_id = s.organization_id
-				AND e.class_id = s.class_id AND e.student_id = a.student_id AND ` + attendsOn(sessionDay) + `)))
+	OR ` + lostMakeup + `
 	OR EXISTS (SELECT FROM learning.class_sessions s
 		JOIN learning.enrollments e ON e.organization_id = s.organization_id AND e.id = a.enrollment_id
 		WHERE s.organization_id = a.organization_id AND s.id = a.makeup_for_session_id AND s.status = 'CANCELLED'
@@ -303,7 +307,7 @@ var mootMakeup = `(NOT ` + stillOwed + ` OR EXISTS (SELECT FROM learning.student
 // for another one. Whatever changes sessions or enrollments calls it. Those who
 // still have to make up for it are listed as such: see readOwed.
 func freeMootMakeups(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) error {
-	return freeMakeups(ctx, tx, orgID, `CASE WHEN `+stillOwed+` THEN a.makeup_for_session_id END`, mootMakeup)
+	return freeMakeups(ctx, tx, orgID, `CASE WHEN `+stillOwed+` AND `+lostMakeup+` THEN a.makeup_for_session_id END`, mootMakeup)
 }
 
 // freeMakeups takes the unmarked makeups a for which condition holds out of
@@ -312,7 +316,7 @@ func freeMootMakeups(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) error {
 func freeMakeups(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, dropped, condition string, args ...any) error {
 	if _, err := tx.Exec(ctx, `
 		WITH freed AS (
-			UPDATE learning.attendance_records a SET makeup_for_session_id = NULL, dropped_makeup_for = `+dropped+`, version = version + 1
+			UPDATE learning.attendance_records a SET makeup_for_session_id = NULL, dropped_makeup_for = coalesce(`+dropped+`, dropped_makeup_for), version = version + 1
 			WHERE a.organization_id = $1 AND a.makeup_for_session_id IS NOT NULL AND a.status = 'NOT_MARKED' AND `+condition+`
 			RETURNING a.organization_id, a.id, a.version)
 		`+logUnmarked+` freed`, append([]any{orgID}, args...)...); err != nil {

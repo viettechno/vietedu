@@ -1212,6 +1212,17 @@ func TestOwedMakeups(t *testing.T) {
 	}
 
 	assert.Equal(t, map[string]int{"giảm": 1, "không giảm": 2, "chưa có": 2}, owed)
+
+	// What was taken off stays so when the class is charged in another way later.
+	p.issue(monthOf(lastMonth(1)))
+	p.put(fmt.Sprintf("/classes/%v/tuition", classes["giảm"]["id"]), object{"policy_id": p.monthly(700_000)["id"], "period_day": 1})
+
+	lessons := 0
+	for _, student := range items(p.get("/owed-makeups")["students"]) {
+		lessons += len(items(student["lessons"]))
+	}
+
+	assert.Equal(t, 5, lessons)
 }
 
 // Leaving gives back the sessions not used, at the price paid for them.
