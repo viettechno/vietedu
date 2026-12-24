@@ -25,6 +25,9 @@ type Billing interface {
 	Enrolled(ctx context.Context, tx pgx.Tx, member identity.Member, enrollments []uuid.UUID) error
 	// Attended follows changes to the attendance of enrollments.
 	Attended(ctx context.Context, tx pgx.Tx, member identity.Member, enrollments []uuid.UUID) error
+	// Settled reports for each lesson whether tuition already accounts for it, so
+	// that the center does not owe another one. It changes nothing and needs no lock.
+	Settled(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, lessons []MissedLesson) ([]bool, error)
 }
 
 func (s *Service) enrolled(ctx context.Context, tx pgx.Tx, member identity.Member, enrollments []uuid.UUID) error {

@@ -24,13 +24,14 @@ const (
 	sessionDone     = "COMPLETED"
 	sessionCanceled = "CANCELLED"
 
-	markNone = "NOT_MARKED"
+	markNone    = "NOT_MARKED"
+	markExcused = "EXCUSED"
 
 	fieldMarks = "marks"
 )
 
 // markStatuses are what someone can be marked as. NOT_MARKED takes a mark back.
-var markStatuses = []string{"PRESENT", "LATE", "ABSENT", "EXCUSED", markNone}
+var markStatuses = []string{"PRESENT", "LATE", "ABSENT", markExcused, markNone}
 
 var (
 	errNotToday          = &httpapi.Error{Status: http.StatusConflict, Code: "session_not_today"}

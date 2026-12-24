@@ -135,6 +135,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST "+session+"/attendance", s.handleMarkAttendance)
 	handle("PUT "+session+"/attendance/{studentId}/makeup", s.handleBookMakeup)
 	handle("DELETE "+session+"/attendance/{studentId}/makeup", s.handleCancelMakeup)
+	handle("DELETE "+session+"/attendance/{studentId}/dropped-makeup", s.handleDismissDropped)
+	handle("GET "+org+"/owed-makeups", s.handleListOwedMakeups)
 	mux.Handle("POST /v1/guardian-invitations/lookup", httpapi.Handle(s.Logger, s.handleLookupGuardianInvitation))
 	handle("POST /v1/guardian-invitations/accept", s.handleAcceptGuardianInvitation)
 	handle("GET /v1/children", s.handleListChildren)

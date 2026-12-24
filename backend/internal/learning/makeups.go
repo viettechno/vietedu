@@ -37,7 +37,7 @@ type makeup struct {
 }
 
 // absent reports whether a mark means that the student was not there.
-func absent(status string) bool { return status == "ABSENT" || status == "EXCUSED" }
+func absent(status string) bool { return status == "ABSENT" || status == markExcused }
 
 // stands reports whether a makeup counts: it is still to come, or was attended.
 func (m *makeup) stands() bool { return m != nil && !absent(m.Status) }
@@ -224,6 +224,10 @@ func bookMakeup(ctx context.Context, tx pgx.Tx, member identity.Member, missed t
 		return errAlreadyInSession
 	}
 
+	if _, err := clearDropped(ctx, tx, orgID, missed.id, student.StudentID, nil); err != nil {
+		return err
+	}
+
 	// A record can be left from a makeup that was called off.
 	if _, err := tx.Exec(ctx, `
 		WITH booked AS (
@@ -238,7 +242,7 @@ func bookMakeup(ctx context.Context, tx pgx.Tx, member identity.Member, missed t
 
 	return audit.Record(ctx, tx, audit.Entry{
 		Action: "makeup.book", EntityType: entitySession, EntityID: targetID,
-		After: map[string]uuid.UUID{"student_id": student.StudentID, "missed_session_id": missed.id},
+		After: map[string]uuid.UUID{ofStudent: student.StudentID, "missed_session_id": missed.id},
 	})
 }
 
@@ -270,13 +274,13 @@ func cancelMakeup(ctx context.Context, tx pgx.Tx, orgID, missedID uuid.UUID, stu
 		return errAlreadyMadeUp
 	}
 
-	if err := freeMakeups(ctx, tx, orgID, `a.makeup_for_session_id = $2 AND a.student_id = $3`, missedID, student.StudentID); err != nil {
+	if err := freeMakeups(ctx, tx, orgID, `NULL`, `a.makeup_for_session_id = $2 AND a.student_id = $3`, missedID, student.StudentID); err != nil {
 		return err
 	}
 
 	return audit.Record(ctx, tx, audit.Entry{
 		Action: "makeup.cancel", EntityType: entitySession, EntityID: student.Makeup.SessionID,
-		Before: map[string]uuid.UUID{"student_id": student.StudentID, "missed_session_id": missedID},
+		Before: map[string]uuid.UUID{ofStudent: student.StudentID, "missed_session_id": missedID},
 	})
 }
 
@@ -296,17 +300,19 @@ var mootMakeup = `(NOT ` + stillOwed + ` OR EXISTS (SELECT FROM learning.student
 		  AND NOT ` + attendsOn(sessionDay) + `))`
 
 // freeMootMakeups takes students out of the sessions where they no longer make up
-// for another one. Whatever changes sessions or enrollments calls it.
+// for another one. Whatever changes sessions or enrollments calls it. Those who
+// still have to make up for it are listed as such: see readOwed.
 func freeMootMakeups(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) error {
-	return freeMakeups(ctx, tx, orgID, mootMakeup)
+	return freeMakeups(ctx, tx, orgID, `CASE WHEN `+stillOwed+` THEN a.makeup_for_session_id END`, mootMakeup)
 }
 
 // freeMakeups takes the unmarked makeups a for which condition holds out of
-// their sessions. $1 is the organization.
-func freeMakeups(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, condition string, args ...any) error {
+// their sessions, and keeps dropped, an SQL expression, as the lesson that staff
+// have to be told about. $1 is the organization.
+func freeMakeups(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, dropped, condition string, args ...any) error {
 	if _, err := tx.Exec(ctx, `
 		WITH freed AS (
-			UPDATE learning.attendance_records a SET makeup_for_session_id = NULL, version = version + 1
+			UPDATE learning.attendance_records a SET makeup_for_session_id = NULL, dropped_makeup_for = `+dropped+`, version = version + 1
 			WHERE a.organization_id = $1 AND a.makeup_for_session_id IS NOT NULL AND a.status = 'NOT_MARKED' AND `+condition+`
 			RETURNING a.organization_id, a.id, a.version)
 		`+logUnmarked+` freed`, append([]any{orgID}, args...)...); err != nil {

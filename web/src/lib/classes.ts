@@ -65,7 +65,9 @@ export function useRefreshClasses() {
     void client.invalidateQueries({
       predicate: ({ queryKey }) =>
         queryKey[1] === id &&
-        ['class', 'classes', 'class-options', 'sessions', 'student', 'students'].includes(String(queryKey[0])) &&
+        ['class', 'classes', 'class-options', 'sessions', 'owed-makeups', 'student', 'students'].includes(
+          String(queryKey[0]),
+        ) &&
         !(changed && queryKey[0] === 'class' && queryKey[2] === changed.id),
     })
   }

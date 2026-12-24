@@ -3,6 +3,7 @@ import { useMe } from '../api/session'
 import { useOrganization } from '../lib/organization'
 import { kindNames, roleNames } from '../lib/roles'
 import { LinkButton, Page, TextLink } from '../ui'
+import { DroppedNotice } from '../ui/makeups'
 
 export function OrganizationLayout() {
   const { organizationId } = useParams()
@@ -32,6 +33,7 @@ export function OrganizationPage() {
       <p className="text-slate-600">
         {kindNames[organization.organization_kind]} · Vai trò của bạn: {roleNames[organization.role]}
       </p>
+      <DroppedNotice />
       <div className="space-y-3">
         {can('class.view_own') && (
           <>
@@ -42,6 +44,11 @@ export function OrganizationPage() {
               Lớp học
             </LinkButton>
           </>
+        )}
+        {(can('attendance.view') || can('attendance.mark_own')) && (
+          <LinkButton to="hoc-bu" look="plain" className="w-full">
+            Học sinh còn nợ buổi bù
+          </LinkButton>
         )}
         {can('student.view_own') && (
           <LinkButton to="hoc-sinh" look="plain" className="w-full">

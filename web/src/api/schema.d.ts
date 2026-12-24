@@ -1213,6 +1213,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/sessions/{sessionId}/attendance/{studentId}/dropped-makeup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                /** @description Buổi em đã vắng hoặc bị trung tâm hủy */
+                sessionId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Đã báo phụ huynh về lượt học bù tự bị bỏ, nên thôi hiện thông báo. Buổi còn nợ thì vẫn nợ */
+        delete: operations["dismissDroppedMakeup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/owed-makeups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /** Các em còn nợ buổi bù và các lượt bù tự bị bỏ. Giáo viên chỉ thấy lớp mình dạy */
+        get: operations["listOwedMakeups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/invitations/lookup": {
         parameters: {
             query?: never;
@@ -1941,6 +1982,47 @@ export interface components {
         };
         ChildSessionList: {
             sessions: components["schemas"]["ChildSession"][];
+        };
+        /** @description Lượt học bù tự bị bỏ, không phải do nhân viên bấm bỏ */
+        DroppedMakeup: {
+            /** Format: uuid */
+            session_id: string;
+            class_name: string;
+            date: components["schemas"]["Date"];
+            start_time: components["schemas"]["TimeOfDay"];
+            /** @description true là buổi bù đã hủy. false là em đã ghi danh vào lớp đó nên buổi ấy thành buổi học của em */
+            canceled: boolean;
+        };
+        OwedLesson: {
+            /** Format: uuid */
+            session_id: string;
+            class_name: string;
+            date: components["schemas"]["Date"];
+            /** @description Trung tâm hủy buổi này */
+            canceled: boolean;
+            status: components["schemas"]["AttendanceStatus"];
+            /** @description Buổi bù gần nhất, em cũng đã vắng */
+            makeup: components["schemas"]["Makeup"] | null;
+            /** @description Lượt bù tự bị bỏ mà chưa ai xếp lại hay bấm đã báo */
+            dropped: components["schemas"]["DroppedMakeup"] | null;
+        };
+        /** @description Còn nợ là buổi trung tâm hủy hoặc em vắng có phép mà chưa học bù, trừ gói buổi, tháng đã giảm tiền buổi có phép, và buổi hủy mà lớp đã có buổi thêm lẻ thay cho. Buổi có lượt bù bị bỏ thì luôn có trong danh sách. */
+        OwedMakeups: {
+            /**
+             * Format: date
+             * @description Chỉ tính các buổi từ ngày này
+             */
+            since: string;
+            /** @description Số lượt bù bị bỏ */
+            dropped: number;
+            students: {
+                /** Format: uuid */
+                student_id: string;
+                code: string;
+                full_name: string;
+                consent: components["schemas"]["ConsentStatus"];
+                lessons: components["schemas"]["OwedLesson"][];
+            }[];
         };
         BookMakeupRequest: {
             /**
@@ -4724,6 +4806,63 @@ export interface operations {
             403: components["responses"]["E403"];
             404: components["responses"]["E404"];
             409: components["responses"]["E409"];
+        };
+    };
+    dismissDroppedMakeup: {
+        parameters: {
+            query: {
+                /** @description Buổi bù đã bị bỏ */
+                session_id: string;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                /** @description Buổi em đã vắng hoặc bị trung tâm hủy */
+                sessionId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Danh sách của buổi vắng, kể cả khi thông báo đã được tắt trước đó */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSheet"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    listOwedMakeups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Em có lượt bù bị bỏ đứng trước, rồi theo tên */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwedMakeups"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
         };
     };
     lookupInvitation: {

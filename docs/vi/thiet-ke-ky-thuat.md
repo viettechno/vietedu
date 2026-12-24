@@ -204,8 +204,12 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
   - Buổi hủy vì lịch đổi hoặc lớp kết thúc (`retired`) không tính là em vắng. Vắng ở buổi bù thì xếp lại từ buổi vắng ban đầu.
   - Yêu cầu gửi kèm buổi bù đang thấy; đồng nghiệp vừa xếp khác thì server trả `attendance_changed`.
   - Phụ huynh đã từ chối hoặc rút đồng ý thì không xếp mới (CON-04).
-  - Lượt chưa điểm danh tự được bỏ khi buổi bù bị hủy, khi em ghi danh vào chính lớp của buổi bù, khi hồ sơ em ngừng học, hoặc khi em nghỉ hay bảo lưu trước buổi bị hủy. Màn hình chưa báo riêng việc này; buổi vắng hiện lại nút xếp học bù.
-- **Chưa có:** danh sách các em còn nợ buổi bù, đổi người dạy thay của một buổi, điểm danh ngoại tuyến, báo có phép trước ngày học.
+  - Lượt chưa điểm danh tự được bỏ khi buổi bù bị hủy, khi em ghi danh vào chính lớp của buổi bù, khi hồ sơ em ngừng học, hoặc khi em nghỉ hay bảo lưu trước buổi bị hủy. Các lượt này được báo như ở mục dưới.
+- **Còn nợ buổi bù** (`GET /owed-makeups`, màn hình “Học sinh còn nợ buổi bù”): các buổi trong 180 ngày gần nhất mà trung tâm hủy hoặc em vắng có phép, chưa có lượt bù được tính. Ai xem được điểm danh của buổi nào thì thấy em ở buổi đó; giáo viên chỉ thấy lớp mình dạy.
+  - Không tính là nợ: vắng không phép (vẫn xếp bù được từ màn hình điểm danh), gói buổi (vắng thì không trừ buổi), buổi có phép mà cách tính học phí tháng đã giảm tiền, em đã nghỉ lớp hoặc đã lưu trữ. `learning` hỏi `finance` qua `learning.Billing.Settled`.
+  - Lớp có buổi thêm lẻ thì mỗi buổi thêm thay cho một buổi đã hủy, cũ nhất trước, miễn buổi thêm không sớm hơn buổi hủy quá 31 ngày. Hủy chính buổi thêm lẻ thì không tính thêm nợ, giống cách đếm buổi của kỳ học phí.
+  - Lượt bù tự bị bỏ mà em vẫn còn thiếu buổi đó thì dòng ở buổi bù giữ `attendance_records.dropped_makeup_for` (migration `000010_dropped_makeups`). Trang chính của nơi dạy và lịch học hiện số lượt bị bỏ; danh sách nêu lý do và luôn có em đó, kể cả vắng không phép hay học theo gói, vì phụ huynh đang chờ buổi ấy. Thông báo mất khi xếp lượt khác hoặc khi có người bấm “Đã báo phụ huynh”. Nhân viên tự bấm bỏ lượt bù thì không có thông báo. Hệ thống không tự nhắn phụ huynh.
+- **Chưa có:** đổi người dạy thay của một buổi, điểm danh ngoại tuyến, báo có phép trước ngày học.
 
 ### Học phí và công nợ
 

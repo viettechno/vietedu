@@ -1184,6 +1184,36 @@ func TestMakeups(t *testing.T) {
 	a.sound()
 }
 
+// A missed lesson is either made up for or taken off, and a package keeps it.
+func TestOwedMakeups(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	an := p.student("An")
+	classes := map[string]object{
+		"giảm": p.class("giảm", p.monthly(800_000, "excused_absence_reduces")), "không giảm": p.class("không giảm", p.monthly(800_000)),
+		"gói": p.class("gói", p.packages(100_000, 12)), "chưa có": p.class("chưa có", nil),
+	}
+
+	for _, class := range classes {
+		sessions := p.lessons(class, lastMonth(1), lastMonth(2))
+		p.enroll(class, day(lastMonth(1)), an)
+		p.mark(sessions[0], an, "EXCUSED")
+		p.cancel(sessions[1])
+	}
+
+	owed := map[string]int{}
+
+	for _, student := range items(p.get("/owed-makeups")["students"]) {
+		for _, lesson := range items(student["lessons"]) {
+			owed[text(lesson["class_name"])]++
+		}
+	}
+
+	assert.Equal(t, map[string]int{"giảm": 1, "không giảm": 2, "chưa có": 2}, owed)
+}
+
 // Leaving gives back the sessions not used, at the price paid for them.
 func TestLeavingWithSessionsLeft(t *testing.T) {
 	t.Parallel()

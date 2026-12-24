@@ -214,7 +214,7 @@ func enroll(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, students [
 		if err := audit.Record(ctx, tx, audit.Entry{
 			Action: "enrollment.create", EntityType: entityEnrollment, EntityID: id,
 			After: map[string]any{
-				"class_id": classID, "student_id": student, "status": status, fieldStartsOn: starts.Format(time.DateOnly),
+				"class_id": classID, ofStudent: student, "status": status, fieldStartsOn: starts.Format(time.DateOnly),
 			},
 		}); err != nil {
 			return nil, err

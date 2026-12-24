@@ -3,7 +3,9 @@ import {
   ApiError,
   bookMakeup,
   cancelMakeup,
+  dismissDroppedMakeup,
   getAttendance,
+  listOwedMakeups,
   markAttendance,
   type Attendance,
   type AttendanceSheet,
@@ -82,6 +84,7 @@ export function useAttendance(sessionId: string) {
         ),
       )
       void client.invalidateQueries({ queryKey: ['sessions', id] })
+      void client.invalidateQueries({ queryKey: ['owed-makeups', id] })
     },
     onError: (error) => {
       if (error instanceof ApiError && reloads.includes(error.code ?? '')) void client.invalidateQueries({ queryKey })
@@ -129,7 +132,28 @@ export function useMakeup(missedId: string, student: Attendance) {
       // The lists of the other lessons, before and after.
       void client.invalidateQueries({ queryKey: ['attendance', id] })
       void client.invalidateQueries({ queryKey: ['sessions', id] })
+      void client.invalidateQueries({ queryKey: ['owed-makeups', id] })
     },
     onError: () => void client.invalidateQueries({ queryKey }),
+  })
+}
+
+/** Who is owed a makeup, for those who may see attendance. */
+export function useOwedMakeups() {
+  const { organization_id: id, permissions } = useOrganization()
+  return useQuery({
+    queryKey: ['owed-makeups', id],
+    queryFn: ({ signal }) => listOwedMakeups(id, signal),
+    enabled: permissions.includes('attendance.view') || permissions.includes('attendance.mark_own'),
+  })
+}
+
+/** Takes away the notice that the makeup in a session was dropped. */
+export function useDismissDropped(missedId: string, studentId: string) {
+  const { organization_id: id } = useOrganization()
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (sessionId: string) => dismissDroppedMakeup(id, missedId, studentId, sessionId),
+    onSettled: () => client.invalidateQueries({ queryKey: ['owed-makeups', id] }),
   })
 }

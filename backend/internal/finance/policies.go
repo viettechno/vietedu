@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/viettechno/vietedu/backend/internal/identity"
+	"github.com/viettechno/vietedu/backend/internal/learning"
 	"github.com/viettechno/vietedu/backend/internal/platform/audit"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
 	"github.com/viettechno/vietedu/backend/internal/platform/textinput"
@@ -397,4 +398,33 @@ func (t terms) equal(other terms) bool {
 	return t.Amount == other.Amount && t.MonthlyDue == other.MonthlyDue && t.ReducesExcused == other.ReducesExcused &&
 		t.PackageSessions == other.PackageSessions && t.PackageValidDays == other.PackageValidDays &&
 		t.CourseSessions == other.CourseSessions && t.OnLeaving == other.OnLeaving && slices.Equal(t.Installments, other.Installments)
+}
+
+// Settled reports which missed lessons are not owed to a student: those of a
+// package stay in it, and an excused one can make a month cheaper instead.
+func (s *Service) Settled(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, lessons []learning.MissedLesson) ([]bool, error) {
+	policies, err := s.readPolicies(ctx, tx, orgID)
+	if err != nil {
+		return nil, err
+	}
+
+	settled := make([]bool, len(lessons))
+
+	for i, lesson := range lessons {
+		at := slices.IndexFunc(policies, func(p policy) bool { return lesson.Policy != nil && p.ID == *lesson.Policy })
+		if at < 0 {
+			continue
+		}
+
+		first, err := time.ParseInLocation(monthOnly, lesson.Month, vietnam)
+		if err != nil {
+			return nil, fmt.Errorf("read month: %w", err)
+		}
+
+		from, _ := periodOf(first, lesson.PeriodDay)
+		terms := policies[at].on(dayOf(from))
+		settled[i] = policies[at].Method == methodPackage || (lesson.Excused && terms.ReducesExcused)
+	}
+
+	return settled, nil
 }
