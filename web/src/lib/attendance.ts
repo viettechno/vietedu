@@ -106,19 +106,22 @@ export function useAttendance(sessionId: string) {
   }
 }
 
+/** The session of the makeup that counts: one that was missed too does not. */
+export const countingMakeup = ({ makeup }: Attendance) =>
+  makeup && makeup.status !== 'ABSENT' && makeup.status !== 'EXCUSED' ? makeup.session_id : null
+
 /** Books a student of a missed lesson into another one, or with no session calls that off. */
 export function useMakeup(missedId: string, student: Attendance) {
   const { organization_id: id } = useOrganization()
   const client = useQueryClient()
   const queryKey = ['attendance', id, missedId]
   return useMutation({
+    // The server compares what was on the screen with what a colleague may have booked since.
     mutationFn: (sessionId: string | null) => {
-      // The server compares what was on the screen with what a colleague may have booked since.
-      const { makeup } = student
-      const counts = makeup && makeup.status !== 'ABSENT' && makeup.status !== 'EXCUSED' ? makeup.session_id : null
+      const replaces = countingMakeup(student)
       return sessionId
-        ? bookMakeup(id, missedId, student.student_id, { session_id: sessionId, replaces: counts })
-        : cancelMakeup(id, missedId, student.student_id, counts ?? '')
+        ? bookMakeup(id, missedId, student.student_id, { session_id: sessionId, replaces })
+        : cancelMakeup(id, missedId, student.student_id, replaces ?? '')
     },
     onSuccess: async (saved: AttendanceSheet) => {
       await client.cancelQueries({ queryKey })

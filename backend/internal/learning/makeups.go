@@ -63,7 +63,7 @@ const (
 	stillOwed = `EXISTS (SELECT FROM learning.class_sessions m
 		LEFT JOIN learning.attendance_records x ON x.organization_id = m.organization_id AND x.session_id = m.id AND x.student_id = a.student_id
 		WHERE m.organization_id = a.organization_id AND m.id = a.makeup_for_session_id
-		  AND (m.status = 'CANCELLED' OR x.status IN ('ABSENT', 'EXCUSED')))`
+		  AND ((m.status = 'CANCELLED' AND NOT m.retired) OR x.status IN ('ABSENT', 'EXCUSED')))`
 )
 
 type makeupRequest struct {

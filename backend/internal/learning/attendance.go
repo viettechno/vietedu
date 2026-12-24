@@ -416,12 +416,12 @@ func (s *Service) markAttendance(ctx context.Context, tx pgx.Tx, member identity
 		}
 	}
 
-	if err := settleSession(ctx, tx, orgID, found); err != nil {
+	// A mark kept a makeup that had become the student's own lesson meanwhile.
+	if err := freeMootMakeups(ctx, tx, orgID); err != nil {
 		return err
 	}
 
-	// A mark kept a makeup that had become the student's own lesson meanwhile.
-	if err := freeMootMakeups(ctx, tx, orgID); err != nil {
+	if err := settleSession(ctx, tx, orgID, found); err != nil {
 		return err
 	}
 

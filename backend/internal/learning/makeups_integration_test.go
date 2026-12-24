@@ -289,3 +289,28 @@ func TestMakeupOfWhoLeft(t *testing.T) {
 	assert.Empty(t, p.sheet(there[0])["students"])
 	p.refused(http.StatusConflict, "student_archived", "", http.MethodPut, p.makeup(missed, an), in(there[0]))
 }
+
+func TestMakeupOfWhatNobodyMissed(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	an := p.add(newStudent("An", "0911111111"))
+	mine, other := p.class("6A", daily()), p.class("6B", daily())
+	p.enroll(mine, date(0), an)
+
+	missed, there := p.lessons(mine, 0, 0)[0], p.lessons(other, -1, -1)[0]
+	p.must(http.StatusOK, http.MethodPost, p.attendance(missed), marking("", mark(an, "ABSENT", 0)))
+	p.must(http.StatusOK, http.MethodPut, p.makeup(missed, an), in(there))
+	p.must(http.StatusOK, http.MethodPost, p.attendance(there), marking("", mark(an, "ABSENT", 1)))
+	p.must(http.StatusOK, http.MethodPost, p.classPath(other)+"/end", object{"on": date(0)})
+
+	// The lesson is at another time today, and was marked too early.
+	p.must(http.StatusOK, http.MethodPut, p.classPath(mine)+"/schedule", schedule(date(0), "", slot(0, "23:15")))
+	p.must(http.StatusOK, http.MethodPost, p.attendance(missed), marking("", mark(an, "NOT_MARKED", 1)))
+	p.refused(http.StatusConflict, "not_missed", "", http.MethodPost, p.attendance(there), marking("Nhầm", mark(an, "PRESENT", 2)))
+
+	// Without its only guest, nothing is left of the lesson of the ended class.
+	p.must(http.StatusOK, http.MethodPost, p.attendance(there), marking("Nhầm", mark(an, "NOT_MARKED", 2)))
+	assert.Equal(t, "CANCELLED", p.lessons(other, -1, -1)[0]["status"])
+}

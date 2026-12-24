@@ -275,3 +275,37 @@ test('a guest is shown with the lesson they make up for', async () => {
   open('/noi-day/c1/lich/b1/diem-danh')
   expect(await screen.findByText('Học bù cho buổi 20/12/2026 của lớp Toán 6B')).toBeInTheDocument()
 })
+
+test('a makeup booked by a colleague meanwhile is shown before it can be replaced', async () => {
+  const absent = { ...an, status: 'ABSENT', version: 1, missed: true } as Attendance
+  const makeup = { session_id: 'b9', class_name: 'Toán 6C', date: '2027-01-08', start_time: '18:00' }
+  const theirs = { ...absent, makeup: { ...makeup, status: 'NOT_MARKED' } } as Attendance
+  const there = { ...session, id: 'b2', class_id: 'k2', class_name: 'Toán 6B' }
+  const calls = serve({
+    ...signedIn,
+    [`GET ${url}`]: [
+      [200, sheet([absent])],
+      [200, sheet([theirs])],
+    ],
+    [`GET ${api}/sessions?from=2026-12-24&to=2026-12-30`]: [[200, { sessions: [there] }]],
+    [`PUT ${url}/s1/makeup`]: [
+      [409, { code: 'attendance_changed' }],
+      [200, sheet([theirs])],
+    ],
+  })
+  open('/noi-day/c1/lich/b1/diem-danh')
+  fireEvent.click(await screen.findByRole('button', { name: 'Xếp học bù: Nguyễn An' }))
+  fireEvent.click(await screen.findByRole('button', { name: /Toán 6B/ }))
+  expect(await screen.findByText(/người khác xếp học bù ở lớp Toán 6C, 08\/01\/2027 lúc 18:00/)).toBeInTheDocument()
+  press('Vẫn chọn buổi khác')
+  fireEvent.click(await screen.findByRole('button', { name: /Toán 6B/ }))
+  await screen.findByRole('button', { name: 'Bỏ học bù: Nguyễn An' })
+  expect(calls.filter((c) => c.route === `PUT ${url}/s1/makeup`).map((c) => c.body)).toEqual([
+    { session_id: 'b2', replaces: null },
+    { session_id: 'b2', replaces: 'b9' },
+  ])
+  // Correcting the absence needs the makeup called off, so that stays in reach.
+  choose('Nguyễn An', 'Có mặt')
+  await screen.findByRole('button', { name: 'Lưu điểm danh 1 em' })
+  expect(screen.getByRole('button', { name: 'Bỏ học bù: Nguyễn An' })).toBeInTheDocument()
+})

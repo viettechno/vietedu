@@ -1,11 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { listSessions, type Attendance, type Session } from '../api/client'
-import { useMakeup } from '../lib/attendance'
+import { countingMakeup, useMakeup } from '../lib/attendance'
 import { addDays, showTime, weekdayNames, weekdayOf } from '../lib/dates'
 import { useOrganization } from '../lib/organization'
 import { showDate, today } from '../lib/students'
-import { Button, ErrorNote, Loading, LoadError, Page } from '../ui'
+import { Button, ErrorNote, Loading, LoadError, Notice, Page } from '../ui'
 
 /** Chooses the lesson of another class in which a student makes up for a missed one. */
 export function MakeupPicker({ missed, student, close }: { missed: Session; student: Attendance; close: () => void }) {
@@ -18,9 +18,29 @@ export function MakeupPicker({ missed, student, close }: { missed: Session; stud
     placeholderData: keepPreviousData,
   })
   const book = useMakeup(missed.id, student)
+  // A colleague can book one while this page is open: never replace that unseen.
+  const current = countingMakeup(student)
+  const [seen, setSeen] = useState(current)
+  const surprise = current !== seen && !book.isPending && !book.isSuccess
   const open = sessions.data?.filter(
     (session) => session.status !== 'CANCELLED' && session.class_id !== missed.class_id,
   )
+  if (surprise)
+    return (
+      <Page title={`Xếp học bù cho ${student.full_name}`}>
+        <Notice>
+          {current && student.makeup
+            ? `Em vừa được người khác xếp học bù ở lớp ${student.makeup.class_name}, ${showDate(student.makeup.date)} lúc ${student.makeup.start_time}.`
+            : 'Lượt học bù của em vừa được người khác bỏ.'}
+        </Notice>
+        <Button look="plain" className="w-full" onClick={() => setSeen(current)}>
+          Vẫn chọn buổi khác
+        </Button>
+        <Button className="w-full" onClick={close}>
+          Quay lại
+        </Button>
+      </Page>
+    )
   return (
     <Page title={`Xếp học bù cho ${student.full_name}`}>
       <p>

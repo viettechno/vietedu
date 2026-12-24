@@ -73,10 +73,9 @@ export function AttendancePage() {
               <Makeup
                 missed={session}
                 student={student}
+                canChange={canMakeUp}
                 // What was tapped has to be saved first.
-                book={
-                  canMakeUp && statusOf(student) === student.status ? () => setBooking(student.student_id) : undefined
-                }
+                book={statusOf(student) === student.status ? () => setBooking(student.student_id) : undefined}
               />
             </StudentRow>
           </li>
@@ -174,7 +173,17 @@ function StudentRow({
 }
 
 /** Where a student makes up for the missed lesson, and the buttons to change that. */
-function Makeup({ missed, student, book }: { missed: Session; student: Attendance; book?: () => void }) {
+function Makeup({
+  missed,
+  student,
+  canChange,
+  book,
+}: {
+  missed: Session
+  student: Attendance
+  canChange: boolean
+  book?: () => void
+}) {
   const cancel = useMakeup(missed.id, student)
   const { makeup } = student
   if (!student.missed) return null
@@ -190,9 +199,9 @@ function Makeup({ missed, student, book }: { missed: Session; student: Attendanc
         </p>
       )}
       <ErrorNote error={cancel.error} />
-      {book && (
+      {canChange && (
         <div className="flex flex-wrap gap-2">
-          {!refused && (!makeup || waiting || again) && (
+          {book && !refused && (!makeup || waiting || again) && (
             <Button
               look="plain"
               aria-label={`${waiting ? 'Đổi buổi bù' : 'Xếp học bù'}: ${student.full_name}`}
