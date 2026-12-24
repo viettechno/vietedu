@@ -44,3 +44,10 @@ Tìm đúng câu trên màn hình bằng ô tìm kiếm ở đầu trang.
 | _"Số liệu vừa có thay đổi và đã được tải lại. Kiểm tra lại rồi làm tiếp nhé."_ | Xem lại số tiền rồi bấm lại                                                |
 | _"Có em mà phụ huynh không cho dùng dữ liệu nên không làm được việc này. …"_   | Xem [đồng ý của phụ huynh](/hoc-sinh/dong-y-phu-huynh/)                    |
 | _"Số tài khoản gồm 4 đến 19 chữ số hoặc chữ cái không dấu."_                   | Ghi lại [số tài khoản](/hoc-phi/tai-khoan-nhan-tien/), bỏ dấu chấm và gạch |
+
+## Tài khoản phụ huynh
+
+| Thông báo                                                                                             | Cách xử lý                                                                          |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| _"Không khớp với liên hệ trung tâm đang lưu. Thử số điện thoại hoặc email khác, hoặc hỏi trung tâm."_ | Trung tâm xem lại số điện thoại, email ở phần liên hệ trong hồ sơ của em            |
+| _"Đã có người nhận link này. Nếu gửi nhầm người, hãy thu hồi quyền xem ở hồ sơ từng em."_             | [Thu hồi quyền xem](/hoc-sinh/moi-phu-huynh/#gửi-nhầm-người-hoặc-không-cho-xem-nữa) |
