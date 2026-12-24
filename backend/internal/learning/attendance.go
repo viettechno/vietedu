@@ -405,6 +405,10 @@ func (s *Service) markAttendance(ctx context.Context, tx pgx.Tx, member identity
 		return err
 	}
 
+	if err := s.attended(ctx, tx, member, changes); err != nil {
+		return err
+	}
+
 	// Who was changed to what, and why, is in attendance_changes.
 	return audit.Record(ctx, tx, audit.Entry{
 		Action: "attendance.mark", EntityType: entitySession, EntityID: id, After: map[string]int{"students": len(changes)},

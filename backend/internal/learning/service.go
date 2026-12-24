@@ -57,6 +57,7 @@ type Options struct {
 	DB       *db.DB
 	Logger   *slog.Logger
 	Accounts Accounts
+	Billing  Billing // nil in tests without tuition
 	// Now is time.Now outside of tests.
 	Now func() time.Time
 }

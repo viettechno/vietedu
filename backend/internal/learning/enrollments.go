@@ -166,14 +166,20 @@ func (s *Service) handleEnroll(w http.ResponseWriter, r *http.Request) error {
 
 	return s.changeClass(w, r, identity.StudentManage, http.StatusCreated,
 		func(tx pgx.Tx, member identity.Member, id uuid.UUID) error {
-			return enroll(r.Context(), tx, member.OrganizationID, id, students, starts)
+			added, err := enroll(r.Context(), tx, member.OrganizationID, id, students, starts)
+			if err != nil {
+				return err
+			}
+
+			return s.enrolled(r.Context(), tx, member, added)
 		})
 }
 
-// enroll adds students, each once, to a class the caller has locked.
-func enroll(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, students []uuid.UUID, starts time.Time) error {
+// enroll adds students, each once, to a class the caller has locked. It returns
+// the enrollments that are in effect, and not those that wait for approval.
+func enroll(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, students []uuid.UUID, starts time.Time) ([]uuid.UUID, error) {
 	if err := checkEnrollable(ctx, tx, orgID, classID, students, starts); err != nil {
-		return err
+		return nil, err
 	}
 
 	var ofClass *bool
@@ -181,12 +187,12 @@ func enroll(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, students [
 	if err := tx.QueryRow(ctx,
 		`SELECT enrollment_needs_approval FROM learning.classes WHERE organization_id = $1 AND id = $2`,
 		orgID, classID).Scan(&ofClass); err != nil {
-		return fmt.Errorf("read class setting: %w", err)
+		return nil, fmt.Errorf("read class setting: %w", err)
 	}
 
 	wait, err := needsApproval(ctx, tx, orgID, ofClass)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	status := statusActive
@@ -194,13 +200,15 @@ func enroll(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, students [
 		status = statusPending
 	}
 
+	active := []uuid.UUID{}
+
 	for _, student := range students {
 		var id uuid.UUID
 
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO learning.enrollments (organization_id, class_id, student_id, status, starts_on)
 			VALUES ($1, $2, $3, $4, $5) RETURNING id`, orgID, classID, student, status, starts).Scan(&id); err != nil {
-			return fmt.Errorf("insert enrollment: %w", err)
+			return nil, fmt.Errorf("insert enrollment: %w", err)
 		}
 
 		if err := audit.Record(ctx, tx, audit.Entry{
@@ -209,11 +217,15 @@ func enroll(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, students [
 				"class_id": classID, "student_id": student, "status": status, fieldStartsOn: starts.Format(time.DateOnly),
 			},
 		}); err != nil {
-			return err
+			return nil, err
+		}
+
+		if !wait {
+			active = append(active, id)
 		}
 	}
 
-	return nil
+	return active, nil
 }
 
 func checkEnrollable(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, students []uuid.UUID, starts time.Time) error {
@@ -332,7 +344,12 @@ func (s *Service) handleChangeEnrollment(w http.ResponseWriter, r *http.Request)
 
 	return s.changeClass(w, r, identity.StudentManage, http.StatusOK,
 		func(tx pgx.Tx, member identity.Member, classID uuid.UUID) error {
-			return changeEnrollment(r.Context(), tx, member.OrganizationID, classID, id, change)
+			added, err := changeEnrollment(r.Context(), tx, member.OrganizationID, classID, id, change)
+			if err != nil {
+				return err
+			}
+
+			return s.enrolled(r.Context(), tx, member, added)
 		}, with...)
 }
 
@@ -370,19 +387,23 @@ func readStoredEnrollment(ctx context.Context, tx pgx.Tx, orgID, classID, id uui
 }
 
 // changeEnrollment applies change to an enrollment of a class. The caller has
-// locked that class, and the one to transfer to.
-func changeEnrollment(ctx context.Context, tx pgx.Tx, orgID, classID, id uuid.UUID, change enrollmentChange) error {
+// locked that class, and the one to transfer to. It returns the enrollments that
+// took effect.
+func changeEnrollment(ctx context.Context, tx pgx.Tx, orgID, classID, id uuid.UUID, change enrollmentChange) ([]uuid.UUID, error) {
 	current, err := readStoredEnrollment(ctx, tx, orgID, classID, id)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	if !slices.Contains(changesFrom[change.Action], current.status) {
-		return httpapi.ErrConflict
+		return nil, httpapi.ErrConflict
 	}
+
+	var added []uuid.UUID
 
 	switch change.Action {
 	case actionApprove:
+		added = append(added, id)
 		err = current.set(ctx, tx, statusActive, nil)
 	case actionReject:
 		err = current.set(ctx, tx, "REJECTED", nil)
@@ -392,7 +413,7 @@ func changeEnrollment(ctx context.Context, tx pgx.Tx, orgID, classID, id uuid.UU
 		err = current.resume(ctx, tx, change.on)
 	case actionComplete:
 		if change.on.Before(current.startsOn) {
-			return errDateOrder.On(fieldOn)
+			return nil, errDateOrder.On(fieldOn)
 		}
 
 		err = current.set(ctx, tx, "COMPLETED", &change.on)
@@ -400,15 +421,15 @@ func changeEnrollment(ctx context.Context, tx pgx.Tx, orgID, classID, id uuid.UU
 		err = current.withdraw(ctx, tx, change.on)
 	case actionTransfer:
 		if err = current.withdraw(ctx, tx, dayBefore(change.on)); err == nil {
-			err = enroll(ctx, tx, orgID, *change.ToClassID, []uuid.UUID{current.studentID}, change.on)
+			added, err = enroll(ctx, tx, orgID, *change.ToClassID, []uuid.UUID{current.studentID}, change.on)
 		}
 	}
 
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	return audit.Record(ctx, tx, audit.Entry{
+	return added, audit.Record(ctx, tx, audit.Entry{
 		Action: "enrollment.change", EntityType: entityEnrollment, EntityID: id,
 		Before: map[string]string{"status": current.status}, After: change,
 	})

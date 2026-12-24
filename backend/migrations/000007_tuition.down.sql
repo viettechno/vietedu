@@ -1,0 +1,10 @@
+-- MẤT ngày bắt đầu kỳ của từng lớp, lựa chọn trả lại phần chưa học, liên kết và lý do từ số dư về khoản phải thu.
+DROP INDEX finance.tuition_statements_organization_id_student_id_idx;
+DROP INDEX finance.statement_items_organization_id_receivable_id_idx;
+DROP INDEX finance.adjustments_organization_id_receivable_id_idx;
+DROP INDEX finance.receivables_organization_id_enrollment_id_idx;
+ALTER TABLE finance.student_credit_entries DROP COLUMN receivable_id, DROP COLUMN reason;   -- kèm index và ràng buộc của cột
+ALTER TABLE finance.receivables DROP COLUMN recalculated_by;
+ALTER TABLE finance.tuition_policy_versions DROP COLUMN refunds_unused;
+ALTER TABLE learning.classes DROP COLUMN tuition_day;
+DROP INDEX finance.one_policy_name;

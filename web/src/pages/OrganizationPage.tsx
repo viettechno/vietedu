@@ -48,6 +48,11 @@ export function OrganizationPage() {
             Học sinh
           </LinkButton>
         )}
+        {can('tuition.manage') && (
+          <LinkButton to="hoc-phi" look="plain" className="w-full">
+            Học phí và công nợ
+          </LinkButton>
+        )}
         {organization.organization_kind === 'CENTER' && can('staff.manage') && (
           <LinkButton to="nhan-vien" look="plain" className="w-full">
             Nhân viên

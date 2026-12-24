@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/viettechno/vietedu/backend/internal/finance"
 	"github.com/viettechno/vietedu/backend/internal/identity"
 	"github.com/viettechno/vietedu/backend/internal/learning"
 	"github.com/viettechno/vietedu/backend/internal/notify"
@@ -136,11 +137,12 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		}
 	}()
 
-	classes := learning.New(learning.Options{DB: database, Logger: logger, Accounts: accounts})
+	money := finance.New(finance.Options{DB: database, Logger: logger, Accounts: accounts})
+	classes := learning.New(learning.Options{DB: database, Logger: logger, Accounts: accounts, Billing: money})
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.New(logger, database, accounts.Register, classes.Register),
+		Handler:           httpapi.New(logger, database, accounts.Register, classes.Register, money.Register),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       requestTimeout,
 		WriteTimeout:      requestTimeout,

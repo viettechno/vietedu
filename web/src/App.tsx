@@ -4,13 +4,16 @@ import { AcceptInvitationPage } from './pages/AcceptInvitationPage'
 import { AttendancePage } from './pages/AttendancePage'
 import { CalendarPage } from './pages/CalendarPage'
 import { ClassesPage } from './pages/ClassesPage'
+import { ClassTuitionPage } from './pages/ClassTuitionPage'
 import { ClassPage } from './pages/ClassPage'
+import { DebtsPage } from './pages/DebtsPage'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/EmailLinkPages'
 import { EnrollPage } from './pages/EnrollPage'
 import { HomePage } from './pages/HomePage'
 import { NewClassPage } from './pages/NewClassPage'
 import { NewOrganizationPage } from './pages/NewOrganizationPage'
 import { OrganizationLayout, OrganizationPage } from './pages/OrganizationPage'
+import { PoliciesPage } from './pages/PoliciesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ImportStudentsPage } from './pages/ImportStudentsPage'
 import { LoginPage, RegisterPage } from './pages/SignInPages'
@@ -18,6 +21,9 @@ import { StaffPage } from './pages/StaffPage'
 import { NewStudentPage } from './pages/NewStudentPage'
 import { StudentPage } from './pages/StudentPage'
 import { StudentsPage } from './pages/StudentsPage'
+import { StudentTuitionPage } from './pages/StudentTuitionPage'
+import { TuitionMonthPage } from './pages/TuitionMonthPage'
+import { TuitionPage } from './pages/TuitionPage'
 import { Loading, LoadError } from './ui'
 
 export function App() {
@@ -48,6 +54,12 @@ export function App() {
               <Route path="lop/:classId/ghi-danh" element={<EnrollPage />} />
               <Route path="lich" element={<CalendarPage />} />
               <Route path="lich/:sessionId/diem-danh" element={<AttendancePage />} />
+              <Route path="hoc-phi" element={<TuitionPage />} />
+              <Route path="hoc-phi/cach-tinh" element={<PoliciesPage />} />
+              <Route path="hoc-phi/cong-no" element={<DebtsPage />} />
+              <Route path="hoc-phi/thang/:month" element={<TuitionMonthPage />} />
+              <Route path="lop/:classId/hoc-phi" element={<ClassTuitionPage />} />
+              <Route path="hoc-sinh/:studentId/hoc-phi" element={<StudentTuitionPage />} />
               <Route path="cai-dat" element={<SettingsPage />} />
             </Route>
           </Route>

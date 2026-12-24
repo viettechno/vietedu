@@ -1,0 +1,701 @@
+package finance
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/viettechno/vietedu/backend/internal/identity"
+	"github.com/viettechno/vietedu/backend/internal/learning"
+	"github.com/viettechno/vietedu/backend/internal/platform/audit"
+)
+
+const (
+	// lessonsAhead is how far to look for the lesson a package must be paid before.
+	lessonsAhead = 62
+	// daysToPay is the due date when no lesson is planned.
+	daysToPay = 7
+)
+
+// sessionPackage is a prepaid package of an enrollment.
+type sessionPackage struct {
+	balance
+
+	enrollmentID uuid.UUID
+	sessions     int64
+	used         int64 // attended, also when an earlier debt was paid from it
+	expiresOn    string
+	charge       charge
+}
+
+// account is an enrollment with what was charged for it so far.
+type account struct {
+	learning.EnrollmentTuition
+
+	policy   *policy
+	packages []sessionPackage // oldest first
+	over     int64            // sessions attended without a package, as a negative number
+	courses  []charge
+	missed   int64 // lessons of the course before they joined
+}
+
+func (a account) method() string {
+	if a.policy == nil {
+		return ""
+	}
+
+	return a.policy.Method
+}
+
+// left is how many sessions the student can still attend. Below zero, it is a debt.
+func (a account) left() int64 {
+	left := a.over
+
+	for _, p := range a.packages {
+		if !p.closed {
+			left += p.left
+		}
+	}
+
+	return left
+}
+
+// calculation starts the calculation of a charge made on a day.
+func (a account) calculation(day string) Calculation {
+	version := a.policy.on(day)
+	c := Calculation{Method: a.policy.Method, Price: version.Amount, ReducesExcused: version.ReducesExcused}
+
+	if a.Until == "" || a.Until >= day {
+		c.DiscountPercent, c.DiscountAmount = a.Percent, a.Amount
+	}
+
+	return c
+}
+
+// readAccounts reads enrollments and everything charged for them but months.
+func (s *Service) readAccounts(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, filter learning.EnrollmentFilter) ([]account, error) {
+	enrollments, err := learning.EnrollmentTuitions(ctx, tx, orgID, filter)
+	if err != nil {
+		return nil, err
+	}
+
+	policies, err := s.readPolicies(ctx, tx, orgID)
+	if err != nil {
+		return nil, err
+	}
+
+	accounts := make([]account, len(enrollments))
+	byID := make(map[uuid.UUID]*account, len(enrollments))
+	ids := make([]uuid.UUID, len(enrollments))
+
+	for i, enrollment := range enrollments {
+		accounts[i].EnrollmentTuition = enrollment
+		byID[enrollment.EnrollmentID], ids[i] = &accounts[i], enrollment.EnrollmentID
+
+		if id := enrollment.PolicyID(); id != nil {
+			if at := slices.IndexFunc(policies, func(p policy) bool { return p.ID == *id }); at >= 0 {
+				accounts[i].policy = &policies[at]
+			}
+		}
+	}
+
+	if err := attachCharges(ctx, tx, orgID, ids, byID); err != nil {
+		return nil, err
+	}
+
+	return accounts, attachMissed(ctx, tx, orgID, byID)
+}
+
+// attachMissed counts the lessons before those joined whose course is still to be charged.
+func attachMissed(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, byID map[uuid.UUID]*account) error {
+	ids := []uuid.UUID{}
+
+	for id, a := range byID {
+		if a.method() == methodCourse && len(a.courses) == 0 {
+			ids = append(ids, id)
+		}
+	}
+
+	if len(ids) == 0 {
+		return nil
+	}
+
+	missed, err := learning.LessonsMissed(ctx, tx, orgID, ids)
+	if err != nil {
+		return err
+	}
+
+	for id, count := range missed {
+		byID[id].missed = count
+	}
+
+	return nil
+}
+
+func attachCharges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.UUID, byID map[uuid.UUID]*account) error {
+	courses, err := readCharges(ctx, tx, orgID, chargeFilter{enrollments: ids, kind: methodCourse})
+	if err != nil {
+		return err
+	}
+
+	for _, c := range courses {
+		byID[c.enrollmentID].courses = append(byID[c.enrollmentID].courses, c)
+	}
+
+	charges, err := readCharges(ctx, tx, orgID, chargeFilter{enrollments: ids, kind: methodPackage})
+	if err != nil {
+		return err
+	}
+
+	ofPackage := make(map[uuid.UUID]charge, len(charges))
+	for _, c := range charges {
+		ofPackage[*c.packageID] = c
+	}
+
+	rows, err := tx.Query(ctx, `
+		SELECT p.id, p.enrollment_id, p.sessions, p.status = 'CLOSED', coalesce(to_char(p.expires_on, 'YYYY-MM-DD'), ''),
+			coalesce(sum(l.delta), 0)::bigint, coalesce(-sum(l.delta) FILTER (WHERE l.kind NOT IN ('PURCHASE', 'REFUND')), 0)::bigint
+		FROM finance.session_packages p
+		LEFT JOIN finance.session_ledger_entries l ON l.organization_id = p.organization_id AND l.package_id = p.id
+		WHERE p.organization_id = $1 AND p.enrollment_id = ANY ($2)
+		GROUP BY p.organization_id, p.id ORDER BY p.enrollment_id, p.seq`, orgID, ids)
+	if err != nil {
+		return fmt.Errorf("read packages: %w", err)
+	}
+
+	var next sessionPackage
+
+	if _, err := pgx.ForEachRow(rows, []any{
+		&next.id, &next.enrollmentID, &next.sessions, &next.closed, &next.expiresOn, &next.left, &next.used,
+	}, func() error {
+		next.charge = ofPackage[next.id]
+		byID[next.enrollmentID].packages = append(byID[next.enrollmentID].packages, next)
+
+		return nil
+	}); err != nil {
+		return fmt.Errorf("read packages: %w", err)
+	}
+
+	return attachOverdrawn(ctx, tx, orgID, ids, byID)
+}
+
+func attachOverdrawn(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.UUID, byID map[uuid.UUID]*account) error {
+	rows, err := tx.Query(ctx, `
+		SELECT enrollment_id, sum(delta)::bigint FROM finance.session_ledger_entries
+		WHERE organization_id = $1 AND enrollment_id = ANY ($2) AND package_id IS NULL GROUP BY 1`, orgID, ids)
+	if err != nil {
+		return fmt.Errorf("read sessions beyond packages: %w", err)
+	}
+
+	var (
+		id   uuid.UUID
+		over int64
+	)
+
+	if _, err := pgx.ForEachRow(rows, []any{&id, &over}, func() error {
+		byID[id].over = over
+
+		return nil
+	}); err != nil {
+		return fmt.Errorf("read sessions beyond packages: %w", err)
+	}
+
+	return nil
+}
+
+// Enrolled charges the first package or the whole course of new enrollments. A
+// class without a policy, or a refused consent (CON-04), leaves that for later.
+func (s *Service) Enrolled(ctx context.Context, tx pgx.Tx, member identity.Member, enrollments []uuid.UUID) error {
+	accounts, err := s.readAccounts(ctx, tx, member.OrganizationID, learning.EnrollmentFilter{IDs: enrollments})
+	if err != nil {
+		return err
+	}
+
+	for i := range accounts {
+		if task, ok := s.chargeTask(accounts[i], 0); ok && !accounts[i].Refused() {
+			if err := s.issue(ctx, tx, member, &accounts[i], task); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// Attended makes the ledgers of sessions follow attendance.
+func (s *Service) Attended(ctx context.Context, tx pgx.Tx, member identity.Member, enrollments []uuid.UUID) error {
+	accounts, err := s.readAccounts(ctx, tx, member.OrganizationID, learning.EnrollmentFilter{IDs: enrollments})
+	if err != nil {
+		return err
+	}
+
+	return followAttendance(ctx, tx, member, accounts)
+}
+
+// followAttendance adds the lines that the ledgers of sessions lack. The caller
+// holds learning.Lock.
+func followAttendance(ctx context.Context, tx pgx.Tx, member identity.Member, accounts []account) error {
+	byID := map[uuid.UUID]*account{}
+	ids := []uuid.UUID{}
+
+	for i := range accounts {
+		if accounts[i].method() == methodPackage || len(accounts[i].packages) > 0 {
+			byID[accounts[i].EnrollmentID] = &accounts[i]
+			ids = append(ids, accounts[i].EnrollmentID)
+		}
+	}
+
+	if len(ids) == 0 {
+		return nil
+	}
+
+	records, err := learning.AttendanceOf(ctx, tx, member.OrganizationID, ids)
+	if err != nil {
+		return err
+	}
+
+	charged, err := readCharged(ctx, tx, member.OrganizationID, ids)
+	if err != nil {
+		return err
+	}
+
+	followed := map[uuid.UUID][]attended{}
+
+	for _, record := range records {
+		of := byID[record.EnrollmentID]
+		found := attended{id: record.ID, version: record.Version}
+
+		for _, id := range charged[record.ID] {
+			found.charged = append(found.charged, slices.IndexFunc(of.packages, func(p sessionPackage) bool { return p.id == id }))
+		}
+
+		// Once an enrollment is charged in another way, new attendance takes nothing.
+		found.counts = record.Came && (of.method() == methodPackage || len(found.charged) > 0)
+		followed[record.EnrollmentID] = append(followed[record.EnrollmentID], found)
+	}
+
+	for _, id := range ids {
+		if err := byID[id].follow(ctx, tx, member, followed[id]); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// readCharged returns from which packages each attendance record took a session
+// that it did not give back. uuid.Nil stands for no package.
+func readCharged(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, enrollments []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT attendance_id, coalesce(package_id, '00000000-0000-0000-0000-000000000000') FROM finance.session_ledger_entries
+		WHERE organization_id = $1 AND enrollment_id = ANY ($2) AND attendance_id IS NOT NULL
+		GROUP BY attendance_id, package_id HAVING sum(delta) < 0`, orgID, enrollments)
+	if err != nil {
+		return nil, fmt.Errorf("read sessions taken: %w", err)
+	}
+
+	charged := map[uuid.UUID][]uuid.UUID{}
+
+	var record, of uuid.UUID
+
+	if _, err := pgx.ForEachRow(rows, []any{&record, &of}, func() error {
+		charged[record] = append(charged[record], of)
+
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("read sessions taken: %w", err)
+	}
+
+	return charged, nil
+}
+
+// follow adds the lines that the ledger of a lacks for records.
+func (a *account) follow(ctx context.Context, tx pgx.Tx, member identity.Member, records []attended) error {
+	ledger := sessionLedger{over: a.over}
+	for _, p := range a.packages {
+		ledger.packages = append(ledger.packages, p.balance)
+	}
+
+	ledger.follow(records)
+
+	for _, line := range ledger.movements {
+		if err := a.record(ctx, tx, member, line); err != nil {
+			return err
+		}
+	}
+
+	return a.settleStatus(ctx, tx, member.OrganizationID)
+}
+
+// record adds a line to the ledger of a.
+func (a *account) record(ctx context.Context, tx pgx.Tx, member identity.Member, line movement) error {
+	var (
+		packageID, recordID *uuid.UUID
+		// The caller holds the lock, so only lines about attendance need a key that
+		// tells them from a repeated request.
+		key = line.kind + ":" + uuid.NewString()
+	)
+
+	if line.record != nil {
+		recordID = &line.record.id
+		key = fmt.Sprintf("%s:%s:v%d", line.kind, line.record.id, line.record.version)
+	}
+
+	if line.of == overdrawn {
+		a.over += line.delta
+	} else {
+		p := &a.packages[line.of]
+		packageID = &p.id
+		p.left += line.delta
+
+		if line.kind != entryPurchase && line.kind != entryRefund {
+			p.used -= line.delta
+		}
+	}
+
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO finance.session_ledger_entries (organization_id, enrollment_id, package_id, delta, kind, attendance_id, source_key, created_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		member.OrganizationID, a.EnrollmentID, packageID, line.delta, line.kind, recordID, key, member.UserID); err != nil {
+		return fmt.Errorf("insert session entry: %w", err)
+	}
+
+	return nil
+}
+
+// settleStatus makes the stored status of packages follow their sessions.
+func (a *account) settleStatus(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `
+		UPDATE finance.session_packages p SET status = n.status
+		FROM (SELECT q.id, CASE WHEN sum(l.delta) > 0 THEN 'ACTIVE' ELSE 'USED_UP' END AS status
+			FROM finance.session_packages q
+			JOIN finance.session_ledger_entries l ON l.organization_id = q.organization_id AND l.package_id = q.id
+			WHERE q.organization_id = $1 AND q.enrollment_id = $2 GROUP BY q.id) n
+		WHERE p.organization_id = $1 AND p.id = n.id AND p.status NOT IN ('CLOSED', n.status)`, orgID, a.EnrollmentID); err != nil {
+		return fmt.Errorf("update packages: %w", err)
+	}
+
+	return nil
+}
+
+// chargeTask returns what to charge an enrollment for next, if anything: its
+// course, or a package when low sessions or fewer are left.
+func (s *Service) chargeTask(a account, low int64) (chargeTask, bool) {
+	task := chargeTask{
+		StudentName: a.StudentName, EnrollmentID: a.EnrollmentID, ClassID: a.ClassID, ClassName: a.ClassName,
+		Method: a.method(), Packages: len(a.packages), SessionsLeft: a.left(),
+	}
+
+	if a.policy == nil {
+		return task, false
+	}
+
+	today := dayOf(s.today())
+	version, calculation := a.policy.on(today), a.calculation(today)
+
+	switch {
+	case task.Method == methodCourse && a.Active() && len(a.courses) == 0:
+		calculation.Sessions, calculation.Missed = version.CourseSessions, a.missed
+		calculation.RefundsUnused = version.RefundsUnused
+		task.parts = calculation.course(amountsOf(version.Installments))
+	case task.Method == methodPackage && a.Active() && (task.Packages == 0 || task.SessionsLeft <= low):
+		calculation.Sessions = version.PackageSessions
+		task.parts = []Calculation{calculation.sessionPackage()}
+	case task.Method == methodPackage && a.Over && task.SessionsLeft < 0:
+		// They left owing sessions: charge those, and no whole package.
+		calculation.Sessions = -task.SessionsLeft
+		task.parts = []Calculation{calculation.sessionPackage()}
+	default:
+		return task, false
+	}
+
+	task.Sessions, task.version = calculation.remaining(), version
+	for _, part := range task.parts {
+		task.Amount += part.Amount
+	}
+
+	return task, true
+}
+
+func amountsOf(installments []installment) []int64 {
+	amounts := make([]int64, len(installments))
+	for i, part := range installments {
+		amounts[i] = part.Amount
+	}
+
+	return amounts
+}
+
+type chargeTask struct {
+	learning.StudentName
+
+	EnrollmentID uuid.UUID `json:"enrollment_id"`
+	ClassID      uuid.UUID `json:"class_id"`
+	ClassName    string    `json:"class_name"`
+	Method       string    `json:"method"`
+	Packages     int       `json:"packages"`
+	SessionsLeft int64     `json:"sessions_left"`
+	Sessions     int64     `json:"sessions"`
+	Amount       int64     `json:"amount"`
+
+	version policyVersion
+	parts   []Calculation
+}
+
+// issue charges task, each part with a statement of its own. The caller holds
+// learning.Lock, under which a was read.
+func (s *Service) issue(ctx context.Context, tx pgx.Tx, member identity.Member, a *account, task chargeTask) error {
+	if task.Method == methodPackage {
+		return s.issuePackage(ctx, tx, member, a, task)
+	}
+
+	for i, part := range task.parts {
+		due, err := time.ParseInLocation(time.DateOnly, task.version.Installments[i].DueOn, vietnam)
+		if err != nil {
+			return fmt.Errorf("read due date: %w", err)
+		}
+
+		if due.Before(s.today()) {
+			due = s.today()
+		}
+
+		if err := issueOne(ctx, tx, member, newCharge{
+			enrollment: a.EnrollmentTuition, version: task.version.id, calculation: part,
+			sourceKey: fmt.Sprintf("course:%s:%d", a.EnrollmentID, part.Installment), dueOn: due,
+		}); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// issueOne issues a charge that does not belong to a month, and its statement.
+func issueOne(ctx context.Context, tx pgx.Tx, member identity.Member, c newCharge) error {
+	id, err := insertCharge(ctx, tx, member, c)
+	if err != nil {
+		return err
+	}
+
+	return insertStatement(ctx, tx, member, statement{
+		branch: c.enrollment.BranchID, student: c.enrollment.ID, issueKey: c.sourceKey, dueOn: c.dueOn,
+		items: []statementItem{{id, c.calculation.Amount}},
+	})
+}
+
+func (s *Service) issuePackage(ctx context.Context, tx pgx.Tx, member identity.Member, a *account, task chargeTask) error {
+	due, err := s.packageDue(ctx, tx, member.OrganizationID, a)
+	if err != nil {
+		return err
+	}
+
+	added := sessionPackage{enrollmentID: a.EnrollmentID, sessions: task.Sessions}
+
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO finance.session_packages (organization_id, enrollment_id, seq, policy_version_id, sessions, unit_price, expires_on)
+		VALUES ($1, $2, $3, $4, $5, $6, $7::date + nullif($8::int, 0)) RETURNING id, coalesce(to_char(expires_on, 'YYYY-MM-DD'), '')`,
+		member.OrganizationID, a.EnrollmentID, len(a.packages)+1, task.version.id, task.Sessions, task.version.Amount,
+		s.today(), task.version.PackageValidDays).Scan(&added.id, &added.expiresOn); err != nil {
+		return fmt.Errorf("insert package: %w", err)
+	}
+
+	a.packages = append(a.packages, added)
+
+	if err := a.record(ctx, tx, member, movement{len(a.packages) - 1, task.Sessions, entryPurchase, nil}); err != nil {
+		return err
+	}
+
+	if err := issueOne(ctx, tx, member, newCharge{
+		enrollment: a.EnrollmentTuition, version: task.version.id, calculation: task.parts[0],
+		sourceKey: "package:" + added.id.String(), dueOn: due, packageID: &added.id,
+	}); err != nil {
+		return err
+	}
+
+	// Sessions attended without a package are taken from this one.
+	return followAttendance(ctx, tx, member, []account{*a})
+}
+
+// packageDue is the day before the first lesson that the next package pays for.
+func (s *Service) packageDue(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, a *account) (time.Time, error) {
+	if err := learning.ExtendLessons(ctx, tx, orgID, s.today().AddDate(0, 0, lessonsAhead)); err != nil {
+		return time.Time{}, err
+	}
+
+	lesson, err := learning.NextLesson(ctx, tx, orgID, a.EnrollmentID, max(a.left(), 0))
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	if lesson.IsZero() {
+		return s.today().AddDate(0, 0, daysToPay), nil
+	}
+
+	year, month, date := lesson.In(vietnam).Date()
+	before := time.Date(year, month, date-1, 0, 0, 0, 0, vietnam)
+
+	if before.Before(s.today()) {
+		return s.today(), nil
+	}
+
+	return before, nil
+}
+
+// settlement is what is given back for lessons that a student did not have.
+type settlement struct {
+	learning.StudentName
+
+	EnrollmentID uuid.UUID `json:"enrollment_id"`
+	ClassID      uuid.UUID `json:"class_id"`
+	ClassName    string    `json:"class_name"`
+	Method       string    `json:"method"`
+	Reason       string    `json:"reason"`
+	ExpiresOn    string    `json:"expires_on"`
+	Sessions     int64     `json:"sessions"`
+	Had          int64     `json:"had"`
+	Amount       int64     `json:"amount"`
+	OffDebt      int64     `json:"off_debt"`
+	ToCredit     int64     `json:"to_credit"`
+}
+
+const (
+	reasonLeft    = "LEFT"
+	reasonExpired = "EXPIRED"
+	reasonOpen    = "OPEN"
+)
+
+func (s settlement) with(amount, owed, cost int64) settlement {
+	off, credit := giveBack(amount, owed, cost)
+	s.Amount, s.OffDebt, s.ToCredit = s.Amount+off+credit, s.OffDebt+off, s.ToCredit+credit
+
+	return s
+}
+
+// settle returns what closing the packages or the course of an enrollment gives
+// back, if there is something to close. had counts the lessons of the course so far.
+func (s *Service) settle(a account, had int64) (settlement, bool) {
+	found := settlement{
+		StudentName: a.StudentName, EnrollmentID: a.EnrollmentID, ClassID: a.ClassID, ClassName: a.ClassName, Reason: reasonOpen,
+	}
+
+	if a.Over {
+		found.Reason = reasonLeft
+	}
+
+	for _, p := range a.packages {
+		if p.left <= 0 {
+			continue
+		}
+
+		found.Method = methodPackage
+
+		if found.Sessions == 0 {
+			found.ExpiresOn = p.expiresOn
+		}
+
+		found.Sessions += p.sessions
+		found.Had += p.used
+		found = found.with(p.charge.cost()-worth(p.charge.price(), p.used, p.sessions), p.charge.owed(), p.charge.cost())
+	}
+
+	if found.Method != "" {
+		if !a.Over && found.ExpiresOn != "" && found.ExpiresOn < dayOf(s.today()) {
+			found.Reason = reasonExpired
+		}
+
+		return found, true
+	}
+
+	// A course that ended as planned was had in full, however many lessons it took.
+	if len(a.courses) == 0 || !a.Withdrawn() || !a.courses[0].calculation.RefundsUnused {
+		return found, false
+	}
+
+	var price, cost, owed int64
+
+	for _, c := range a.courses {
+		price, cost, owed = price+c.price(), cost+c.cost(), owed+c.owed()
+	}
+
+	found.Method, found.Sessions, found.Had = methodCourse, a.courses[0].calculation.remaining(), had
+	found = found.with(cost-worth(price, had, found.Sessions), owed, cost)
+
+	return found, found.Amount > 0
+}
+
+// lessonsHad counts the lessons of those accounts that were charged a course.
+func lessonsHad(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, accounts []account) (map[uuid.UUID]int64, error) {
+	ids := []uuid.UUID{}
+
+	for _, a := range accounts {
+		if len(a.courses) > 0 && a.Withdrawn() {
+			ids = append(ids, a.EnrollmentID)
+		}
+	}
+
+	return learning.LessonsHad(ctx, tx, orgID, ids)
+}
+
+// close carries out a settlement that settle returned for a.
+func (a *account) close(ctx context.Context, tx pgx.Tx, member identity.Member, of settlement) error {
+	if of.Method == methodCourse {
+		reason := fmt.Sprintf("Nghỉ giữa khóa, đã học %d trên %d buổi", of.Had, of.Sessions)
+
+		if err := a.takeOffCourse(ctx, tx, member, of.Amount, reason); err != nil {
+			return err
+		}
+	}
+
+	for i := range a.packages {
+		p := &a.packages[i]
+		if of.Method != methodPackage || p.left <= 0 {
+			continue
+		}
+
+		if err := p.charge.apply(ctx, tx, member, change{
+			by:     -max(p.charge.cost()-worth(p.charge.price(), p.used, p.sessions), 0),
+			reason: fmt.Sprintf("Đóng gói, đã học %d trên %d buổi", p.used, p.sessions), credit: creditLeftover,
+		}); err != nil {
+			return err
+		}
+
+		if err := a.record(ctx, tx, member, movement{i, -p.left, entryRefund, nil}); err != nil {
+			return err
+		}
+
+		if _, err := tx.Exec(ctx, `UPDATE finance.session_packages SET status = 'CLOSED' WHERE organization_id = $1 AND id = $2`,
+			member.OrganizationID, p.id); err != nil {
+			return fmt.Errorf("close package: %w", err)
+		}
+	}
+
+	return audit.Record(ctx, tx, audit.Entry{
+		Action: "tuition.settle", EntityType: "enrollment", EntityID: a.EnrollmentID,
+		After: map[string]any{"method": of.Method, "had": of.Had, "sessions": of.Sessions, "amount": of.Amount},
+	})
+}
+
+// takeOffCourse takes amount off the installments of a, the last one first: what
+// is still owed anywhere before what was paid.
+func (a *account) takeOffCourse(ctx context.Context, tx pgx.Tx, member identity.Member, amount int64, reason string) error {
+	for _, available := range []func(charge) int64{charge.owed, charge.cost} {
+		for i := range slices.Backward(a.courses) {
+			by := min(amount, available(a.courses[i]))
+			if by <= 0 {
+				continue
+			}
+
+			if err := a.courses[i].apply(ctx, tx, member, change{by: -by, reason: reason, credit: creditAdjustment}); err != nil {
+				return err
+			}
+
+			amount -= by
+		}
+	}
+
+	return nil
+}
