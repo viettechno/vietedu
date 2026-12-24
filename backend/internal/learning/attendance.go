@@ -522,14 +522,15 @@ func settleSession(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, of taughtSes
 
 // retireSession cancels a session that is planned again although the schedule
 // changed, or the class ended, while it counted as held. Neither could drop it
-// then, and nothing else would.
+// then, and nothing else would. A lesson that has begun stays, as it does when a
+// schedule changes: it may only need to be marked again.
 func retireSession(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, of taughtSession) error {
 	tag, err := tx.Exec(ctx, `
 		UPDATE learning.class_sessions s SET `+retired+` FROM learning.classes k
 		WHERE s.organization_id = $1 AND s.id = $2 AND k.organization_id = s.organization_id AND k.id = s.class_id
 		  AND CASE WHEN k.status = 'ENDED' THEN NOT EXISTS (SELECT FROM learning.enrollments e
 				WHERE e.organization_id = s.organization_id AND e.class_id = s.class_id AND `+attendsOn(sessionDay)+`)
-			ELSE s.starts_at = (s.planned_date + s.planned_time) AT TIME ZONE 'Asia/Ho_Chi_Minh'
+			ELSE s.starts_at > now() AND s.starts_at = (s.planned_date + s.planned_time) AT TIME ZONE 'Asia/Ho_Chi_Minh'
 				AND NOT EXISTS (SELECT FROM learning.class_schedules c WHERE c.organization_id = s.organization_id
 					AND c.id = s.schedule_id AND coalesce(c.valid_to >= s.planned_date, true)) END`, orgID, of.id)
 	if err != nil {

@@ -239,7 +239,65 @@ func TestLessonWithoutAttendanceIsDropped(t *testing.T) {
 	assert.Equal(t, []string{date(0) + " 23:30 CANCELLED"}, today(ended))
 }
 
-// The same when attendance is taken back only after the change.
+// Lessons that keep their former teachers can still be moved and dropped.
+func TestChangesAfterANewTeacher(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	_, first := p.hire("co", "TEACHER")
+	_, second := p.hire("moi", "TEACHER")
+	an := p.add(newStudent("An", "0911111111"))
+	taughtBy := func(class object, membership string) {
+		p.must(http.StatusOK, http.MethodPatch, p.classPath(class),
+			object{"teachers": list{object{"membership_id": membership, "role": "MAIN"}}})
+	}
+
+	class := p.class("6A", object{"schedule": schedule(date(-3), "", slot(-3, "18:00"), slot(-2, "18:00"), slot(-1, "18:00"))})
+	p.enroll(class, date(-3), an)
+	lessons := p.sessions(-3, -1, "")
+
+	// Nobody taught the class yet, so nobody is credited with this lesson later.
+	p.must(http.StatusOK, http.MethodPost, p.attendance(lessons[0]), marking("", mark(an, "PRESENT", 0)))
+	taughtBy(class, first)
+	taughtBy(class, second)
+	assert.Empty(t, p.sessions(-3, -3, "")[0]["teachers"])
+
+	// Moved, a lesson is taught by whoever has the class then, for as long as it lasts.
+	p.must(http.StatusOK, http.MethodPatch, fmt.Sprintf("%s/sessions/%v", p.org, lessons[1]["id"]),
+		object{"date": date(0), "start_time": "08:00", "duration_minutes": 60})
+	p.must(http.StatusOK, http.MethodPost, p.attendance(lessons[1]), marking("", mark(an, "PRESENT", 0)))
+	assert.Equal(t, list{"moi"}, p.sessions(0, 0, "")[0]["teachers"])
+
+	var minutes int
+
+	a.scan(&minutes, `SELECT taught_minutes FROM learning.session_teachers WHERE session_id = $1`, lessons[1]["id"])
+	assert.Equal(t, 60, minutes)
+
+	p.must(http.StatusOK, http.MethodPut, p.classPath(class)+"/schedule", schedule(date(-1), "", slot(-1, "19:00")))
+	assert.Equal(t, []string{date(-1) + " 19:00"}, times(p.sessions(-1, -1, "")))
+	taughtBy(class, first)
+	p.must(http.StatusOK, http.MethodPost, p.classPath(class)+"/end", object{"on": date(-2)})
+	assert.Empty(t, p.sessions(-1, -1, ""))
+}
+
+// A lesson that has begun can be marked again, whatever the schedule is now.
+func TestMarkingAgainAfterANewSchedule(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	an := p.add(newStudent("An", "0911111111"))
+	class := p.class("6A", daily())
+	p.enroll(class, date(-1), an)
+
+	lesson := p.sessions(-1, -1, "")[0]
+	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("", mark(an, "PRESENT", 0)))
+	p.must(http.StatusOK, http.MethodPut, p.classPath(class)+"/schedule", schedule(date(-1), "", slot(3, "18:00")))
+	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("Nhầm", mark(an, "NOT_MARKED", 1)))
+	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("", mark(an, "ABSENT", 2)))
+}
+
+// Attendance can also be taken back only after the schedule changed or the class ended.
 func TestLateTakingBack(t *testing.T) {
 	t.Parallel()
 

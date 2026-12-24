@@ -190,6 +190,12 @@ const notMarked = `NOT EXISTS (SELECT FROM learning.attendance_records a
 // its own, it does not stand for a lesson of the next schedule.
 const retired = `status = 'CANCELLED', cancel_reason = 'Lịch học đã đổi', schedule_id = NULL, planned_time = NULL`
 
+// dropping deletes the sessions s that condition selects, with who was to teach them.
+func dropping(condition string) string {
+	return `WITH dropped AS (DELETE FROM learning.class_sessions ` + condition + ` RETURNING s.organization_id, s.id)
+		DELETE FROM learning.session_teachers t USING dropped d WHERE t.organization_id = d.organization_id AND t.session_id = d.id`
+}
+
 // setSchedule makes plan the weekly schedule of a class from plan.from on. The
 // caller has locked the class.
 //
@@ -319,7 +325,7 @@ func dropUntouched(ctx context.Context, tx pgx.Tx, orgID, slotID uuid.UUID, last
 		  AND s.ends_at = s.starts_at + make_interval(mins => c.duration_minutes)
 		  AND (s.planned_date <> ` + sqlToday + ` OR s.starts_at > now())`
 
-	if _, err := tx.Exec(ctx, `DELETE FROM learning.class_sessions s USING learning.class_schedules c WHERE `+untouched+` AND `+notMarked,
+	if _, err := tx.Exec(ctx, dropping(`s USING learning.class_schedules c WHERE `+untouched+` AND `+notMarked),
 		orgID, slotID, last); err != nil {
 		return fmt.Errorf("drop planned sessions: %w", err)
 	}

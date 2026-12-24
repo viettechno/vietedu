@@ -410,6 +410,12 @@ func (s *Service) handleMoveSession(w http.ResponseWriter, r *http.Request) erro
 			return fmt.Errorf("move session: %w", err)
 		}
 
+		// Whoever has the class on the new day teaches it.
+		if _, err := tx.Exec(ctx, `DELETE FROM learning.session_teachers WHERE organization_id = $1 AND session_id = $2`,
+			orgID, before.ID); err != nil {
+			return fmt.Errorf("clear session teachers: %w", err)
+		}
+
 		return audit.Record(ctx, tx, audit.Entry{
 			Action: "session.move", EntityType: entitySession, EntityID: before.ID,
 			Before: sessionTime{before.Date, before.StartTime, before.DurationMinutes}, After: request,
