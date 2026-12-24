@@ -28,7 +28,7 @@ Bạn có thể gửi kèm bài [hướng dẫn cho phụ huynh](/phu-huynh/nhan
 - Link chưa ai dùng: bấm **Hủy link mời**.
 - Phụ huynh đã nhận: bấm **Thu hồi quyền xem**, rồi **Thu hồi**. Họ mất quyền xem em này ngay lập tức. Anh chị em của em phải thu hồi riêng ở hồ sơ từng em.
 
-Muốn cho xem lại, bấm **Tạo link mời mới**.
+Muốn cho xem lại, mở hồ sơ của em và bấm **Tạo link mời mới**. Em đã bị thu hồi quyền xem không đi kèm link của anh chị em, nên mỗi em cần một link riêng. Hãy đợi phụ huynh nhận xong link của em này rồi mới tạo link cho em kia, vì link mới làm link đang chờ của cùng liên hệ hết tác dụng.
 
 :::note
 Sửa tên hay số điện thoại của liên hệ không làm mất quyền xem. Nếu đổi sang người khác, hãy thu hồi quyền xem trước, rồi mời lại. Em đã ngừng học vẫn xem được cho tới khi bạn thu hồi.
