@@ -337,8 +337,9 @@ func extendSessions(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, through tim
 		return nil
 	}
 
-	// A session that was moved keeps its planned date, and is not made again. Nor
-	// is one that outlived its slot, such as a canceled one, at the same time.
+	// A session that was moved keeps its planned date, and is not made again. If
+	// it outlived its slot, as canceled and marked ones do too, it stands for the
+	// lesson of a new slot on that date. Nor does a class meet twice at one time.
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO learning.class_sessions (organization_id, branch_id, class_id, schedule_id, planned_date, starts_at, ends_at)
 		SELECT c.organization_id, k.branch_id, c.class_id, c.id, d.planned, d.starts_at,
@@ -351,7 +352,11 @@ func extendSessions(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, through tim
 			WHERE extract(isodow FROM g) = c.weekday) d
 		WHERE c.organization_id = $1 AND c.id = ANY ($2) AND NOT EXISTS (
 			SELECT FROM learning.class_sessions s
-			WHERE s.organization_id = c.organization_id AND s.class_id = c.class_id AND s.starts_at = d.starts_at)
+			LEFT JOIN learning.class_schedules o ON o.organization_id = s.organization_id AND o.id = s.schedule_id
+			WHERE s.organization_id = c.organization_id AND s.class_id = c.class_id AND (
+				(s.planned_date = d.planned AND NOT s.is_extra AND (o.id IS NULL OR o.valid_to < s.planned_date))
+				OR (s.status <> 'CANCELLED' AND s.starts_at < d.starts_at + make_interval(mins => c.duration_minutes)
+					AND s.ends_at > d.starts_at)))
 		ON CONFLICT (organization_id, schedule_id, planned_date) DO NOTHING`, orgID, due, through); err != nil {
 		return fmt.Errorf("create sessions: %w", err)
 	}

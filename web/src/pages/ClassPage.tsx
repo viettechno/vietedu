@@ -21,6 +21,7 @@ import {
   chosenTeachers,
   classFields,
   describeEnrollment,
+  isCurrent,
   isOpen,
   nextSlot,
   readSessionTime,
@@ -83,8 +84,8 @@ export function ClassPage() {
   const canManage = active && permissions.includes('class.manage')
   const canEnroll = active && permissions.includes('student.manage')
   const now = today()
-  const open = opened.enrollments.filter(isOpen)
-  const past = opened.enrollments.filter((enrollment) => !isOpen(enrollment))
+  const current = active ? opened.enrollments.filter(isCurrent) : []
+  const past = opened.enrollments.filter((enrollment) => !current.includes(enrollment))
 
   return (
     <Page title={opened.name}>
@@ -146,12 +147,12 @@ export function ClassPage() {
             Thêm học sinh vào lớp
           </LinkButton>
         )}
-        {open.length === 0 && <p>Lớp chưa có học sinh.</p>}
+        {current.length === 0 && active && <p>Lớp chưa có học sinh.</p>}
         <ul className="space-y-3">
-          {open.map((enrollment) => (
+          {current.map((enrollment) => (
             <li key={enrollment.id}>
               <EnrollmentCard enrollment={enrollment}>
-                {canEnroll && enrollment.status !== 'PENDING' && (
+                {canEnroll && isOpen(enrollment) && enrollment.status !== 'PENDING' && (
                   <Button
                     look="plain"
                     aria-label={`Thay đổi: ${enrollment.full_name}`}
@@ -307,16 +308,15 @@ function EditClassForm({ opened: latest, close, options }: PartProps & { options
 
 function EditSchedule({ opened, close }: PartProps) {
   const now = today()
-  // What holds today, or else what comes next.
-  const [slots, setSlots] = useState<Slot[]>(() => {
-    const current = opened.schedule.filter((slot) => slot.valid_from <= now)
-    return (current.length > 0 ? current : opened.schedule).map(({ weekday, start_time, duration_minutes }) => ({
-      weekday,
-      start_time,
-      duration_minutes,
-    }))
-  })
-  const next = opened.schedule.find((slot) => slot.valid_from > now)
+  // The schedule of today, or the first one if the class has yet to start.
+  const first = opened.schedule.map((slot) => slot.valid_from).sort()[0]
+  const start = first > now ? first : now
+  const [slots, setSlots] = useState<Slot[]>(() =>
+    opened.schedule
+      .filter((slot) => slot.valid_from <= start)
+      .map(({ weekday, start_time, duration_minutes }) => ({ weekday, start_time, duration_minutes })),
+  )
+  const next = opened.schedule.find((slot) => slot.valid_from > start)
   // Not the end of the slots of today: that can be where the next ones begin.
   const ends = opened.schedule.map((slot) => slot.valid_to).sort()
   const last = ends[0] ? ends.at(-1) : ''
@@ -336,7 +336,7 @@ function EditSchedule({ opened, close }: PartProps) {
           name="from"
           type="date"
           required
-          defaultValue={now}
+          defaultValue={start}
           hint="Các buổi trước ngày này không đổi."
           error={save.error}
         />
@@ -355,7 +355,7 @@ function EditSchedule({ opened, close }: PartProps) {
         )}
         <p className="rounded-lg bg-slate-100 p-3">
           Từ ngày đó, buổi theo lịch cũ được thay bằng lịch mới. Buổi bạn đã dời, đã hủy, thêm lẻ hoặc đã điểm danh thì
-          giữ nguyên.
+          giữ nguyên; lịch mới trùng với buổi đó thì không thêm buổi nữa.
         </p>
         <ErrorNote error={save.error} fields={['slots', 'from', 'to']} />
         <SaveButtons busy={save.isPending} close={close} />

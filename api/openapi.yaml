@@ -1392,7 +1392,7 @@ components:
           type: array
           description: Lịch hằng tuần còn hiệu lực từ hôm nay trở đi, kể cả lịch chưa bắt đầu
           items: { $ref: "#/components/schemas/ScheduledSlot" }
-        students: { type: integer, description: Số ghi danh ACTIVE hoặc SUSPENDED }
+        students: { type: integer, description: Số em đang ở trong lớp, kể cả em tạm nghỉ và em chưa tới ngày học cuối }
         pending: { type: integer, description: Số ghi danh chờ duyệt }
     ClassList:
       type: object

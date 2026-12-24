@@ -185,6 +185,36 @@ test('a schedule that ends where the next one begins does not end the class', as
   expect(bodies(calls, 'PUT')).toEqual([{ from: '2026-12-24', to: '', slots: [slot] }])
 })
 
+test('changing the schedule of a class that has not started keeps its first day', async () => {
+  const slot = { weekday: 1, start_time: '18:00', duration_minutes: 90 }
+  const planned = [
+    { ...slot, valid_from: '2027-01-11', valid_to: '2027-01-31' },
+    { ...slot, weekday: 3, valid_from: '2027-02-01', valid_to: '' },
+  ]
+  const calls = serve({
+    ...signedIn,
+    [`GET ${api}/classes/k1`]: [[200, { ...toan, schedule: planned }]],
+    [`PUT ${api}/classes/k1/schedule`]: [[200, toan]],
+  })
+  open('/noi-day/c1/lop/k1')
+  fireEvent.click(await screen.findByRole('button', { name: 'Đổi lịch' }))
+  press('Lưu')
+  await screen.findByRole('heading', { name: 'Toán 6A' })
+  expect(bodies(calls, 'PUT')).toEqual([{ from: '2027-01-11', to: '', slots: [slot] }])
+})
+
+test('someone whose last day is ahead is still in the class', async () => {
+  serve({
+    ...signedIn,
+    [`GET ${api}/classes/k1`]: [
+      [200, { ...toan, enrollments: [{ ...an, status: 'WITHDRAWN', ends_on: '2026-12-31' }] }],
+    ],
+  })
+  open('/noi-day/c1/lop/k1')
+  expect(await screen.findByText('Học hết ngày 31/12/2026 rồi nghỉ')).toBeVisible()
+  expect(screen.queryByText(/Đã nghỉ hoặc học xong/)).not.toBeInTheDocument()
+})
+
 test('chosen students stay chosen while searching for others', async () => {
   const student = { code: 'HS', birth_date: '', archived: false, consent: 'GRANTED', guardians: [] }
   const page = (...students: object[]) => ({ students, total: students.length, missing_consent: 0 })

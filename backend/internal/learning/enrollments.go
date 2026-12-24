@@ -58,9 +58,10 @@ func (e *enrollmentPeriod) fields() []any {
 	return []any{&e.ID, &e.Status, &e.StartsOn, &e.EndsOn, &e.PausedFrom, &e.PausedTo}
 }
 
-// open reports whether the enrollment has not been ended or refused.
-func (e studentEnrollment) open() bool {
-	return e.Status == statusPending || e.Status == statusActive || e.Status == statusSuspended
+// open reports whether the enrollment is not over by the end of today, a date
+// such as 2027-01-05.
+func (e studentEnrollment) open(today string) bool {
+	return e.Status == statusPending || e.Status == statusActive || e.Status == statusSuspended || e.EndsOn > today
 }
 
 const (

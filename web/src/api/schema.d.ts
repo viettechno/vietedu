@@ -1120,7 +1120,7 @@ export interface components {
             teachers: components["schemas"]["ClassTeacher"][];
             /** @description Lịch hằng tuần còn hiệu lực từ hôm nay trở đi, kể cả lịch chưa bắt đầu */
             schedule: components["schemas"]["ScheduledSlot"][];
-            /** @description Số ghi danh ACTIVE hoặc SUSPENDED */
+            /** @description Số em đang ở trong lớp */
             students: number;
             /** @description Số ghi danh chờ duyệt */
             pending: number;

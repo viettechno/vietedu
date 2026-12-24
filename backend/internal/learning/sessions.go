@@ -193,9 +193,9 @@ func (s *Service) readSessionTime(w http.ResponseWriter, r *http.Request) (sessi
 // checkFree refuses a time at which the class already has another session. The
 // caller has locked the class.
 func checkFree(ctx context.Context, tx pgx.Tx, orgID, classID, except uuid.UUID, span sessionSpan) error {
-	// The sessions of that day may not have been made yet, and one that started
-	// the day before can run past midnight.
-	if err := extendSessions(ctx, tx, orgID, span.date); err != nil {
+	// The sessions around that time may not have been made yet, also those of the
+	// next day, if this one runs past midnight.
+	if err := extendSessions(ctx, tx, orgID, span.ends); err != nil {
 		return err
 	}
 
@@ -242,8 +242,8 @@ func (s *Service) handleAddSession(w http.ResponseWriter, r *http.Request) error
 		var id uuid.UUID
 
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO learning.class_sessions (organization_id, branch_id, class_id, planned_date, starts_at, ends_at)
-			SELECT organization_id, branch_id, id, $3, $4, $5 FROM learning.classes WHERE organization_id = $1 AND id = $2
+			INSERT INTO learning.class_sessions (organization_id, branch_id, class_id, planned_date, starts_at, ends_at, is_extra)
+			SELECT organization_id, branch_id, id, $3, $4, $5, true FROM learning.classes WHERE organization_id = $1 AND id = $2
 			RETURNING id`, orgID, classID, span.date, span.starts, span.ends).Scan(&id); err != nil {
 			return fmt.Errorf("insert session: %w", err)
 		}

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -577,7 +578,10 @@ func (s *Service) updateStudent(ctx context.Context, tx pgx.Tx, member identity.
 
 	archived := current.Archived
 	if change.Archived != nil && *change.Archived != archived {
-		if archived = *change.Archived; archived && slices.ContainsFunc(current.Enrollments, studentEnrollment.open) {
+		today := s.today().Format(time.DateOnly)
+
+		archived = *change.Archived
+		if archived && slices.ContainsFunc(current.Enrollments, func(e studentEnrollment) bool { return e.open(today) }) {
 			return errStillEnrolled
 		}
 

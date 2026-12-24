@@ -169,13 +169,13 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 - **Môn và khóa** tạo ngay khi gõ tên lúc tạo lớp; khác nhau chữ hoa, chữ thường vẫn là một, khác dấu là hai. Khóa để trống thì lấy tên môn. Hai lớp đang mở không được trùng tên trong một chi nhánh.
 - **Ai thấy gì:** người chỉ có `class.view_own` thấy lớp mình dạy, và trong đó chỉ thấy học sinh đang học, kể cả em đã báo nghỉ nhưng chưa tới ngày học cuối. Mọi truy vấn đi qua `visibleClasses` và `visibleStudents`. Xếp ai dạy một lớp là cho người đó xem học sinh của lớp. Ghi danh cần `student.manage`, lớp và lịch cần `class.manage`.
 - **Buổi học được sinh khi có người xem lịch**, tới ngày cuối của khoảng đang xem, nên không cần tác vụ nền. `class_schedules.generated_to` ghi đã sinh tới đâu. Phần code khác cần các buổi của một khoảng thời gian, ví dụ chốt kỳ, phải gọi `extendSessions` trước khi đếm.
-- **Đổi lịch** áp dụng từ một ngày. Buổi của lịch cũ từ ngày đó bị bỏ, trừ buổi đã dời, đã hủy, thêm lẻ hoặc đã điểm danh. Giờ học không đổi thì giữ nguyên mã buổi. Database không cho ứng dụng xóa buổi đã hủy hoặc đã dạy.
+- **Đổi lịch** áp dụng từ một ngày. Buổi của lịch cũ từ ngày đó bị bỏ, trừ buổi đã dời, đã hủy, thêm lẻ hoặc đã điểm danh. Giờ học không đổi thì giữ nguyên mã buổi. Lịch mới không sinh lại buổi đã dời hoặc đã hủy của cùng ngày gốc, và không sinh buổi chồng giờ với buổi khác của lớp. Database không cho ứng dụng xóa buổi đã hủy hoặc đã dạy.
 - **Dời và hủy** chỉ làm được với buổi SCHEDULED. Hủy thì không lấy lại được, chỉ thêm buổi khác. Một lớp không có hai buổi chồng giờ khi dời hoặc thêm lẻ; trùng giờ giữa các lớp của một giáo viên chưa được cảnh báo.
 - **Người dạy** hiện gắn với lớp. `session_teachers` chưa có dữ liệu; phần điểm danh sẽ chép người dạy vào từng buổi khi buổi hoàn thành, và là chỗ để đổi người dạy thay.
 - **Ghi danh:** trạng thái đổi ngay khi bấm, còn ngày quyết định buổi nào được tính. Học sinh thuộc một buổi ngày `d` khi `starts_on <= d`, không trong khoảng tạm nghỉ, và ghi danh đang ACTIVE, SUSPENDED, hoặc đã COMPLETED, WITHDRAWN với `ends_on >= d`. COMPLETED hoặc WITHDRAWN mà không có `ends_on` là chưa học buổi nào.
 - **Chuyển lớp** kết thúc ghi danh cũ vào ngày hôm trước và mở ghi danh mới; lớp mới cần duyệt thì ghi danh mới là PENDING. Học phí riêng của ghi danh cũ không tự chuyển theo.
 - **Kết thúc lớp** không mở lại được: ghi danh thành COMPLETED, ghi danh chờ duyệt bị từ chối, các buổi sau ngày cuối bị bỏ.
-- **Học sinh còn ở trong lớp** thì chưa chuyển sang “đã ngừng” được, phải cho nghỉ lớp trước.
+- **Học sinh còn ở trong lớp** (kể cả đã báo nghỉ nhưng ngày học cuối còn ở phía trước) thì chưa chuyển sang “đã ngừng” được, phải cho nghỉ lớp trước.
 - **Đồng ý của phụ huynh** chỉ hiện nhãn cảnh báo trong lớp, không chặn ghi danh. Trường hợp từ chối hoặc rút đồng ý còn chờ Akagi chốt (CON-04).
 - **Chưa có:** nhập lớp từ Excel, hủy nhiều buổi cùng lúc (nghỉ Tết), màn hình đặt mặc định chờ duyệt cho cả tổ chức.
 

@@ -19,6 +19,10 @@ export const showSlot = ({ weekday, start_time, duration_minutes }: Slot) =>
 export const isOpen = ({ status }: EnrollmentPeriod) =>
   status === 'PENDING' || status === 'ACTIVE' || status === 'SUSPENDED'
 
+/** Still comes to class, also when their last day is set but not over. */
+export const isCurrent = (enrollment: EnrollmentPeriod) =>
+  isOpen(enrollment) || (enrollment.ends_on !== '' && enrollment.ends_on >= today())
+
 /** What the status and the dates of an enrollment mean today. */
 export function describeEnrollment(enrollment: EnrollmentPeriod): string {
   const { status, starts_on, ends_on, paused_from, paused_to } = enrollment

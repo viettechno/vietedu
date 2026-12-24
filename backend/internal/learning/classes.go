@@ -97,7 +97,7 @@ func readClasses(ctx context.Context, tx pgx.Tx, member identity.Member, id *uui
 	rows, err := tx.Query(ctx, `
 		SELECT id, name, subject, course, status, enrollment_needs_approval,
 			(SELECT count(*) FROM learning.enrollments e WHERE e.organization_id = v.organization_id AND e.class_id = v.id
-				AND e.status IN ('ACTIVE', 'SUSPENDED')),
+				AND `+currentEnrollment+`),
 			(SELECT count(*) FROM learning.enrollments e WHERE e.organization_id = v.organization_id AND e.class_id = v.id
 				AND e.status = 'PENDING')
 		FROM `+visibleClasses+` v

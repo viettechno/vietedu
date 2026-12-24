@@ -309,6 +309,44 @@ func TestScheduleStartsEarlier(t *testing.T) {
 	assert.Equal(t, append(want[1:], date(14)+" 18:00"), times(p.sessions(-14, 20, "")))
 }
 
+// A new time on the same day does not bring back a lesson that was canceled or
+// moved, and a class never meets twice at once.
+func TestScheduleRespectsDecisions(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	class := p.class("6A", object{"schedule": schedule(date(0), "", slot(1, "18:00"))})
+	path := p.classPath(class)
+	found := p.sessions(0, 20, "")
+	extra := object{"date": date(16), "start_time": "18:30", "duration_minutes": 90}
+
+	p.must(http.StatusOK, http.MethodPost, fmt.Sprintf("%s/sessions/%v/cancel", p.org, found[0]["id"]), object{"reason": "Nghỉ lễ"})
+	p.must(http.StatusOK, http.MethodPatch, fmt.Sprintf("%s/sessions/%v", p.org, found[1]["id"]),
+		object{"date": date(9), "start_time": "09:00", "duration_minutes": 90})
+	p.must(http.StatusCreated, http.MethodPost, path+"/sessions", extra)
+
+	want := []string{date(1) + " 18:00 CANCELLED", date(9) + " 09:00", date(16) + " 18:30"}
+
+	for _, plan := range []object{
+		schedule(date(0), "", slot(1, "18:30")),
+		schedule(date(0), "", slot(2, "18:00")),
+		schedule(date(0), "", slot(1, "18:00")),
+	} {
+		p.must(http.StatusOK, http.MethodPut, path+"/schedule", plan)
+
+		got := times(p.sessions(0, 20, ""))
+		assert.Subset(t, got, want)
+		assert.NotContains(t, got, date(1)+" 18:30")
+		assert.NotContains(t, got, date(8)+" 18:30")
+		assert.NotContains(t, got, date(16)+" 18:00", "the extra lesson is at that time")
+	}
+
+	// Past midnight, into a lesson nobody has looked at yet.
+	p.must(http.StatusOK, http.MethodPut, path+"/schedule", schedule(date(0), "", slot(0, "00:30")))
+	p.refused(http.StatusConflict, "session_overlap", "", http.MethodPost, path+"/sessions",
+		object{"date": date(69), "start_time": "23:00", "duration_minutes": 120})
+}
+
 func sorted(texts []string) []string {
 	slices.Sort(texts)
 
@@ -370,6 +408,14 @@ func TestEnrollments(t *testing.T) {
 	body["starts_on"] = date(-1)
 	p.refused(http.StatusConflict, "date_out_of_order", "starts_on", http.MethodPost, path, body)
 	p.enroll(class, date(0), an)
+
+	// Someone who still comes until a day ahead is in the class, and not archived.
+	leaving := p.add(newStudent("Dung", "0944444444"))
+	later := p.class("6C", nil)
+	last := items(p.enroll(later, date(0), leaving)["enrollments"])[0]
+	p.change(later, last, "WITHDRAW", date(3))
+	assert.InDelta(t, 1, p.must(http.StatusOK, http.MethodGet, p.classPath(later), nil)["students"], 0)
+	p.refused(http.StatusConflict, "still_enrolled", "", http.MethodPatch, p.path(leaving), object{"archived": true})
 
 	// Someone who leaves before the first day never came.
 	never := p.enroll(class, date(5), p.add(newStudent("Chi", "0933333333")))
