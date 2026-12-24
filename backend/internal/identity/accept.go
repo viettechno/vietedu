@@ -35,7 +35,7 @@ func (s *Service) lookupInvitation(ctx context.Context, token string) (invitatio
 		return tx.QueryRow(ctx, `
 			SELECT i.organization_id, i.id, i.organization_name, i.email, i.role,
 				EXISTS (SELECT FROM identity.users u WHERE lower(u.email) = i.email)
-			FROM identity.find_invitation($1) i`, hashToken(token)).
+			FROM identity.find_invitation($1) i`, HashToken(token)).
 			Scan(&found.organizationID, &found.id, &found.OrganizationName, &found.Email, &found.Role, &found.HasAccount)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {

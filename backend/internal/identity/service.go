@@ -155,10 +155,11 @@ func newToken() (string, []byte) {
 	_, _ = rand.Read(secret) // Never fails: crypto/rand aborts the program instead.
 	token := base64.RawURLEncoding.EncodeToString(secret)
 
-	return token, hashToken(token)
+	return token, HashToken(token)
 }
 
-func hashToken(token string) []byte {
+// HashToken returns what is stored of a token.
+func HashToken(token string) []byte {
 	sum := sha256.Sum256([]byte(token))
 
 	return sum[:]
@@ -167,6 +168,14 @@ func hashToken(token string) []byte {
 // link puts the token behind #, which browsers never send: it stays out of
 // server logs and Referer headers.
 func (s *Service) link(path, token string) string { return s.PublicURL + path + "#" + token }
+
+// NewLink returns a secret link to a page of the web app, and the hash of its
+// token to store. HashToken finds it again.
+func (s *Service) NewLink(path string) (string, []byte) {
+	token, hash := newToken()
+
+	return s.link(path, token), hash
+}
 
 // violates reports whether err is the unique constraint called name.
 func violates(err error, name string) bool {

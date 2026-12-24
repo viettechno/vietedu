@@ -86,6 +86,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST "+org+"/payments/{paymentId}/decision", s.handleDecidePayment)
 	handle("GET "+org+"/students/{studentId}/payments", s.handleGetPayments)
 	handle("POST "+org+"/students/{studentId}/credit-use", s.handleUseCredit)
+	handle("GET "+org+"/children/{studentId}/tuition", s.handleGetChild)
 }
 
 // answer runs fn in a transaction of the organization in the path, for a member

@@ -60,6 +60,7 @@ const messages: Record<ErrorCode, string> = {
   already_made_up: 'Buổi vắng này đã có một lượt học bù khác được tính. Xem lại các lượt học bù của em nhé.',
   has_makeup: 'Có em đang được xếp học bù cho buổi này. Bỏ lượt học bù trước rồi mới sửa thành có mặt.',
   already_in_session: 'Em đã có trong danh sách của buổi đó. Chọn buổi khác nhé.',
+  contact_mismatch: 'Không khớp với liên hệ trung tâm đang lưu. Thử số điện thoại hoặc email khác, hoặc hỏi trung tâm.',
   internal: 'Máy chủ gặp lỗi. Thử lại sau ít phút.',
 }
 

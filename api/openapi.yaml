@@ -415,6 +415,43 @@ paths:
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
         "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/students/{studentId}/guardians/{guardianId}/invitation:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: guardianId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: inviteGuardian
+      summary: Tạo link mời phụ huynh mở tài khoản, dùng một lần trong 7 ngày. Link cũ của liên hệ này hết tác dụng
+      description: >
+        Link dùng cho em này và các em khác dùng chung liên hệ mà chưa có tài khoản xem, trừ em đã ngừng học hoặc từng bị thu hồi quyền xem.
+      responses:
+        "201":
+          description: Đã tạo. Link chỉ trả về một lần, để người mời tự gửi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreatedGuardianInvitation" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/students/{studentId}/guardians/{guardianId}/access:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: guardianId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: revokeGuardianAccess
+      summary: Hủy link mời đang chờ, hoặc thu hồi quyền xem em này. Có hiệu lực từ yêu cầu kế tiếp của phụ huynh
+      responses:
+        "200":
+          description: Đã thu hồi, kể cả khi trước đó không có quyền
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
   /v1/organizations/{organizationId}/students/{studentId}/consents:
     parameters:
       - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1378,6 +1415,88 @@ paths:
         "404": { $ref: "#/components/responses/E404" }
         "409": { $ref: "#/components/responses/E409" }
         "429": { $ref: "#/components/responses/E429" }
+  /v1/guardian-invitations/lookup:
+    post:
+      operationId: lookupGuardianInvitation
+      summary: Xem link mời phụ huynh còn dùng được không. Không trả về tên học sinh, vì chưa biết ai đang mở link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TokenRequest" }
+      responses:
+        "200":
+          description: Link còn dùng được
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuardianInvitationPreview" }
+        "400": { $ref: "#/components/responses/E400" }
+        "404": { $ref: "#/components/responses/E404" }
+        "429": { $ref: "#/components/responses/E429" }
+  /v1/guardian-invitations/accept:
+    post:
+      operationId: acceptGuardianInvitation
+      summary: Gắn tài khoản đang đăng nhập với các em trong link mời
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AcceptGuardianInvitationRequest" }
+      responses:
+        "204":
+          description: Đã gắn
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+        "429": { $ref: "#/components/responses/E429" }
+  /v1/children:
+    get:
+      operationId: listChildren
+      summary: Các con mà người đang đăng nhập được xem, ở mọi trung tâm
+      responses:
+        "200":
+          description: Theo tên trung tâm. Rỗng khi không phải phụ huynh
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChildList" }
+        "401": { $ref: "#/components/responses/E401" }
+  /v1/organizations/{organizationId}/children/{studentId}/sessions:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listChildSessions
+      summary: Lịch học và điểm danh của con, tối đa 42 ngày
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: "Tính cả ngày này. Không quá một năm kể từ hôm nay" }
+      responses:
+        "200":
+          description: Các buổi của em, theo giờ học
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChildSessionList" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+  /v1/organizations/{organizationId}/children/{studentId}/tuition:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getChildTuition
+      summary: Học phí của con, gồm phiếu còn phải đóng kèm mã QR, số buổi còn lại và các lần đã đóng
+      responses:
+        "200":
+          description: Số liệu lúc này
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChildTuition" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
 components:
   responses:
     E400:
@@ -1496,6 +1615,7 @@ components:
         - already_made_up
         - has_makeup
         - already_in_session
+        - contact_mismatch
         - internal
     Email: { type: string, maxLength: 254 }
     Password:
@@ -1758,7 +1878,7 @@ components:
           items: { $ref: "#/components/schemas/Guardian" }
     Guardian:
       type: object
-      required: [id, full_name, relation, phone, email, other_students]
+      required: [id, full_name, relation, phone, email, other_students, access, invite_expires_at, account_name]
       properties:
         id: { type: string, format: uuid }
         full_name: { type: string }
@@ -1766,6 +1886,50 @@ components:
         phone: { type: string }
         email: { type: string }
         other_students: { type: integer, description: Số học sinh khác dùng chung liên hệ này. Luôn là 0 với người chỉ xem lớp mình dạy }
+        access: { $ref: "#/components/schemas/GuardianAccess" }
+        invite_expires_at: { type: string, description: "Hạn của link mời khi access là INVITED, rỗng ở trạng thái khác" }
+        account_name: { type: string, description: "Tên trên tài khoản đang được xem em này, rỗng khi access khác ACTIVE" }
+    GuardianAccess:
+      type: string
+      enum: [NONE, INVITED, EXPIRED, ACTIVE, REVOKED]
+      description: Quyền xem một học sinh của tài khoản phụ huynh. EXPIRED là link mời hết hạn. Chỉ ACTIVE mới xem được
+    CreatedGuardianInvitation:
+      type: object
+      required: [link, expires_at, students]
+      properties:
+        link: { type: string }
+        expires_at: { type: string, format: date-time }
+        students: { type: array, items: { type: string }, description: Tên các em mà link này cho xem }
+    GuardianInvitationPreview:
+      type: object
+      required: [organization_name]
+      properties:
+        organization_name: { type: string }
+    AcceptGuardianInvitationRequest:
+      type: object
+      required: [token, contact]
+      properties:
+        token: { $ref: "#/components/schemas/Token" }
+        contact: { type: string, maxLength: 254, description: Số điện thoại hoặc email của phụ huynh mà trung tâm đang lưu. Không khớp thì trả contact_mismatch }
+    Child:
+      type: object
+      required: [student_id, full_name]
+      properties:
+        student_id: { type: string, format: uuid }
+        full_name: { type: string }
+    ChildPlace:
+      type: object
+      required: [organization_id, organization_name, suspended, students]
+      properties:
+        organization_id: { type: string, format: uuid }
+        organization_name: { type: string }
+        suspended: { type: boolean, description: "Trung tâm đang bị tạm khóa nên không xem được, students rỗng" }
+        students: { type: array, items: { $ref: "#/components/schemas/Child" } }
+    ChildList:
+      type: object
+      required: [places]
+      properties:
+        places: { type: array, items: { $ref: "#/components/schemas/ChildPlace" } }
     StudentPage:
       type: object
       required: [students, total, missing_consent]
@@ -2128,6 +2292,30 @@ components:
         date: { $ref: "#/components/schemas/Date" }
         start_time: { $ref: "#/components/schemas/TimeOfDay" }
         status: { $ref: "#/components/schemas/AttendanceStatus" }
+    ChildSession:
+      type: object
+      description: Buổi học như phụ huynh thấy. Không có lý do hủy, người điểm danh hay học sinh khác
+      required: [id, class_name, date, start_time, duration_minutes, planned_date, canceled, attendance, makeup, makeup_for]
+      properties:
+        id: { type: string, format: uuid }
+        class_name: { type: string }
+        date: { $ref: "#/components/schemas/Date" }
+        start_time: { $ref: "#/components/schemas/TimeOfDay" }
+        duration_minutes: { type: integer }
+        planned_date: { type: string, format: date, description: Ngày gốc theo lịch. Khác date là buổi đã dời sang ngày khác }
+        canceled: { type: boolean }
+        attendance: { $ref: "#/components/schemas/AttendanceStatus" }
+        makeup:
+          description: Buổi em học bù cho buổi này
+          oneOf: [{ $ref: "#/components/schemas/Makeup" }, { type: "null" }]
+        makeup_for:
+          description: Buổi này là buổi học bù cho buổi nêu ở đây
+          oneOf: [{ $ref: "#/components/schemas/MissedLesson" }, { type: "null" }]
+    ChildSessionList:
+      type: object
+      required: [sessions]
+      properties:
+        sessions: { type: array, items: { $ref: "#/components/schemas/ChildSession" } }
     BookMakeupRequest:
       type: object
       required: [session_id, replaces]
@@ -2682,3 +2870,52 @@ components:
       required: [revision]
       properties:
         revision: { type: string }
+    ChildStatement:
+      type: object
+      required: [id, ref_code, due_on, overdue, owed, items, qr_png]
+      properties:
+        id: { type: string, format: uuid }
+        ref_code: { type: string, description: Nội dung chuyển khoản }
+        due_on: { $ref: "#/components/schemas/Date" }
+        overdue: { type: integer, description: Phần đã quá hạn }
+        owed: { type: integer, description: "Còn phải đóng của phiếu lúc này, cũng là số tiền trong mã QR" }
+        items:
+          type: array
+          items:
+            type: object
+            required: [name, amount]
+            properties:
+              name: { type: string }
+              amount: { type: integer }
+        qr_png: { type: string, contentEncoding: base64, contentMediaType: image/png, description: Rỗng khi trung tâm chưa có tài khoản nhận tiền }
+    ChildPayment:
+      type: object
+      required: [id, amount, method, status, received_on, ref_code]
+      properties:
+        id: { type: string, format: uuid }
+        amount: { type: integer }
+        method: { $ref: "#/components/schemas/PaymentMethod" }
+        status: { $ref: "#/components/schemas/PaymentStatus" }
+        received_on: { $ref: "#/components/schemas/Date" }
+        ref_code: { type: string }
+    ChildTuition:
+      type: object
+      description: Học phí như phụ huynh thấy. Không có lý do điều chỉnh, tên nhân viên hay ghi chú của trung tâm
+      required: [owed, overdue, credit, pending, account, statements, packages, payments]
+      properties:
+        owed: { type: integer, description: Tổng còn phải đóng của các phiếu bên dưới }
+        overdue: { type: integer }
+        credit: { type: integer, description: Số dư của em ở trung tâm }
+        pending: { type: integer, description: "Tiền đã ghi, đang chờ trung tâm xác nhận nên chưa trừ vào owed" }
+        account: { oneOf: [{ $ref: "#/components/schemas/PaymentAccount" }, { type: "null" }] }
+        statements: { type: array, items: { $ref: "#/components/schemas/ChildStatement" }, description: "Phiếu còn phải đóng, đến hạn sớm nhất trước" }
+        packages:
+          type: array
+          description: Gói buổi trả trước của các lớp em đang học
+          items:
+            type: object
+            required: [class_name, sessions_left]
+            properties:
+              class_name: { type: string }
+              sessions_left: { type: integer, description: Số âm là đã học vượt gói }
+        payments: { type: array, items: { $ref: "#/components/schemas/ChildPayment" }, description: "Mới nhất trước, không gồm khoản trung tâm ghi nhầm rồi bỏ" }

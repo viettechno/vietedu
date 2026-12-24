@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -31,6 +32,12 @@ type guardian struct {
 	Phone         string    `json:"phone"`
 	Email         string    `json:"email"`
 	OtherStudents int       `json:"other_students"`
+
+	Access          string `json:"access"`
+	InviteExpiresAt string `json:"invite_expires_at"`
+	AccountName     string `json:"account_name"`
+
+	account *uuid.UUID
 }
 
 // attachGuardians fills in the guardians of students. Only a member who sees
@@ -44,7 +51,9 @@ func attachGuardians(ctx context.Context, tx pgx.Tx, member identity.Member, stu
 	rows, err := tx.Query(ctx, `
 		SELECT l.student_id, g.id, g.full_name, l.relation, coalesce(g.phone, ''), coalesce(g.email, ''),
 			CASE WHEN $3 THEN (SELECT count(*) - 1 FROM learning.guardian_links o
-				WHERE o.organization_id = l.organization_id AND o.guardian_id = l.guardian_id) ELSE 0 END
+				WHERE o.organization_id = l.organization_id AND o.guardian_id = l.guardian_id) ELSE 0 END,
+			CASE WHEN l.access_status = 'INVITED' AND l.invite_expires_at <= now() THEN 'EXPIRED' ELSE l.access_status END,
+			l.invite_expires_at, CASE WHEN l.access_status = 'ACTIVE' THEN l.user_id END
 		FROM learning.guardian_links l
 		JOIN learning.guardians g ON g.organization_id = l.organization_id AND g.id = l.guardian_id
 		WHERE l.organization_id = $1 AND l.student_id = ANY ($2) ORDER BY l.id`,
@@ -56,16 +65,40 @@ func attachGuardians(ctx context.Context, tx pgx.Tx, member identity.Member, stu
 	var (
 		studentID uuid.UUID
 		g         guardian
+		expires   *time.Time
+		accounts  []uuid.UUID
 	)
 
 	if _, err := pgx.ForEachRow(rows,
-		[]any{&studentID, &g.ID, &g.FullName, &g.Relation, &g.Phone, &g.Email, &g.OtherStudents}, func() error {
+		[]any{&studentID, &g.ID, &g.FullName, &g.Relation, &g.Phone, &g.Email, &g.OtherStudents, &g.Access, &expires, &g.account}, func() error {
+			g.InviteExpiresAt = ""
+			if g.Access == accessInvited {
+				g.InviteExpiresAt = expires.UTC().Format(time.RFC3339)
+			}
+
+			if g.account != nil {
+				accounts = append(accounts, *g.account)
+			}
+
 			found := &students[index[studentID]]
 			found.Guardians = append(found.Guardians, g)
 
 			return nil
 		}); err != nil {
 		return fmt.Errorf("read guardians: %w", err)
+	}
+
+	names, err := identity.DisplayNames(ctx, tx, accounts)
+	if err != nil {
+		return err
+	}
+
+	for _, found := range students {
+		for i, g := range found.Guardians {
+			if g.account != nil {
+				found.Guardians[i].AccountName = names[*g.account]
+			}
+		}
 	}
 
 	return nil

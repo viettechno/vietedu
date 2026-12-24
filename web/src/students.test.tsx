@@ -10,6 +10,7 @@ const manager = {
 const signedIn = { 'GET /v1/me': [[200, me(manager as typeof center)]] } satisfies Parameters<typeof serve>[0]
 const api = '/v1/organizations/c1'
 
+const noAccess = { access: 'NONE', invite_expires_at: '', account_name: '' } as const
 const an: Student = {
   id: 's1',
   code: 'HS0001',
@@ -19,8 +20,16 @@ const an: Student = {
   archived: false,
   consent: 'PENDING',
   guardians: [
-    { id: 'g1', full_name: 'Hoa', relation: 'MOTHER', phone: '0912345678', email: '', other_students: 1 },
-    { id: 'g2', full_name: 'Bà Sáu', relation: 'OTHER', phone: '0900000001', email: '', other_students: 0 },
+    { id: 'g1', full_name: 'Hoa', relation: 'MOTHER', phone: '0912345678', email: '', other_students: 1, ...noAccess },
+    {
+      id: 'g2',
+      full_name: 'Bà Sáu',
+      relation: 'OTHER',
+      phone: '0900000001',
+      email: '',
+      other_students: 0,
+      ...noAccess,
+    },
   ],
   consents: [],
   enrollments: [],

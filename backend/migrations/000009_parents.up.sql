@@ -1,0 +1,22 @@
+-- Tài khoản phụ huynh: trung tâm gửi link mời, phụ huynh nhận bằng tài khoản của mình.
+
+-- Một link dùng cho mọi con của cùng một liên hệ, nên nhiều dòng có chung token.
+-- Nhận hoặc hủy link thì token bị xóa khỏi các dòng đó.
+ALTER TABLE learning.guardian_links DROP CONSTRAINT guardian_links_invite_token_hash_key;
+CREATE INDEX guardian_links_invite ON learning.guardian_links (invite_token_hash) WHERE invite_token_hash IS NOT NULL;
+
+-- Người mở link chưa thuộc tổ chức nào, nên chỉ hàm này được tìm link mời bằng token, như identity.find_invitation.
+-- Hàm chỉ cho biết tên trung tâm: chưa biết ai đang mở link thì không trả về gì về học sinh.
+DO $$ BEGIN
+  EXECUTE format('CREATE POLICY find_by_token ON learning.guardian_links FOR SELECT TO %I USING (true)', current_user);
+END $$;
+CREATE FUNCTION learning.find_guardian_invitation(token bytea)
+  RETURNS TABLE (organization_id uuid, organization_name text)
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT DISTINCT o.id, o.name
+  FROM learning.guardian_links l JOIN identity.organizations o ON o.id = l.organization_id
+  WHERE l.invite_token_hash = token AND l.access_status = 'INVITED' AND l.invite_expires_at > now()
+    AND o.suspended_at IS NULL
+$$;
+REVOKE ALL ON FUNCTION learning.find_guardian_invitation(bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION learning.find_guardian_invitation(bytea) TO vietedu_app;

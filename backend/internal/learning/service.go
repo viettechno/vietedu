@@ -50,6 +50,7 @@ var (
 // Accounts is what this module needs from the identity service.
 type Accounts interface {
 	SignedIn(next identity.Handler) identity.Handler
+	NewLink(path string) (link string, hash []byte)
 }
 
 // Options is what the service needs from outside.
@@ -68,6 +69,8 @@ type Service struct {
 	Options
 
 	uploads *ratelimit.Limiter // per user
+	lookups *ratelimit.Limiter // per IP
+	accepts *ratelimit.Limiter // per user, and per link
 	// reading holds one token per file being read, which bounds memory.
 	reading chan struct{}
 }
@@ -81,6 +84,8 @@ func New(options Options) *Service {
 	return &Service{
 		Options: options,
 		uploads: ratelimit.New(uploadsPerHour, time.Hour, options.Now),
+		lookups: ratelimit.New(lookupsPerHour, time.Hour, options.Now),
+		accepts: ratelimit.New(acceptsPerHour, time.Hour, options.Now),
 		reading: make(chan struct{}, filesAtOnce),
 	}
 }
@@ -105,6 +110,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST "+student+"/guardians", s.handleAddGuardian)
 	handle("PATCH "+student+"/guardians/{guardianId}", s.handleUpdateGuardian)
 	handle("DELETE "+student+"/guardians/{guardianId}", s.handleRemoveGuardian)
+	handle("POST "+student+"/guardians/{guardianId}/invitation", s.handleInviteGuardian)
+	handle("DELETE "+student+"/guardians/{guardianId}/access", s.handleRevokeAccess)
 	handle("POST "+student+"/consents", s.handleRecordConsent)
 	handle("GET "+org+"/consent-form", s.handleConsentForm)
 	handle("GET /v1/student-import-template", s.handleImportTemplate)
@@ -127,6 +134,10 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST "+session+"/attendance", s.handleMarkAttendance)
 	handle("PUT "+session+"/attendance/{studentId}/makeup", s.handleBookMakeup)
 	handle("DELETE "+session+"/attendance/{studentId}/makeup", s.handleCancelMakeup)
+	mux.Handle("POST /v1/guardian-invitations/lookup", httpapi.Handle(s.Logger, s.handleLookupGuardianInvitation))
+	handle("POST /v1/guardian-invitations/accept", s.handleAcceptGuardianInvitation)
+	handle("GET /v1/children", s.handleListChildren)
+	handle("GET "+org+"/children/{studentId}/sessions", s.handleListChildSessions)
 }
 
 // inOrg runs fn in a transaction of the organization in the path, if the

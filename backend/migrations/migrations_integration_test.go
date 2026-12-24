@@ -21,6 +21,9 @@ var schemaChecks []byte
 //go:embed testdata/consent_rollback_seed.sql
 var consentRollbackSeed []byte
 
+//go:embed testdata/parents_rollback_seed.sql
+var parentsRollbackSeed []byte
+
 //go:embed testdata/internal_staff_checks.sql
 var internalStaffChecks []byte
 
@@ -44,38 +47,55 @@ func TestMigrationsAreReversible(t *testing.T) {
 	require.NoError(t, db.MigrateUp(pg.OwnerURL()))
 }
 
+// rollBackAndForth fills a database with seed, then takes a migration back and
+// runs it again as a schema owner that row-level security applies to.
+func rollBackAndForth(t *testing.T, seed []byte, migration string) *pgx.Conn {
+	t.Helper()
+
+	pg := pgtest.StartMigrated(t)
+	conn := pg.Owner(t)
+
+	pg.Psql(t, seed)
+
+	down, err := migrations.FS.ReadFile(migration + ".down.sql")
+	require.NoError(t, err)
+	up, err := migrations.FS.ReadFile(migration + ".up.sql")
+	require.NoError(t, err)
+
+	for _, sql := range []string{`SET ROLE plain_owner`, string(down), string(up), `RESET ROLE`} {
+		_, err := conn.Exec(t.Context(), sql)
+		require.NoError(t, err)
+	}
+
+	return conn
+}
+
 // Rolling migration 4 back and forth must work with consents already recorded.
 func TestConsentsSurviveARollback(t *testing.T) {
 	t.Parallel()
 
-	pg := pgtest.StartMigrated(t)
-	conn := pg.Owner(t)
-	run := func(sql string) {
-		t.Helper()
-
-		_, err := conn.Exec(t.Context(), sql)
-		require.NoError(t, err)
-	}
-	script := func(name string) string {
-		t.Helper()
-
-		text, err := migrations.FS.ReadFile(name)
-		require.NoError(t, err)
-
-		return string(text)
-	}
-
-	pg.Psql(t, consentRollbackSeed)
-	run(`SET ROLE plain_owner`)
-	run(script("000004_students.down.sql"))
-	run(script("000004_students.up.sql"))
-	run(`RESET ROLE`)
+	conn := rollBackAndForth(t, consentRollbackSeed, "000004_students")
 
 	var name, relation string
 
 	require.NoError(t, conn.QueryRow(t.Context(), `SELECT guardian_name, relation FROM learning.consent_records`).
 		Scan(&name, &relation))
 	assert.Equal(t, "Hoa MOTHER", name+" "+relation)
+}
+
+// Rolling migration 9 back withdraws the links that wait, which siblings may
+// share, and keeps the access that parents have.
+func TestParentsSurviveARollback(t *testing.T) {
+	t.Parallel()
+
+	conn := rollBackAndForth(t, parentsRollbackSeed, "000009_parents")
+
+	rows, err := conn.Query(t.Context(), `SELECT access_status FROM learning.guardian_links ORDER BY id`)
+	require.NoError(t, err)
+
+	access, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	assert.Equal(t, []string{"NONE", "NONE", "ACTIVE"}, access)
 }
 
 // A policy open to every role would also apply to vietedu_ops, which could then

@@ -240,6 +240,21 @@ Module `finance` (tài khoản nhận tiền, thanh toán) và `notify` (soạn 
 - **Số dư** không tự trừ. Màn hình của em có nút dùng số dư để trả các khoản còn nợ.
 - **Chưa có:** hoàn tiền mặt, nhập sao kê, gửi tin tự động.
 
+### Tài khoản phụ huynh
+
+Module `learning` (mời, quyền xem, lịch, điểm danh) và `finance` (học phí), migration `000009_parents`. Các điểm dưới đây là đề xuất, trừ phần PRD ghi là đã chốt.
+
+- **Tài khoản:** phụ huynh dùng tài khoản như mọi người, đăng nhập và lấy lại mật khẩu bằng email, và không thuộc trung tâm nào. Quyền xem nằm ở từng dòng `learning.guardian_links` có `access_status = 'ACTIVE'`, tức là theo từng em. Một người vừa là giáo viên vừa là phụ huynh thì dùng chung một tài khoản.
+- **Mời:** người có `student.manage` (chủ, quản trị, lễ tân) tạo link dùng một lần, hạn 7 ngày, rồi tự gửi qua Zalo. Hệ thống không gửi email. Link chỉ hiện một lần; tạo link mới thì link cũ hết tác dụng.
+- **Anh chị em** dùng chung một liên hệ thì chung một link, và màn hình nêu tên các em. Link không kèm em đã lưu trữ hoặc em từng bị thu hồi quyền xem; muốn mời lại thì mời từ hồ sơ em đó.
+- **Nhận link:** phải đăng nhập và nhập đúng số điện thoại hoặc email trung tâm đang lưu, vì link có thể bị chuyển tiếp. Đây là so khớp, chưa phải gửi mã xác minh. Mỗi tài khoản và mỗi link được thử 10 lần một giờ. Người mở link chỉ biết tên trung tâm, chưa thấy gì về học sinh.
+- **Thu hồi** chỉ áp dụng cho em đang mở. Hủy một link đang chờ thì hủy cho mọi em trên link đó. Xóa liên hệ thì mất luôn quyền xem. Mỗi yêu cầu của phụ huynh gọi `learning.AuthorizeGuardian` trước tiên, nên thu hồi có hiệu lực ngay (PAR-04). Người không có quyền nhận `not_found`, không biết em đó có tồn tại hay không.
+- **Phụ huynh xem được:** lịch, buổi nghỉ, điểm danh, học bù; phiếu còn phải đóng kèm mã QR, số dư, khoản chờ xác nhận, số buổi còn lại của gói và các lần đóng tiền. Kiểu dữ liệu trả về được khai báo riêng, không dùng lại kiểu của nhân viên.
+- **Phụ huynh không thấy:** lý do nghỉ hay điều chỉnh, tên nhân viên và giáo viên, nhật ký nhắc phí, trạng thái đồng ý, học sinh khác, và khoản ghi nhầm đã bỏ.
+- **Em đã lưu trữ** vẫn xem được cho tới khi trung tâm thu hồi. Trung tâm bị tạm khóa thì phụ huynh cũng không xem được.
+- **Giới hạn đã biết:** nhân viên có quyền mời và biết liên hệ thì có thể tự nhận link. Nhật ký ghi ai mời, ai nhận; hồ sơ hiện tên tài khoản đang xem.
+- **Chưa có:** phụ huynh tự xin liên kết, xem lại phiếu đã đóng đủ, đồng ý ngay trong tài khoản, gửi lời mời tự động, xem số buổi bảo lưu.
+
 ### Tiền và số buổi
 
 - Tiền là số nguyên VND.

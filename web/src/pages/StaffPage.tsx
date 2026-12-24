@@ -10,16 +10,13 @@ import {
   type StaffMember,
   type StaffRole,
 } from '../api/client'
+import { moment } from '../lib/dates'
 import { onSubmit } from '../lib/forms'
 import { useOrganization } from '../lib/organization'
 import { roleHints, roleNames } from '../lib/roles'
 import { Button, ErrorNote, Field, Loading, LoadError, Notice, Page, Select, TextLink } from '../ui'
+import { ShareLink } from '../ui/ShareLink'
 
-const moment = new Intl.DateTimeFormat('vi-VN', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-  timeZone: 'Asia/Ho_Chi_Minh',
-})
 const card = 'space-y-3 rounded-xl border border-slate-300 p-4'
 
 export function StaffPage() {
@@ -126,19 +123,7 @@ function InviteForm({ organizationId, roles }: { organizationId: string; roles: 
 }
 
 function CreatedCard({ created, done }: { created: CreatedInvitation; done: () => void }) {
-  const [copied, setCopied] = useState(false)
   const { email, role, expires_at } = created.invitation
-  const canShare = typeof navigator.share === 'function'
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(created.link)
-      setCopied(true)
-    } catch {
-      // No permission, or plain HTTP: the link is selected on focus, to copy by hand.
-      document.getElementById('invite-link')?.focus()
-    }
-  }
 
   return (
     <section className={card}>
@@ -148,27 +133,7 @@ function CreatedCard({ created, done }: { created: CreatedInvitation; done: () =
         .{created.email_queued ? ' Hệ thống cũng đang gửi link qua email.' : ' Hãy tự gửi, ví dụ qua Zalo.'} Link chỉ
         hiện một lần.
       </p>
-      <input
-        id="invite-link"
-        readOnly
-        aria-label="Link lời mời"
-        value={created.link}
-        onFocus={(event) => event.target.select()}
-        className="block min-h-11 w-full rounded-lg border border-slate-400 bg-slate-100 px-3"
-      />
-      <Button className="w-full" onClick={() => void copy()}>
-        {copied ? 'Đã sao chép' : 'Sao chép link'}
-      </Button>
-      {canShare && (
-        <Button
-          look="plain"
-          className="w-full"
-          // Rejects when the person closes the share sheet, which is fine.
-          onClick={() => void navigator.share({ url: created.link }).catch(() => undefined)}
-        >
-          Chia sẻ
-        </Button>
-      )}
+      <ShareLink label="Link lời mời" link={created.link} />
       <Button look="plain" className="w-full" onClick={done}>
         Mời người khác
       </Button>

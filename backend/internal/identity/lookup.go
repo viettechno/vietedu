@@ -30,6 +30,22 @@ func OrganizationName(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (string, 
 	return name, nil
 }
 
+// CheckOpen refuses with ErrSuspended if VietClass has suspended the
+// organization. Authorize does so for members; this is for everyone else.
+func CheckOpen(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) error {
+	var suspended bool
+	if err := tx.QueryRow(ctx,
+		`SELECT suspended_at IS NOT NULL FROM identity.organizations WHERE id = $1`, orgID).Scan(&suspended); err != nil {
+		return fmt.Errorf("read organization: %w", err)
+	}
+
+	if suspended {
+		return ErrSuspended
+	}
+
+	return nil
+}
+
 // DisplayNames returns the names of users, for showing who did something. Pass
 // only IDs that the organization's own records hold.
 func DisplayNames(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]string, error) {

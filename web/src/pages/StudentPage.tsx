@@ -39,6 +39,7 @@ import {
   Select,
   TextLink,
 } from '../ui'
+import { GuardianAccount } from '../ui/GuardianAccount'
 import { StudentFields } from '../ui/StudentFields'
 import { ConsentBadge, GuardianFields } from '../ui/students'
 
@@ -118,6 +119,7 @@ export function StudentPage() {
                 </a>
               )}
               {guardian.email && <p className="wrap-anywhere">{guardian.email}</p>}
+              <GuardianAccount studentId={student.id} guardian={guardian} canManage={canManage} />
               {canManage && (
                 <Button look="plain" onClick={() => setEditing(guardian)}>
                   Sửa liên hệ

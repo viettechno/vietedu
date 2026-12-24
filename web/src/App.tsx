@@ -1,8 +1,10 @@
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useLogout, useMe } from './api/session'
+import { AcceptGuardianInvitationPage } from './pages/AcceptGuardianInvitationPage'
 import { AcceptInvitationPage } from './pages/AcceptInvitationPage'
 import { AttendancePage } from './pages/AttendancePage'
 import { CalendarPage } from './pages/CalendarPage'
+import { ChildCalendarPage, ChildLayout, ChildTuitionPage } from './pages/ChildPages'
 import { ClassesPage } from './pages/ClassesPage'
 import { ClassTuitionPage } from './pages/ClassTuitionPage'
 import { ClassPage } from './pages/ClassPage'
@@ -42,9 +44,14 @@ export function App() {
           <Route path="/dat-lai-mat-khau" element={<ResetPasswordPage />} />
           <Route path="/xac-minh-email" element={<VerifyEmailPage />} />
           <Route path="/loi-moi" element={<AcceptInvitationPage />} />
+          <Route path="/loi-moi-phu-huynh" element={<AcceptGuardianInvitationPage />} />
           <Route element={<SignedIn />}>
             <Route path="/" element={<HomePage />} />
             <Route path="/tao-moi" element={<NewOrganizationPage />} />
+            <Route path="/con/:organizationId/:studentId" element={<ChildLayout />}>
+              <Route index element={<ChildCalendarPage />} />
+              <Route path="hoc-phi" element={<ChildTuitionPage />} />
+            </Route>
             <Route path="/noi-day/:organizationId" element={<OrganizationLayout />}>
               <Route index element={<OrganizationPage />} />
               <Route path="nhan-vien" element={<StaffPage />} />

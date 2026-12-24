@@ -21,6 +21,7 @@ import {
   TextLink,
 } from '../ui'
 import { SessionTimeFields } from '../ui/classes'
+import { WeekPicker } from '../ui/WeekPicker'
 
 export function CalendarPage() {
   const { organization_id: id, permissions } = useOrganization()
@@ -53,22 +54,7 @@ export function CalendarPage() {
   return (
     <Page title="Lịch học">
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <Button look="plain" aria-label="Tuần trước" onClick={() => go(addDays(monday, -7), classId)}>
-            ‹
-          </Button>
-          <p className="text-center font-medium" aria-live="polite">
-            {showDate(monday).slice(0, 5)} đến {showDate(sunday)}
-          </p>
-          <Button look="plain" aria-label="Tuần sau" onClick={() => go(addDays(monday, 7), classId)}>
-            ›
-          </Button>
-        </div>
-        {monday !== mondayOf(today()) && (
-          <Button look="plain" className="w-full" onClick={() => go(mondayOf(today()), classId)}>
-            Về tuần này
-          </Button>
-        )}
+        <WeekPicker monday={monday} go={(week) => go(week, classId)} />
         <Select label="Lớp" id="class" value={classId} onChange={(event) => go(monday, event.target.value)}>
           <option value="">Mọi lớp</option>
           {/* The class can have ended, or the list may not be here yet. */}

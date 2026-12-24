@@ -65,6 +65,12 @@ export type Payment = Schemas['Payment']
 export type PaymentMethod = Schemas['PaymentMethod']
 export type PaymentStatus = Schemas['PaymentStatus']
 export type StudentPayments = Schemas['StudentPayments']
+export type GuardianAccess = Schemas['GuardianAccess']
+export type CreatedGuardianInvitation = Schemas['CreatedGuardianInvitation']
+export type ChildPlace = Schemas['ChildPlace']
+export type ChildSession = Schemas['ChildSession']
+export type ChildStatement = Schemas['ChildStatement']
+export type ChildTuition = Schemas['ChildTuition']
 export type PaymentDecision = Schemas['DecidePaymentRequest']['action']
 
 /** The server answered with an error status. */
@@ -172,6 +178,10 @@ export const updateGuardian = (id: string, studentId: string, guardianId: string
   send<Student>('PATCH', `${student(id, studentId)}/guardians/${guardianId}`, body)
 export const removeGuardian = (id: string, studentId: string, guardianId: string) =>
   send<Student>('DELETE', `${student(id, studentId)}/guardians/${guardianId}`)
+export const inviteGuardian = (id: string, studentId: string, guardianId: string) =>
+  send<CreatedGuardianInvitation>('POST', `${student(id, studentId)}/guardians/${guardianId}/invitation`)
+export const revokeGuardianAccess = (id: string, studentId: string, guardianId: string) =>
+  send<Student>('DELETE', `${student(id, studentId)}/guardians/${guardianId}/access`)
 export const recordConsent = (id: string, studentId: string, body: Body<'recordConsent'>) =>
   send<Student>('POST', `${student(id, studentId)}/consents`, body)
 export const getConsentForm = (id: string, signal?: AbortSignal) =>
@@ -302,3 +312,28 @@ export const getStudentPayments = (id: string, studentId: string, signal?: Abort
   send<StudentPayments>('GET', `${student(id, studentId)}/payments`, undefined, signal)
 export const spendCredit = (id: string, studentId: string, body: Body<'useCredit'>) =>
   send<StudentPayments>('POST', `${student(id, studentId)}/credit-use`, body)
+
+export const lookupGuardianInvitation = (body: Body<'lookupGuardianInvitation'>, signal?: AbortSignal) =>
+  send<Schemas['GuardianInvitationPreview']>('POST', '/v1/guardian-invitations/lookup', body, signal)
+export const acceptGuardianInvitation = (body: Body<'acceptGuardianInvitation'>) =>
+  send('POST', '/v1/guardian-invitations/accept', body)
+export const listChildren = async (signal?: AbortSignal) =>
+  (await send<Schemas['ChildList']>('GET', '/v1/children', undefined, signal)).places
+const child = (id: string, studentId: string) => `${organization(id)}/children/${encodeURIComponent(studentId)}`
+export const listChildSessions = async (
+  id: string,
+  studentId: string,
+  from: string,
+  to: string,
+  signal?: AbortSignal,
+) =>
+  (
+    await send<Schemas['ChildSessionList']>(
+      'GET',
+      `${child(id, studentId)}/sessions?${new URLSearchParams({ from, to })}`,
+      undefined,
+      signal,
+    )
+  ).sessions
+export const getChildTuition = (id: string, studentId: string, signal?: AbortSignal) =>
+  send<ChildTuition>('GET', `${child(id, studentId)}/tuition`, undefined, signal)
