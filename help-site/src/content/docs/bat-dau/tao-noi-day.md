@@ -14,7 +14,7 @@ Sau khi tạo tài khoản, bạn chọn một trong hai:
 Điền tên rồi bấm **Tạo**. Phụ huynh sẽ thấy tên này trong mẫu xin đồng ý, nên hãy ghi tên họ nhận ra.
 
 ![Chọn Trung tâm hoặc Giáo viên tự do, rồi điền tên](../../../assets/bat-dau/tao-noi-day/01-chon-cach-day.png)
-![Trang chính của trung tâm với các mục Lịch học, Lớp học, Học sinh, Thu tiền, Học phí, Nhân viên và Cài đặt](../../../assets/bat-dau/tao-noi-day/02-trang-chinh.png)
+![Trang chính của trung tâm với các mục Lịch học, Lớp học, Học sinh còn nợ buổi bù, Học sinh, Thu tiền, Học phí, Nhân viên và Cài đặt](../../../assets/bat-dau/tao-noi-day/02-trang-chinh.png)
 
 ## Trang chính
 
