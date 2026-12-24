@@ -5,6 +5,10 @@
 ALTER TABLE learning.guardian_links DROP CONSTRAINT guardian_links_invite_token_hash_key;
 CREATE INDEX guardian_links_invite ON learning.guardian_links (invite_token_hash) WHERE invite_token_hash IS NOT NULL;
 
+-- Lần gần nhất bị thu hồi quyền xem. Còn giá trị khi mời lại mà chưa ai nhận: hủy link mời thì trở về REVOKED,
+-- để link mời của anh chị em không lặng lẽ trả lại quyền xem em này.
+ALTER TABLE learning.guardian_links ADD COLUMN access_revoked_at timestamptz;
+
 -- Người mở link chưa thuộc tổ chức nào, nên chỉ hàm này được tìm link mời bằng token, như identity.find_invitation.
 -- Hàm chỉ cho biết tên trung tâm: chưa biết ai đang mở link thì không trả về gì về học sinh.
 DO $$ BEGIN

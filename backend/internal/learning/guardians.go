@@ -320,6 +320,11 @@ func removeGuardian(ctx context.Context, tx pgx.Tx, orgID, studentID, id uuid.UU
 		return errLastGuardian
 	}
 
+	// The account may see the student through another contact as well.
+	if err := endAccount(ctx, tx, orgID, studentID, id); err != nil {
+		return err
+	}
+
 	if _, err := tx.Exec(ctx, `
 		DELETE FROM learning.guardian_links WHERE organization_id = $1 AND student_id = $2 AND guardian_id = $3`,
 		orgID, studentID, id); err != nil {

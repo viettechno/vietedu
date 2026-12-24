@@ -292,6 +292,12 @@ function EditGuardian({ student, guardian, close }: { student: Student; guardian
           các em đó.
         </p>
       )}
+      {guardian?.access === 'ACTIVE' && (
+        <p className="rounded-lg bg-amber-50 p-3 text-amber-950">
+          Tài khoản {guardian.account_name} đang xem được em này, và vẫn xem được sau khi bạn sửa. Nếu đổi sang người
+          khác, hãy thu hồi quyền xem rồi mời lại.
+        </p>
+      )}
       <form className="space-y-4" onSubmit={onSubmit((value) => save.mutate(readGuardian(value)))}>
         <GuardianFields guardian={guardian} error={save.error} />
         <ErrorNote error={save.error} fields={guardianFields} />

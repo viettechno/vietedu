@@ -21,10 +21,8 @@ import (
 // see hangs on the guardian_links whose access is ACTIVE, one for each child.
 
 const (
-	accessNone    = "NONE"
 	accessInvited = "INVITED"
 	accessActive  = "ACTIVE"
-	accessRevoked = "REVOKED"
 
 	guardianInviteLife = 7 * day
 	guardianInvitePath = "/loi-moi-phu-huynh"
@@ -141,28 +139,75 @@ func inviteGuardian(
 		return nil, httpapi.ErrConflict
 	}
 
-	rows, err := tx.Query(ctx, `
-		UPDATE learning.guardian_links l SET access_status = $4, invite_token_hash = $5, invite_expires_at = $6
+	// So that the link before this one ends for everyone, also for who is not on the new one.
+	if err := withdrawInvitation(ctx, tx, orgID, guardianID); err != nil {
+		return nil, err
+	}
+
+	return changeAccess(ctx, tx, "student.guardian_invite", `
+		UPDATE learning.guardian_links l SET access_status = 'INVITED', invite_token_hash = $4, invite_expires_at = $5
 		FROM learning.students v
 		WHERE l.organization_id = $1 AND l.guardian_id = $2 AND v.organization_id = l.organization_id AND v.id = l.student_id
-		  AND (l.student_id = $3 OR l.access_status = 'INVITED' OR (l.access_status = 'NONE' AND v.archived_at IS NULL))
-		RETURNING l.student_id`, orgID, guardianID, studentID, accessInvited, hash, expires)
+		  AND (l.student_id = $3 OR (l.access_status = 'NONE' AND v.archived_at IS NULL))
+		RETURNING l.student_id, l.guardian_id`, orgID, guardianID, studentID, hash, expires)
+}
+
+// changeAccess runs an update that returns the student and the guardian of each
+// link it changed, records all of them, and returns the students.
+func changeAccess(ctx context.Context, tx pgx.Tx, action, sql string, args ...any) ([]uuid.UUID, error) {
+	type link struct{ student, guardian uuid.UUID }
+
+	rows, err := tx.Query(ctx, sql, args...)
 	if err != nil {
-		return nil, fmt.Errorf("invite guardian: %w", err)
+		return nil, fmt.Errorf("change guardian access: %w", err)
 	}
 
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	links, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (link, error) {
+		var changed link
+
+		return changed, row.Scan(&changed.student, &changed.guardian)
+	})
 	if err != nil {
-		return nil, fmt.Errorf("invite guardian: %w", err)
+		return nil, fmt.Errorf("change guardian access: %w", err)
 	}
 
-	for _, id := range ids {
-		if err := guardianAudit(ctx, tx, "student.guardian_invite", id, guardianID); err != nil {
+	students := make([]uuid.UUID, len(links))
+
+	for i, changed := range links {
+		students[i] = changed.student
+
+		if err := guardianAudit(ctx, tx, action, changed.student, changed.guardian); err != nil {
 			return nil, err
 		}
 	}
 
-	return ids, nil
+	return students, nil
+}
+
+// withdrawInvitation ends the link that waits for a guardian, for every child on
+// it. A child whose access was taken away before goes back to that.
+func withdrawInvitation(ctx context.Context, tx pgx.Tx, orgID, guardianID uuid.UUID) error {
+	_, err := changeAccess(ctx, tx, "student.guardian_withdraw", `
+		UPDATE learning.guardian_links SET invite_token_hash = NULL, invite_expires_at = NULL,
+			access_status = CASE WHEN access_revoked_at IS NULL THEN 'NONE' ELSE 'REVOKED' END
+		WHERE organization_id = $1 AND guardian_id = $2 AND access_status = 'INVITED'
+		RETURNING student_id, guardian_id`, orgID, guardianID)
+
+	return err
+}
+
+// endAccount takes a student away from the account that a guardian uses. The
+// same account may have accepted the link of another contact of the student too,
+// so it ends for all of them.
+func endAccount(ctx context.Context, tx pgx.Tx, orgID, studentID, guardianID uuid.UUID) error {
+	_, err := changeAccess(ctx, tx, "student.guardian_revoke", `
+		UPDATE learning.guardian_links SET access_status = 'REVOKED', access_revoked_at = now(), user_id = NULL
+		WHERE organization_id = $1 AND student_id = $2 AND access_status = 'ACTIVE' AND user_id = (
+			SELECT user_id FROM learning.guardian_links
+			WHERE organization_id = $1 AND student_id = $2 AND guardian_id = $3 AND access_status = 'ACTIVE')
+		RETURNING student_id, guardian_id`, orgID, studentID, guardianID)
+
+	return err
 }
 
 func (s *Service) handleRevokeAccess(w http.ResponseWriter, r *http.Request) error {
@@ -190,22 +235,12 @@ func revokeAccess(ctx context.Context, tx pgx.Tx, orgID, studentID, guardianID u
 
 	switch access {
 	case accessActive:
-		_, err = tx.Exec(ctx, `
-			UPDATE learning.guardian_links SET access_status = $4, user_id = NULL
-			WHERE organization_id = $1 AND student_id = $2 AND guardian_id = $3`, orgID, studentID, guardianID, accessRevoked)
+		return endAccount(ctx, tx, orgID, studentID, guardianID)
 	case accessInvited:
-		_, err = tx.Exec(ctx, `
-			UPDATE learning.guardian_links SET access_status = $3, invite_token_hash = NULL, invite_expires_at = NULL
-			WHERE organization_id = $1 AND guardian_id = $2 AND access_status = 'INVITED'`, orgID, guardianID, accessNone)
+		return withdrawInvitation(ctx, tx, orgID, guardianID)
 	default:
 		return nil
 	}
-
-	if err != nil {
-		return fmt.Errorf("revoke guardian access: %w", err)
-	}
-
-	return guardianAudit(ctx, tx, "student.guardian_revoke", studentID, guardianID)
 }
 
 type guardianToken struct {
@@ -313,15 +348,12 @@ func (s *Service) acceptGuardianInvitation(
 	// Again, because the link was found before the lock.
 	const open = `l.organization_id = $1 AND l.invite_token_hash = $2 AND l.access_status = 'INVITED' AND l.invite_expires_at > $3`
 
-	var (
-		guardianID uuid.UUID
-		matches    bool
-	)
+	var matches bool
 
 	err := tx.QueryRow(ctx, `
-		SELECT g.id, coalesce(g.phone = $4, false) OR coalesce(lower(g.email) = $4, false) FROM learning.guardian_links l
+		SELECT coalesce(g.phone = $4, false) OR coalesce(lower(g.email) = $4, false) FROM learning.guardian_links l
 		JOIN learning.guardians g ON g.organization_id = l.organization_id AND g.id = l.guardian_id
-		WHERE `+open+` LIMIT 1`, orgID, hash, s.Now(), contact).Scan(&guardianID, &matches)
+		WHERE `+open+` LIMIT 1`, orgID, hash, s.Now(), contact).Scan(&matches)
 
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -332,25 +364,12 @@ func (s *Service) acceptGuardianInvitation(
 		return errContactMismatch
 	}
 
-	rows, err := tx.Query(ctx, `
-		UPDATE learning.guardian_links l SET access_status = 'ACTIVE', user_id = $4, invite_token_hash = NULL, invite_expires_at = NULL
-		WHERE `+open+` RETURNING l.student_id`, orgID, hash, s.Now(), userID)
-	if err != nil {
-		return fmt.Errorf("accept guardian invitation: %w", err)
-	}
+	_, err = changeAccess(ctx, tx, "student.guardian_accept", `
+		UPDATE learning.guardian_links l SET access_status = 'ACTIVE', user_id = $4,
+			invite_token_hash = NULL, invite_expires_at = NULL, access_revoked_at = NULL
+		WHERE `+open+` RETURNING l.student_id, l.guardian_id`, orgID, hash, s.Now(), userID)
 
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-	if err != nil {
-		return fmt.Errorf("accept guardian invitation: %w", err)
-	}
-
-	for _, id := range ids {
-		if err := guardianAudit(ctx, tx, "student.guardian_accept", id, guardianID); err != nil {
-			return err
-		}
-	}
-
-	return nil
+	return err
 }
 
 type child struct {

@@ -87,7 +87,7 @@ export function GuardianAccount({
       )}
       {confirming && (
         <>
-          <p>{guardian.full_name} sẽ không xem được em này nữa, ngay lập tức. Bạn có thể mời lại sau.</p>
+          <p>Tài khoản {guardian.account_name} sẽ không xem được em này nữa, ngay lập tức. Bạn có thể mời lại sau.</p>
           <div className="flex flex-wrap gap-3">
             <Button look="danger" busy={revoke.isPending} onClick={() => revoke.mutate()}>
               Thu hồi

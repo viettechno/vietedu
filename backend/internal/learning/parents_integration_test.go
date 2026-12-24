@@ -194,8 +194,74 @@ func TestGuardianOfSiblings(t *testing.T) {
 	assert.Equal(t, []any{"ACTIVE", "REVOKED"}, []any{p.access(an), p.access(binh)})
 	assert.Equal(t, []string{"chu: An"}, parent.children())
 
+	// Not even after a new invitation that was withdrawn.
+	_, names = p.invite(binh)
+	assert.Equal(t, list{"Bình"}, names)
+	p.must(http.StatusOK, http.MethodDelete, p.accessPath(binh, "access"), nil)
+	assert.Equal(t, "REVOKED", p.access(binh))
+
 	_, names = p.invite(chi)
 	assert.Equal(t, list{"Chi"}, names)
+}
+
+// A student who left does not come along because an old link had them.
+func TestNewLinkLeavesOutWhoLeft(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	students := []object{}
+
+	for _, name := range []string{"An", "Bình"} {
+		student := newStudent(name, "0911111111")
+		student["guardian"] = guardian("Mẹ", "0911111111")
+		students = append(students, p.add(student))
+	}
+
+	old, names := p.invite(students[0])
+	assert.Len(t, names, 2)
+	p.must(http.StatusOK, http.MethodPatch, p.path(students[1]), object{"archived": true})
+
+	_, names = p.invite(students[0])
+	assert.Equal(t, list{"An"}, names)
+	assert.Equal(t, "NONE", p.access(students[1]))
+	p.refused(http.StatusNotFound, "link_invalid", "", http.MethodPost, lookupPath, object{"token": old})
+
+	var recorded int
+
+	a.scan(&recorded, `SELECT count(*) FROM platform.audit_logs WHERE action = 'student.guardian_withdraw'`)
+	assert.Equal(t, 2, recorded, "one for each child on the link")
+}
+
+// PAR-04 for an account that accepted the links of both contacts of a student.
+func TestRevokingEndsTheWholeAccount(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+
+	for name, end := range map[string]func(student, contact object){
+		"revoke": func(student, contact object) {
+			p.must(http.StatusOK, http.MethodDelete, fmt.Sprintf("%s/guardians/%v/access", p.path(student), contact["id"]), nil)
+		},
+		"remove": func(student, contact object) {
+			p.must(http.StatusOK, http.MethodDelete, fmt.Sprintf("%s/guardians/%v", p.path(student), contact["id"]), nil)
+		},
+	} {
+		student := p.add(newStudent(name, "0911111111"))
+		both := items(p.must(http.StatusCreated, http.MethodPost, p.path(student)+"/guardians", guardian("Bố", "0922222222"))["guardians"])
+		parent := a.register(name)
+
+		for _, contact := range both {
+			token, _ := p.invite(object{"id": student["id"], "guardians": list{contact}})
+			parent.accept(token, fmt.Sprint(contact["phone"]))
+		}
+
+		assert.Equal(t, []string{"chu: " + name}, parent.children())
+		end(student, both[0])
+		assert.Empty(t, parent.children(), name)
+		parent.refused(http.StatusNotFound, "not_found", "", http.MethodGet, p.childSessions(student, 0, 6), nil)
+	}
 }
 
 // PAR-02 and PAR-04.

@@ -103,11 +103,16 @@ func TestChildSessionsLeft(t *testing.T) {
 	class := p.class("Toán", p.packages(100_000, 12))
 	an := p.student("An")
 	session := p.lesson(class, today())
-	p.enroll(class, days(0), an)
+	enrollment := p.enroll(class, days(0), an)["An"]
 	p.mark(session, an, "PRESENT")
 
-	left := items(p.parentOf(an, "me").child(an)["packages"])
+	parent := p.parentOf(an, "me")
+	left := items(parent.child(an)["packages"])
 	require.Len(t, left, 1)
 	assert.Equal(t, "Toán", left[0]["class_name"])
 	assert.EqualValues(t, 11, number(left[0]["sessions_left"]))
+
+	// Leaving at a later day: the package is in use until then.
+	p.withdraw(class, enrollment, days(7))
+	assert.Len(t, items(parent.child(an)["packages"]), 1)
 }

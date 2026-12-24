@@ -125,7 +125,8 @@ func (s *Service) readChild(ctx context.Context, tx pgx.Tx, orgID, studentID uui
 	}
 
 	for _, a := range accounts {
-		if a.Goes() && a.method() == methodPackage {
+		// Someone with a last day ahead still uses up the package until then.
+		if !a.Over && a.method() == methodPackage {
 			view.Packages = append(view.Packages, childPackage{a.ClassName, a.left()})
 		}
 	}
