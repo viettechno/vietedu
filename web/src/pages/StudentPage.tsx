@@ -296,8 +296,8 @@ function Consent({ student }: { student: Student }) {
       )}
       {(student.consent === 'DECLINED' || student.consent === 'WITHDRAWN') && (
         <p>
-          Phụ huynh không cho dùng dữ liệu của em. Hệ thống chưa tự ngừng, nên hãy trao đổi với phụ huynh trước khi dùng
-          tiếp.
+          Phụ huynh không cho dùng dữ liệu của em, nên hệ thống đã ngừng điểm danh mới cho em. Hãy trao đổi với phụ
+          huynh.
         </p>
       )}
       {latest && <ConsentLine record={latest} />}

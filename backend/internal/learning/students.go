@@ -59,12 +59,8 @@ type studentPage struct {
 // visibleStudents selects the students of organization $1 that a member may
 // see. $2 is NULL, or the membership of a teacher who sees only the classes
 // they teach. Row-level security does not tell members apart: this does.
-const visibleStudents = `(
-	SELECT s.*, coalesce((
-		SELECT c.decision FROM learning.consent_records c
-		JOIN learning.consent_forms f ON f.organization_id = c.organization_id AND f.id = c.form_id
-		WHERE c.organization_id = s.organization_id AND c.student_id = s.id AND f.purpose = '` + consentPurpose + `'
-		ORDER BY c.decided_at DESC, c.recorded_at DESC, c.id DESC LIMIT 1), 'PENDING') AS consent
+var visibleStudents = `(
+	SELECT s.*, ` + consentOf("s") + ` AS consent
 	FROM learning.students s
 	WHERE s.organization_id = $1 AND ($2::uuid IS NULL OR EXISTS (
 		SELECT FROM learning.enrollments e

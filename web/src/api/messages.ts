@@ -46,6 +46,9 @@ const messages: Record<ErrorCode, string> = {
   student_archived: 'Có em đã ngừng học. Hãy cho em học lại ở hồ sơ trước.',
   still_enrolled: 'Em còn đang ở trong lớp. Hãy cho em nghỉ các lớp đó trước.',
   date_out_of_order: 'Ngày này trước lần thay đổi gần nhất của em ở lớp.',
+  session_not_today: 'Chưa tới ngày học nên chưa điểm danh được.',
+  attendance_changed: 'Danh sách vừa có thay đổi và đã được tải lại. Kiểm tra lại rồi lưu nhé.',
+  consent_refused: 'Có em mà phụ huynh không cho dùng dữ liệu nên không điểm danh được. Danh sách đã được tải lại.',
   internal: 'Máy chủ gặp lỗi. Thử lại sau ít phút.',
 }
 

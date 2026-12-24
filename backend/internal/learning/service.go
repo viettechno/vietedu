@@ -61,8 +61,8 @@ type Options struct {
 	Now func() time.Time
 }
 
-// Service manages students, their guardians and consent, classes, lessons and
-// enrollments.
+// Service manages students, their guardians and consent, classes, lessons,
+// enrollments and attendance.
 type Service struct {
 	Options
 
@@ -122,6 +122,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET "+org+"/sessions", s.handleListSessions)
 	handle("PATCH "+session, s.handleMoveSession)
 	handle("POST "+session+"/cancel", s.handleCancelSession)
+	handle("GET "+session+"/attendance", s.handleGetAttendance)
+	handle("POST "+session+"/attendance", s.handleMarkAttendance)
 }
 
 // inOrg runs fn in a transaction of the organization in the path, if the

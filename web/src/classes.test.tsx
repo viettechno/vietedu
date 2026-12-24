@@ -57,6 +57,7 @@ const buoi: Session = {
   planned_date: '2026-12-22',
   status: 'SCHEDULED',
   cancel_reason: '',
+  unmarked: 0,
 }
 
 beforeEach(() => {

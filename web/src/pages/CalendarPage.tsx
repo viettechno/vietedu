@@ -7,7 +7,19 @@ import { addDays, isDate, mondayOf, showTime, weekdayNames, weekdayOf } from '..
 import { onSubmit } from '../lib/forms'
 import { useOrganization } from '../lib/organization'
 import { showDate, today } from '../lib/students'
-import { Button, Card, ErrorNote, Field, Loading, LoadError, Page, SaveButtons, Select, TextLink } from '../ui'
+import {
+  Button,
+  Card,
+  ErrorNote,
+  Field,
+  LinkButton,
+  Loading,
+  LoadError,
+  Page,
+  SaveButtons,
+  Select,
+  TextLink,
+} from '../ui'
 import { SessionTimeFields } from '../ui/classes'
 
 export function CalendarPage() {
@@ -103,9 +115,11 @@ export function CalendarPage() {
 }
 
 function SessionCard({ session, edit }: { session: Session; edit?: () => void }) {
-  const { organization_id: id } = useOrganization()
+  const { organization_id: id, permissions } = useOrganization()
   const canceled = session.status === 'CANCELLED'
   const time = showTime(session.start_time, session.duration_minutes)
+  const canMark = permissions.includes('attendance.mark_own')
+  const hasAttendance = !canceled && session.date <= today() && (canMark || permissions.includes('attendance.view'))
   return (
     <Card>
       <div>
@@ -124,6 +138,21 @@ function SessionCard({ session, edit }: { session: Session; edit?: () => void })
         <p className="text-sm">Dời từ {showDate(session.planned_date)}</p>
       )}
       {canceled && <p className="rounded-lg bg-red-50 p-3 break-words text-red-900">Đã hủy: {session.cancel_reason}</p>}
+      {session.unmarked > 0 ? (
+        <p className="rounded-lg bg-amber-50 p-3 text-amber-950">Còn {session.unmarked} em chưa điểm danh</p>
+      ) : (
+        session.status === 'COMPLETED' && <p className="text-sm text-teal-800">Đã điểm danh</p>
+      )}
+      {hasAttendance && (
+        <LinkButton
+          to={`/noi-day/${id}/lich/${session.id}/diem-danh`}
+          look={canMark && session.status === 'SCHEDULED' ? 'primary' : 'plain'}
+          className="w-full"
+          aria-label={`${canMark ? 'Điểm danh' : 'Xem điểm danh'}: ${session.class_name}, ${time}`}
+        >
+          {canMark ? 'Điểm danh' : 'Xem điểm danh'}
+        </LinkButton>
+      )}
       {edit && session.status === 'SCHEDULED' && (
         <Button look="plain" aria-label={`Dời hoặc hủy: ${session.class_name}, ${time}`} onClick={edit}>
           Dời hoặc hủy
