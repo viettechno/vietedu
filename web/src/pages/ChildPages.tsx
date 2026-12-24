@@ -215,7 +215,7 @@ export function ChildTuitionPage() {
         </section>
       )}
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Đã đóng</h2>
+        <h2 className="text-lg font-semibold">Các lần đóng tiền</h2>
         {payments.length === 0 && <p>Chưa có lần đóng nào.</p>}
         <ul className="space-y-3">
           {payments.map((payment) => (
