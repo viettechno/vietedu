@@ -30,6 +30,9 @@ Chưa xác minh thì vẫn dùng được, nhưng hãy làm sớm để lấy l�
 2. Nhập email rồi bấm **Gửi link đặt lại**.
 3. Mở link trong email, nhập mật khẩu mới và bấm **Đổi mật khẩu**.
 
+![Trang Quên mật khẩu với ô email](../../../assets/bat-dau/tai-khoan/03-quen-mat-khau.png)
+![Trang Đặt mật khẩu mới mở từ link trong email](../../../assets/bat-dau/tai-khoan/04-mat-khau-moi.png)
+
 Đổi xong, mọi thiết bị đang đăng nhập đều bị đăng xuất. Bạn đăng nhập lại bằng mật khẩu mới.
 
 ## Đăng xuất

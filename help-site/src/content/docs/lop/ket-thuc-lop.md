@@ -8,6 +8,8 @@ audience: ['Chủ', 'Quản trị', 'Lễ tân']
 2. Chọn **Ngày học cuối của lớp**. Ngày này không được ở tương lai.
 3. Bấm **Kết thúc lớp**.
 
+![Chọn ngày học cuối trước khi kết thúc lớp Toán 6A](../../../assets/lop/ket-thuc-lop/01-ket-thuc-lop.png)
+
 Mọi học sinh của lớp được ghi là học xong, và các buổi sau ngày cuối bị bỏ.
 
 :::caution
