@@ -19,7 +19,8 @@ export function siteLink(href, fromFile) {
   if (!existsSync(abs)) throw new Error(`${path.relative(repoRoot, fromFile)}: broken link ${href}`)
   const suffix = hash ? `#${hash}` : ''
   if (path.dirname(abs) === docsRoot && abs.endsWith('.md')) {
-    return `/${slug(path.basename(abs, '.md'))}/${suffix}`
+    const page = path.basename(abs, '.md')
+    return page === 'index' ? `/${suffix}` : `/${slug(page)}/${suffix}`
   }
   return `${github}/${path.relative(repoRoot, abs)}${suffix}`
 }
