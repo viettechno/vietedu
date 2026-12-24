@@ -1,0 +1,16 @@
+---
+title: Tài liệu VietEdu
+description: Yêu cầu sản phẩm, thiết kế kỹ thuật và phiên bản công nghệ của VietEdu.
+sidebar:
+  label: Trang đầu
+---
+
+# Tài liệu VietEdu
+
+Tài liệu nội bộ về sản phẩm, thiết kế kỹ thuật và kế hoạch.
+
+| Tài liệu | Nội dung |
+| --- | --- |
+| [PRD v1.2](prd-v1.2.md) | Khách hàng, phạm vi, quy tắc học phí, yêu cầu pháp lý và lộ trình |
+| [Thiết kế kỹ thuật](thiet-ke-ky-thuat.md) | Kiến trúc, database, phân quyền, hạ tầng và kế hoạch 4 tuần |
+| [Phiên bản công nghệ](phien-ban.md) | Phiên bản đang dùng của từng công nghệ |

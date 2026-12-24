@@ -1,3 +1,9 @@
+---
+title: Thiết kế kỹ thuật và kế hoạch 4 tuần VietClass
+sidebar:
+  label: Thiết kế kỹ thuật
+---
+
 # Thiết kế kỹ thuật và kế hoạch 4 tuần VietClass
 
 Bản chép ngày 24/12/2026 từ [Claude Docs](https://claude.ai/artifact/SxTZFB4r3Qqkn8LYrLeUbT).
