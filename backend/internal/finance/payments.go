@@ -75,6 +75,16 @@ type paymentFilter struct {
 
 // readPayments lists payments, the latest recorded first.
 func readPayments(ctx context.Context, tx pgx.Tx, member identity.Member, filter paymentFilter) ([]paymentView, error) {
+	views, err := listPayments(ctx, tx, member.OrganizationID, filter)
+	if err != nil {
+		return nil, err
+	}
+
+	return views, namePayments(ctx, tx, member, views)
+}
+
+// listPayments is readPayments without the names of students and staff.
+func listPayments(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, filter paymentFilter) ([]paymentView, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT p.id, p.student_id, p.amount, p.method, p.status, to_char(p.received_on, 'YYYY-MM-DD'), coalesce(s.ref_code, ''),
 			p.recorded_by, p.created_at, p.confirmed_by, p.closed_by, coalesce(p.closed_reason, '')
@@ -85,7 +95,7 @@ func readPayments(ctx context.Context, tx pgx.Tx, member identity.Member, filter
 			WHEN $3::uuid IS NOT NULL THEN p.student_id = $3
 			ELSE p.status = 'PENDING' OR p.id IN (
 				SELECT id FROM finance.payments WHERE organization_id = $1 ORDER BY created_at DESC, id DESC LIMIT $4) END
-		ORDER BY p.created_at DESC, p.id DESC`, member.OrganizationID, filter.ids, filter.student, recentPayments)
+		ORDER BY p.created_at DESC, p.id DESC`, orgID, filter.ids, filter.student, recentPayments)
 	if err != nil {
 		return nil, fmt.Errorf("read payments: %w", err)
 	}
@@ -100,7 +110,7 @@ func readPayments(ctx context.Context, tx pgx.Tx, member identity.Member, filter
 		return nil, fmt.Errorf("read payments: %w", err)
 	}
 
-	return views, namePayments(ctx, tx, member, views)
+	return views, nil
 }
 
 func namePayments(ctx context.Context, tx pgx.Tx, member identity.Member, views []paymentView) error {

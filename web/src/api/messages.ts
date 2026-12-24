@@ -66,9 +66,16 @@ const messages: Record<ErrorCode, string> = {
   internal: 'Máy chủ gặp lỗi. Thử lại sau ít phút.',
 }
 
+let sentences: Record<string, string | undefined> = messages
+
+/** For the admin site in ops/, whose server has some codes of its own. */
+export function addMessages(more: Record<string, string>) {
+  sentences = { ...messages, ...more }
+}
+
 export function errorMessage(error: Error): string {
   if (!(error instanceof ApiError)) return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'
-  return messages[error.code ?? 'internal'] ?? messages.internal
+  return sentences[error.code ?? 'internal'] ?? messages.internal
 }
 
 /** The sentence for a code outside of a refused request, such as a cell of an imported file. */

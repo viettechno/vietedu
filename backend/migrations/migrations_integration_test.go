@@ -24,6 +24,9 @@ var consentRollbackSeed []byte
 //go:embed testdata/parents_rollback_seed.sql
 var parentsRollbackSeed []byte
 
+//go:embed testdata/staff_rollback_seed.sql
+var staffRollbackSeed []byte
+
 //go:embed testdata/internal_staff_checks.sql
 var internalStaffChecks []byte
 
@@ -97,6 +100,21 @@ func TestParentsSurviveARollback(t *testing.T) {
 	access, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	require.NoError(t, err)
 	assert.Equal(t, []string{"NONE", "REVOKED at", "ACTIVE"}, access)
+}
+
+// Rolling migration 11 back keeps the staff who have a password. The others have
+// nothing to sign in with, but what they did stays in the log.
+func TestStaffSurviveARollback(t *testing.T) {
+	t.Parallel()
+
+	conn := rollBackAndForth(t, staffRollbackSeed, "000011_staff_accounts")
+
+	rows, err := conn.Query(t.Context(), `SELECT email || ' ' || (password_hash = 'x') FROM ops.staff_users ORDER BY email`)
+	require.NoError(t, err)
+
+	staff, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	assert.Equal(t, []string{"cho@example.test false", "da@example.test true"}, staff)
 }
 
 // A policy open to every role would also apply to vietedu_ops, which could then

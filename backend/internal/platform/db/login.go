@@ -13,43 +13,62 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+const (
+	appRole = "vietedu_app"
+	opsRole = "vietedu_ops"
+)
+
 var (
 	// ErrUnsafeLogin reports an application login that row-level security or the
-	// append-only grants would not bind, or that VietClass's admin site uses.
-	ErrUnsafeLogin = errors.New("application login must not be a superuser, have BYPASSRLS, own the schemas or belong to vietedu_ops")
+	// append-only grants would not bind, or that belongs to both the server for
+	// centers and VietClass's admin site.
+	ErrUnsafeLogin = errors.New("application login must not be a superuser, have BYPASSRLS, own the schemas or belong to both vietedu_app and vietedu_ops")
 	// ErrPasswordCharacters reports a password that scramVerifier cannot encode.
 	ErrPasswordCharacters = errors.New("application password must be printable ASCII")
 )
 
 // loginIsUnsafe reports whether login $1 can act as a superuser, a BYPASSRLS
-// role, the owner of the schemas or VietClass staff, who must open a support
-// access instead of choosing an organization. An unknown login is safe: it is not there yet.
+// role, the owner of the schemas or role $2, which is that of the other server.
+// VietClass staff must open a support access instead of choosing an organization.
+// An unknown login is safe: it is not there yet.
 const loginIsUnsafe = `SELECT EXISTS (
 	SELECT FROM pg_roles login
 	JOIN pg_roles held ON pg_has_role(login.oid, held.oid, 'MEMBER')
 	WHERE login.rolname = $1
-	  AND (held.rolsuper OR held.rolbypassrls OR held.rolname = 'vietedu_ops'
+	  AND (held.rolsuper OR held.rolbypassrls OR held.rolname = $2
 	       OR held.oid IN (SELECT nspowner FROM pg_namespace WHERE nspname = 'identity')))`
 
 // refuseUnsafeLogin rejects a new connection whose login escapes the database's
 // own safeguards, for example when DATABASE_URL is set to the schema owner.
-func refuseUnsafeLogin(ctx context.Context, conn *pgx.Conn) error {
-	var unsafe bool
-	if err := conn.QueryRow(ctx, loginIsUnsafe, conn.Config().User).Scan(&unsafe); err != nil {
-		return fmt.Errorf("check the application login: %w", err)
-	}
+func refuseUnsafeLogin(forbiddenRole string) func(context.Context, *pgx.Conn) error {
+	return func(ctx context.Context, conn *pgx.Conn) error {
+		var unsafe bool
+		if err := conn.QueryRow(ctx, loginIsUnsafe, conn.Config().User, forbiddenRole).Scan(&unsafe); err != nil {
+			return fmt.Errorf("check the application login: %w", err)
+		}
 
-	if unsafe {
-		return ErrUnsafeLogin
-	}
+		if unsafe {
+			return ErrUnsafeLogin
+		}
 
-	return nil
+		return nil
+	}
 }
 
 // EnsureAppLogin creates the login the application connects as, or updates its
 // password, and makes it a member of vietedu_app. ownerURL must be the role that
 // ran the migrations, with CREATEROLE.
 func EnsureAppLogin(ctx context.Context, ownerURL, user, password string) error {
+	return ensureLogin(ctx, ownerURL, user, password, appRole, opsRole)
+}
+
+// EnsureOpsLogin is EnsureAppLogin for the login of VietClass's admin site, a
+// member of vietedu_ops.
+func EnsureOpsLogin(ctx context.Context, ownerURL, user, password string) error {
+	return ensureLogin(ctx, ownerURL, user, password, opsRole, appRole)
+}
+
+func ensureLogin(ctx context.Context, ownerURL, user, password, role, forbiddenRole string) error {
 	// PostgreSQL gets a verifier, so the password itself never reaches its log.
 	verifier, err := scramVerifier(password)
 	if err != nil {
@@ -70,7 +89,7 @@ func EnsureAppLogin(ctx context.Context, ownerURL, user, password string) error 
 		}
 
 		var unsafe bool
-		if err := tx.QueryRow(ctx, loginIsUnsafe, user).Scan(&unsafe); err != nil {
+		if err := tx.QueryRow(ctx, loginIsUnsafe, user, forbiddenRole).Scan(&unsafe); err != nil {
 			return err
 		}
 
@@ -81,8 +100,8 @@ func EnsureAppLogin(ctx context.Context, ownerURL, user, password string) error 
 		// DDL takes no parameters: hand the values over as settings and let
 		// format() quote them.
 		if _, err := tx.Exec(ctx,
-			`SELECT set_config('app.login', $1, true), set_config('app.login_verifier', $2, true)`,
-			user, verifier); err != nil {
+			`SELECT set_config('app.login', $1, true), set_config('app.login_verifier', $2, true), set_config('app.login_role', $3, true)`,
+			user, verifier, role); err != nil {
 			return err
 		}
 
@@ -94,7 +113,7 @@ BEGIN
     EXECUTE format('CREATE ROLE %I', login);
   END IF;
   EXECUTE format('ALTER ROLE %I LOGIN PASSWORD %L', login, current_setting('app.login_verifier'));
-  EXECUTE format('GRANT vietedu_app TO %I', login);
+  EXECUTE format('GRANT %I TO %I', current_setting('app.login_role'), login);
 END $$`)
 
 		return err
