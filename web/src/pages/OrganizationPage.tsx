@@ -36,7 +36,7 @@ export function OrganizationPage() {
         {can('class.view_own') && (
           <>
             <LinkButton to="lich" className="w-full">
-              Lịch học
+              Lịch học và điểm danh
             </LinkButton>
             <LinkButton to="lop" look="plain" className="w-full">
               Lớp học
@@ -59,7 +59,6 @@ export function OrganizationPage() {
           </LinkButton>
         )}
       </div>
-      <p className="text-slate-600">Điểm danh đang được làm và sẽ có ở đây.</p>
       <TextLink to="/">Đổi nơi làm việc</TextLink>
     </Page>
   )

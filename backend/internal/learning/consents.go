@@ -28,6 +28,20 @@ const (
 	maxEvidence = 500
 )
 
+// consentOf is the current answer of the guardians of a student, the row of
+// learning.students called alias.
+func consentOf(alias string) string {
+	return `coalesce((
+		SELECT c.decision FROM learning.consent_records c
+		JOIN learning.consent_forms f ON f.organization_id = c.organization_id AND f.id = c.form_id
+		WHERE c.organization_id = ` + alias + `.organization_id AND c.student_id = ` + alias + `.id AND f.purpose = '` + consentPurpose + `'
+		ORDER BY c.decided_at DESC, c.recorded_at DESC, c.id DESC LIMIT 1), 'PENDING')`
+}
+
+// consentStops reports whether an answer stops new attendance (CON-04). No
+// answer yet only warns.
+func consentStops(answer string) bool { return answer == consentDeclined || answer == consentWithdrawn }
+
 type consentRecord struct {
 	ID           uuid.UUID `json:"id"`
 	GuardianName string    `json:"guardian_name"`
@@ -143,8 +157,8 @@ func (s *Service) handleRecordConsent(w http.ResponseWriter, r *http.Request) er
 // storeConsent adds a checked answer. Records are never changed or deleted, and
 // the latest one counts. The caller has locked the student.
 //
-// A refusal only shows on the student so far. Whether it must also stop
-// attendance and invoices (CON-04) is not decided yet.
+// A refusal stops new attendance (CON-04), which reads the current answer under
+// the same lock. New invoices will have to do the same.
 func storeConsent(ctx context.Context, tx pgx.Tx, member identity.Member, studentID uuid.UUID, input consentInput) error {
 	var answering guardianInput
 

@@ -72,8 +72,8 @@ Chỉ thêm Redis khi chạy nhiều bản ứng dụng và cần cache hoặc g
 
 - Đường dẫn bắt đầu bằng `/v1`. Web và Flutter dùng chung API.
 - Web đăng nhập bằng cookie `HttpOnly`. Flutter dùng token. Cả hai trỏ về cùng một bảng phiên đăng nhập, nên khóa tài khoản có hiệu lực ngay.
-- Mọi thao tác tạo tiền, chốt kỳ và điểm danh gửi kèm `Idempotency-Key`. Gửi lại chỉ nhận về kết quả cũ.
-- Điểm danh có số phiên bản từ đầu. Khi làm ngoại tuyến, server phát hiện được hai người sửa cùng một học sinh.
+- Mọi thao tác tạo tiền và chốt kỳ gửi kèm `Idempotency-Key`. Gửi lại chỉ nhận về kết quả cũ.
+- Điểm danh dùng số phiên bản của từng học sinh thay cho `Idempotency-Key`: gửi lại cùng trạng thái thì không ghi thêm gì, còn sửa dựa trên bản cũ thì bị từ chối. Khi làm ngoại tuyến, server cũng nhờ đó phát hiện được hai người sửa cùng một học sinh.
 
 ## 3. Database
 
@@ -157,7 +157,7 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 - **Hồ sơ có thể trùng** là cùng tên không dấu, và cùng ngày sinh hoặc cùng liên hệ. Hai ngày sinh khác nhau và tên khác dấu (An, Ân) thì tính là hai em. Hệ thống chỉ cảnh báo, người dùng quyết định.
 - **Phụ huynh có nhiều con:** nhập cùng tên, số điện thoại và email thì các em dùng chung một liên hệ. Sửa liên hệ sẽ đổi cho mọi em, màn hình có báo trước.
 - **Đồng ý** chỉ thêm dòng, giữ tên và quan hệ của người trả lời lúc đó, và trỏ tới đúng phiên bản mẫu. Câu trả lời gần nhất là trạng thái hiện tại. Chỉ cha, mẹ hoặc người giám hộ đồng ý được. Nội dung mẫu ở `backend/internal/learning/consent_form_v1.txt` là **bản nháp, cần luật sư xem**; đổi nội dung thì thêm phiên bản mới.
-- **Từ chối hoặc rút đồng ý** hiện chỉ được ghi lại và cảnh báo. Akagi đã chốt ngày 24/12/2026 (CON-04): hệ thống ngừng tạo điểm danh và phiếu học phí mới cho em đó. Việc này làm cùng phần điểm danh và học phí; cột `processing_stopped_at` chưa dùng.
+- **Từ chối hoặc rút đồng ý** (CON-04, Akagi chốt ngày 24/12/2026): hệ thống ngừng tạo điểm danh và phiếu học phí mới cho em đó. Điểm danh đã áp dụng, phiếu học phí sẽ làm cùng phần học phí. Code đọc câu trả lời gần nhất qua `consentOf`; cột `processing_stopped_at` không dùng.
 - **Nhập Excel** gồm hai lần gửi cùng một file: xem trước, rồi nhập. Server không giữ file hay nội dung xem trước, nên không có bản sao dữ liệu cá nhân bị bỏ quên. Lần nhập đọc và kiểm tra lại từ đầu, bỏ qua dòng lỗi và dòng có thể trùng mà người dùng không chọn. Sau khi nhập chỉ lưu dạng băm của file và dòng nào thành học sinh nào.
 - **Giới hạn file:** `.xlsx`, 2 MB, 1000 học sinh, 16 MB sau khi giải nén. Hai file được đọc cùng lúc.
 - **Chưa có:** xuất và xóa hoặc ẩn danh hồ sơ một học sinh (PRD mục 9.2); nhập lớp, số dư và số buổi đầu kỳ.
@@ -171,13 +171,27 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 - **Buổi học được sinh khi có người xem lịch**, tới ngày cuối của khoảng đang xem, nên không cần tác vụ nền. `classes.generated_to` ghi đã sinh tới đâu. Phần code khác cần các buổi của một khoảng thời gian, ví dụ chốt kỳ, phải gọi `extendSessions` trước khi đếm. Buổi nào còn thiếu do hàm thuần `missingLessons` quyết định. Mọi thay đổi về lớp, lịch và ghi danh của một trung tâm lần lượt chờ một khóa chung (`lockTeaching`).
 - **Đổi lịch** áp dụng từ một ngày. Buổi của lịch cũ từ ngày đó bị bỏ, trừ buổi đã dời, đã hủy, thêm lẻ hoặc đã điểm danh. Giờ học không đổi thì giữ nguyên mã buổi. Mỗi buổi đã dời, đã hủy hoặc đã điểm danh của lịch cũ thay cho một buổi của lịch mới trong cùng ngày gốc, là buổi gần giờ nhất, nên lịch mới không sinh lại buổi đó, và không sinh buổi chồng giờ với buổi khác của lớp; buổi kia được dời hoặc hủy thì buổi theo lịch hiện ra. Buổi hôm nay đã bắt đầu thì không bị bỏ. Database không cho ứng dụng xóa buổi đã hủy hoặc đã dạy.
 - **Dời và hủy** chỉ làm được với buổi SCHEDULED. Hủy thì không lấy lại được, chỉ thêm buổi khác. Một lớp không có hai buổi chồng giờ khi dời hoặc thêm lẻ; trùng giờ giữa các lớp của một giáo viên chưa được cảnh báo.
-- **Người dạy** hiện gắn với lớp. `session_teachers` chưa có dữ liệu; phần điểm danh sẽ chép người dạy vào từng buổi khi buổi hoàn thành, và là chỗ để đổi người dạy thay.
+- **Người dạy** hiện gắn với lớp. Khi buổi được điểm danh, người dạy được chép vào `session_teachers`, đây cũng là chỗ để đổi người dạy thay.
 - **Ghi danh:** trạng thái đổi ngay khi bấm, còn ngày quyết định buổi nào được tính. Học sinh thuộc một buổi ngày `d` khi `starts_on <= d`, không trong khoảng tạm nghỉ, và ghi danh đang ACTIVE, SUSPENDED, hoặc đã COMPLETED, WITHDRAWN với `ends_on >= d`. COMPLETED hoặc WITHDRAWN mà không có `ends_on` là chưa học buổi nào.
 - **Chuyển lớp** kết thúc ghi danh cũ vào ngày hôm trước và mở ghi danh mới; lớp mới cần duyệt thì ghi danh mới là PENDING. Học phí riêng của ghi danh cũ không tự chuyển theo.
 - **Kết thúc lớp** không mở lại được: ghi danh thành COMPLETED, ghi danh chờ duyệt bị từ chối, các buổi sau ngày cuối bị bỏ.
 - **Học sinh còn ở trong lớp** (kể cả đã báo nghỉ nhưng ngày học cuối còn ở phía trước) thì chưa chuyển sang “đã ngừng” được, phải cho nghỉ lớp trước.
-- **Đồng ý của phụ huynh** chỉ hiện nhãn cảnh báo trong lớp, không chặn ghi danh. Từ chối hoặc rút đồng ý sẽ ngừng điểm danh và phiếu học phí mới (CON-04), làm cùng phần điểm danh.
+- **Đồng ý của phụ huynh** chỉ hiện nhãn cảnh báo trong lớp, không chặn ghi danh. Từ chối hoặc rút đồng ý thì ngừng điểm danh mới (CON-04).
 - **Chưa có:** nhập lớp từ Excel, hủy nhiều buổi cùng lúc (nghỉ Tết), màn hình đặt mặc định chờ duyệt cho cả tổ chức.
+
+### Điểm danh
+
+Đã có trong module `learning`, không cần migration mới. Các điểm dưới đây là đề xuất, trừ CON-04 và các quy tắc ở PRD mục 6.3.
+
+- **Ai điểm danh:** người có `attendance.mark` điểm danh mọi lớp, người chỉ có `attendance.mark_own` (giáo viên) điểm danh lớp mình dạy, người có `attendance.view` (kế toán) chỉ xem. Giáo viên thấy tên, mã và trạng thái đồng ý của các em trong danh sách của buổi, kể cả em đã nghỉ lớp sau buổi đó, vì vẫn phải điểm danh bù được. Liên hệ phụ huynh thì không.
+- **Danh sách của một buổi** tính theo ngày ghi danh như ở mục trên (`attendsOn`), cộng với em đã được điểm danh. Cho nghỉ lớp lùi ngày không xóa điểm danh đã có.
+- **Khi nào:** từ ngày học trở đi, trước giờ học cũng được, và không giới hạn lùi bao xa. Buổi đã hủy thì không. Khóa sửa theo kỳ học phí sẽ làm cùng phần chốt kỳ (ATT-03).
+- **Lưu** nhiều em một lần, được hết hoặc không lưu gì. Mỗi em gửi kèm số phiên bản đang xem; ai đó đã sửa sau bản đó thì server trả `attendance_changed` và màn hình tải lại.
+- **Sửa** một trạng thái đã ghi khi buổi đã hết giờ thì phải có lý do. Mọi thay đổi vào `attendance_changes`, chỉ thêm dòng. Nhật ký chung chỉ ghi số em, không ghi lý do.
+- **Trạng thái buổi:** điểm danh em đầu tiên thì buổi thành COMPLETED, không dời hay hủy được nữa, và người dạy của lớp được chép vào `session_teachers`, số phút bằng thời lượng buổi. Khi đổi người dạy của lớp, các buổi đã qua chưa điểm danh giữ người dạy cũ, nên điểm danh trễ vẫn tính đúng người. Bỏ hết điểm danh, ví dụ vì chọn nhầm buổi, thì buổi về lại SCHEDULED; buổi chưa bắt đầu mà lịch đã đổi, hoặc lớp đã kết thúc và không còn em nào học, thì chuyển thành đã hủy. Lịch sử điểm danh không xóa được, nên khi đổi lịch hoặc kết thúc lớp, buổi như vậy chuyển thành đã hủy thay vì bị bỏ.
+- **Chưa điểm danh** (ATT-01) không phải là vắng. `unmarked` của một buổi đếm các em còn phải điểm danh khi buổi đã bắt đầu hoặc đã điểm danh em đầu tiên; lịch học hiện số này và phần chốt kỳ sẽ dùng lại.
+- **Đồng ý:** chưa trả lời thì chỉ hiện nhãn. Phụ huynh từ chối hoặc rút thì em đó không được điểm danh mới ở bất kỳ buổi nào, kể cả buổi trước ngày từ chối, và không tính vào `unmarked`. Điểm danh đã có vẫn sửa hoặc bỏ được để số buổi đúng. Ghi đồng ý và điểm danh cùng khóa dòng học sinh, nên hai việc xảy ra cùng lúc vẫn đúng thứ tự.
+- **Chưa có:** học bù, đổi người dạy thay của một buổi, điểm danh ngoại tuyến, báo có phép trước ngày học.
 
 ### Tiền và số buổi
 

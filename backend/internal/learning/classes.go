@@ -649,6 +649,16 @@ func (s *Service) handleUpdateClass(w http.ResponseWriter, r *http.Request) erro
 		}
 
 		if request.Teachers != nil {
+			// Lessons that have begun were taught by the teachers until now, even if
+			// attendance is only taken later.
+			if err := extendSessions(ctx, tx, orgID, s.today()); err != nil {
+				return err
+			}
+
+			if err := keepTeachers(ctx, tx, orgID, id, `s.starts_at <= $3 AND s.status = 'SCHEDULED'`, s.Now()); err != nil {
+				return err
+			}
+
 			if err := setTeachers(ctx, tx, orgID, id, *request.Teachers); err != nil {
 				return err
 			}
@@ -695,11 +705,17 @@ func endClass(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUID, last, now tim
 	}
 
 	// Lessons that were moved or added after the last day have no class to meet.
-	if _, err := tx.Exec(ctx, `
-		DELETE FROM learning.class_sessions s
-		WHERE organization_id = $1 AND class_id = $2 AND status = 'SCHEDULED' AND starts_at >= $3 AND `+notMarked,
+	if _, err := tx.Exec(ctx, dropping(`s
+		WHERE organization_id = $1 AND class_id = $2 AND status = 'SCHEDULED' AND starts_at >= $3 AND `+notMarked),
 		orgID, id, dayAfter(last)); err != nil {
 		return fmt.Errorf("drop later sessions: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `
+		UPDATE learning.class_sessions SET `+retired+`
+		WHERE organization_id = $1 AND class_id = $2 AND status = 'SCHEDULED' AND starts_at >= $3`,
+		orgID, id, dayAfter(last)); err != nil {
+		return fmt.Errorf("cancel later sessions: %w", err)
 	}
 
 	if _, err := tx.Exec(ctx, `

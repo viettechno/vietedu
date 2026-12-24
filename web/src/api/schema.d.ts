@@ -685,6 +685,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/sessions/{sessionId}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /** Danh sách điểm danh của một buổi. Giáo viên chỉ xem được lớp mình dạy */
+        get: operations["getAttendance"];
+        put?: never;
+        /**
+         * Điểm danh hoặc sửa điểm danh cho các em được gửi lên. Lưu tất cả hoặc không lưu gì
+         * @description Gửi lại đúng yêu cầu cũ thì không ghi thêm gì. Em đã bị người khác sửa sau bản đang xem thì cả yêu cầu bị từ chối
+         *     với attendance_changed.
+         */
+        post: operations["markAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/invitations/lookup": {
         parameters: {
             query?: never;
@@ -733,7 +758,7 @@ export interface components {
             field?: string;
         };
         /** @enum {string} */
-        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "internal";
+        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "internal";
         Email: string;
         /** @description Không nhận mật khẩu quá phổ biến hoặc trùng email */
         Password: string;
@@ -1194,7 +1219,7 @@ export interface components {
             /** Format: uuid */
             class_id: string;
             class_name: string;
-            /** @description Tên người dạy của lớp, dạy chính trước */
+            /** @description Tên người dạy, dạy chính trước. Buổi COMPLETED giữ người dạy lúc điểm danh, buổi khác theo lớp */
             teachers: string[];
             date: components["schemas"]["Date"];
             start_time: components["schemas"]["TimeOfDay"];
@@ -1204,12 +1229,69 @@ export interface components {
              * @description Ngày gốc theo lịch. Khác date là buổi đã dời sang ngày khác
              */
             planned_date: string;
-            /** @enum {string} */
+            /**
+             * @description COMPLETED là đã có em được điểm danh
+             * @enum {string}
+             */
             status: "SCHEDULED" | "COMPLETED" | "CANCELLED";
             cancel_reason: string;
+            /** @description Số em còn phải điểm danh. Là 0 khi buổi đã hủy, hoặc chưa bắt đầu và chưa điểm danh em nào */
+            unmarked: number;
         };
         SessionList: {
             sessions: components["schemas"]["Session"][];
+        };
+        /**
+         * @description ABSENT là vắng không phép, EXCUSED là vắng có phép. NOT_MARKED không có nghĩa là vắng
+         * @enum {string}
+         */
+        AttendanceStatus: "PRESENT" | "LATE" | "ABSENT" | "EXCUSED" | "NOT_MARKED";
+        Attendance: {
+            /** Format: uuid */
+            student_id: string;
+            code: string;
+            full_name: string;
+            consent: components["schemas"]["ConsentStatus"];
+            status: components["schemas"]["AttendanceStatus"];
+            /** @description Tăng mỗi lần sửa, 0 là chưa có bản ghi */
+            version: number;
+            /** @description false khi phụ huynh từ chối hoặc rút đồng ý và em chưa được điểm danh ở buổi này */
+            markable: boolean;
+            /** @description Chuỗi rỗng là chưa điểm danh */
+            marked_by: string;
+        };
+        AttendanceCorrection: {
+            /** Format: uuid */
+            student_id: string;
+            old_status: components["schemas"]["AttendanceStatus"];
+            new_status: components["schemas"]["AttendanceStatus"];
+            /** @description Chuỗi rỗng khi sửa lúc buổi chưa kết thúc */
+            reason: string;
+            changed_by: string;
+            /** Format: date-time */
+            changed_at: string;
+        };
+        AttendanceSheet: {
+            session: components["schemas"]["Session"];
+            /** @description Người này điểm danh được buổi này. Chỉ từ ngày học trở đi và khi buổi chưa bị hủy */
+            can_mark: boolean;
+            /** @description Buổi đã hết giờ nên sửa điểm danh phải có lý do */
+            ended: boolean;
+            students: components["schemas"]["Attendance"][];
+            /** @description Các lần sửa, mới nhất trước */
+            corrections: components["schemas"]["AttendanceCorrection"][];
+        };
+        AttendanceMark: {
+            /** Format: uuid */
+            student_id: string;
+            status: components["schemas"]["AttendanceStatus"];
+            /** @description version của em trong bản đang xem */
+            version: number;
+        };
+        MarkAttendanceRequest: {
+            marks: components["schemas"]["AttendanceMark"][];
+            /** @description Bắt buộc khi buổi đã kết thúc và có em đổi từ một trạng thái đã ghi */
+            reason?: string;
         };
     };
     responses: {
@@ -2453,6 +2535,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    getAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Học sinh của buổi, theo tên */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSheet"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    markAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkAttendanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Danh sách sau khi lưu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSheet"];
                 };
             };
             400: components["responses"]["E400"];

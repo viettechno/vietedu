@@ -1,6 +1,7 @@
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useLogout, useMe } from './api/session'
 import { AcceptInvitationPage } from './pages/AcceptInvitationPage'
+import { AttendancePage } from './pages/AttendancePage'
 import { CalendarPage } from './pages/CalendarPage'
 import { ClassesPage } from './pages/ClassesPage'
 import { ClassPage } from './pages/ClassPage'
@@ -46,6 +47,7 @@ export function App() {
               <Route path="lop/:classId" element={<ClassPage />} />
               <Route path="lop/:classId/ghi-danh" element={<EnrollPage />} />
               <Route path="lich" element={<CalendarPage />} />
+              <Route path="lich/:sessionId/diem-danh" element={<AttendancePage />} />
               <Route path="cai-dat" element={<SettingsPage />} />
             </Route>
           </Route>

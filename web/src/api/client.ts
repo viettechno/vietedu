@@ -34,6 +34,9 @@ export type Enrollment = Schemas['Enrollment']
 export type EnrollmentChange = Schemas['EnrollmentChange']
 export type Session = Schemas['Session']
 export type SessionTime = Schemas['SessionTime']
+export type Attendance = Schemas['Attendance']
+export type AttendanceStatus = Schemas['AttendanceStatus']
+export type AttendanceSheet = Schemas['AttendanceSheet']
 export type ImportColumn = Schemas['ImportColumn']
 export type ImportRow = Schemas['ImportRow']
 export type ImportPreview = Schemas['ImportPreview']
@@ -209,3 +212,7 @@ export const moveSession = (id: string, sessionId: string, body: SessionTime) =>
   send<Session>('PATCH', sessionUrl(id, sessionId), body)
 export const cancelSession = (id: string, sessionId: string, body: Body<'cancelSession'>) =>
   send<Session>('POST', `${sessionUrl(id, sessionId)}/cancel`, body)
+export const getAttendance = (id: string, sessionId: string, signal?: AbortSignal) =>
+  send<AttendanceSheet>('GET', `${sessionUrl(id, sessionId)}/attendance`, undefined, signal)
+export const markAttendance = (id: string, sessionId: string, body: Body<'markAttendance'>) =>
+  send<AttendanceSheet>('POST', `${sessionUrl(id, sessionId)}/attendance`, body)
