@@ -730,10 +730,9 @@ func TestPreviewStaysSmall(t *testing.T) {
 	assert.Contains(t, string(answer), `{"column":"full_name","code":"too_long"}`)
 }
 
-// The largest file must be stored well before the browser gives up.
+// The largest file must be stored well before the browser gives up. It is timed,
+// so it does not run along with the other tests of this package.
 func TestLargestImport(t *testing.T) {
-	t.Parallel()
-
 	p := start(t).center("chu")
 	rows := [][]any{importHeader}
 

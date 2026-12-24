@@ -72,7 +72,8 @@ Chỉ thêm Redis khi chạy nhiều bản ứng dụng và cần cache hoặc g
 
 - Đường dẫn bắt đầu bằng `/v1`. Web và Flutter dùng chung API.
 - Web đăng nhập bằng cookie `HttpOnly`. Flutter dùng token. Cả hai trỏ về cùng một bảng phiên đăng nhập, nên khóa tài khoản có hiệu lực ngay.
-- Mọi thao tác tạo tiền và chốt kỳ gửi kèm `Idempotency-Key`. Gửi lại chỉ nhận về kết quả cũ.
+- Xác nhận tiền gửi kèm `Idempotency-Key`. Gửi lại chỉ nhận về kết quả cũ.
+- Phát hành học phí không cần `Idempotency-Key`: người dùng gửi lại con số đang xem (tiền, số gói hoặc `revision` của tháng). Con số đã khác, ví dụ vì bấm hai lần, thì server trả `tuition_changed` và không ghi gì. Khóa nguồn duy nhất trong database là lớp chặn cuối.
 - Điểm danh dùng số phiên bản của từng học sinh thay cho `Idempotency-Key`: gửi lại cùng trạng thái thì không ghi thêm gì, còn sửa dựa trên bản cũ thì bị từ chối. Khi làm ngoại tuyến, server cũng nhờ đó phát hiện được hai người sửa cùng một học sinh.
 
 ## 3. Database
@@ -157,7 +158,7 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 - **Hồ sơ có thể trùng** là cùng tên không dấu, và cùng ngày sinh hoặc cùng liên hệ. Hai ngày sinh khác nhau và tên khác dấu (An, Ân) thì tính là hai em. Hệ thống chỉ cảnh báo, người dùng quyết định.
 - **Phụ huynh có nhiều con:** nhập cùng tên, số điện thoại và email thì các em dùng chung một liên hệ. Sửa liên hệ sẽ đổi cho mọi em, màn hình có báo trước.
 - **Đồng ý** chỉ thêm dòng, giữ tên và quan hệ của người trả lời lúc đó, và trỏ tới đúng phiên bản mẫu. Câu trả lời gần nhất là trạng thái hiện tại. Chỉ cha, mẹ hoặc người giám hộ đồng ý được. Nội dung mẫu ở `backend/internal/learning/consent_form_v1.txt` là **bản nháp, cần luật sư xem**; đổi nội dung thì thêm phiên bản mới.
-- **Từ chối hoặc rút đồng ý** (CON-04, Akagi chốt ngày 24/12/2026): hệ thống ngừng tạo điểm danh và phiếu học phí mới cho em đó. Điểm danh đã áp dụng, phiếu học phí sẽ làm cùng phần học phí. Code đọc câu trả lời gần nhất qua `consentOf`; cột `processing_stopped_at` không dùng.
+- **Từ chối hoặc rút đồng ý** (CON-04, Akagi chốt ngày 24/12/2026): hệ thống ngừng tạo điểm danh và phiếu học phí mới cho em đó. Khoản và phiếu đã phát hành vẫn còn và vẫn điều chỉnh được. Code đọc câu trả lời gần nhất qua `consentOf`; cột `processing_stopped_at` không dùng.
 - **Nhập Excel** gồm hai lần gửi cùng một file: xem trước, rồi nhập. Server không giữ file hay nội dung xem trước, nên không có bản sao dữ liệu cá nhân bị bỏ quên. Lần nhập đọc và kiểm tra lại từ đầu, bỏ qua dòng lỗi và dòng có thể trùng mà người dùng không chọn. Sau khi nhập chỉ lưu dạng băm của file và dòng nào thành học sinh nào.
 - **Giới hạn file:** `.xlsx`, 2 MB, 1000 học sinh, 16 MB sau khi giải nén. Hai file được đọc cùng lúc.
 - **Chưa có:** xuất và xóa hoặc ẩn danh hồ sơ một học sinh (PRD mục 9.2); nhập lớp, số dư và số buổi đầu kỳ.
@@ -199,6 +200,25 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
   - Phụ huynh đã từ chối hoặc rút đồng ý thì không xếp mới (CON-04).
   - Lượt chưa điểm danh tự được bỏ khi buổi bù bị hủy, khi em ghi danh vào chính lớp của buổi bù, khi hồ sơ em ngừng học, hoặc khi em nghỉ hay bảo lưu trước buổi bị hủy. Màn hình chưa báo riêng việc này; buổi vắng hiện lại nút xếp học bù.
 - **Chưa có:** danh sách các em còn nợ buổi bù, đổi người dạy thay của một buổi, điểm danh ngoại tuyến, báo có phép trước ngày học.
+
+### Học phí và công nợ
+
+Module `finance`, migration `000007_tuition`. Công thức ở PRD mục 6.4; các điểm dưới đây là đề xuất, trừ phần PRD ghi là đã chốt.
+
+- **Ai làm:** mọi màn hình học phí cần `tuition.manage` (chủ, quản trị, kế toán). Lễ tân ghi danh thì hệ thống vẫn tự tạo gói buổi hoặc học phí khóa theo cách tính của lớp, nhưng lễ tân không xem được số tiền.
+- **Hai module gọi nhau:** `learning` báo cho `finance` qua interface `learning.Billing` khi có ghi danh mới hoặc điểm danh thay đổi, trong cùng transaction. `finance` đọc lớp và buổi học qua các hàm ở `learning/tuition.go`, không đọc bảng của `learning`. Mọi thao tác ghi học phí giữ chung khóa `lockTeaching` với lớp và điểm danh.
+- **Công thức** là hàm thuần ở `finance/formula.go` và `finance/sessions.go`. Đầu vào và kết quả được lưu trong `receivables.calculation`, nên giải thích được số tiền và tính lại được mà không dính giá mới (TUI-05).
+- **Cách tính** có nhiều phiên bản theo ngày hiệu lực; không đổi được kiểu tính. Lớp hoặc em đã có khoản phải thu thì không chuyển sang kiểu khác được, phải mở lớp mới.
+- **Kỳ theo tháng** của mỗi lớp bắt đầu từ `classes.tuition_day`. Màn hình gợi ý ngày của buổi đầu tiên nếu lớp mở sau ngày 7, còn lại là ngày 1. Tháng ngắn hơn thì lấy ngày cuối tháng. Phát hành tháng đầu tiên rồi thì không đổi được ngày này.
+- **Số buổi của kỳ** đếm theo ngày gốc trong lịch, dời sang tháng khác không đổi. Buổi trung tâm hủy vẫn được đếm cho tới khi lớp có buổi thêm lẻ để bù, nên hủy buổi không làm ai được giảm tiền.
+- **Chốt kỳ:** xem bản nháp rồi phát hành, mỗi em một phiếu gồm mọi lớp và nợ cũ đến hạn. Chạy lại chỉ thêm em còn thiếu (TUI-01). Buổi chưa điểm danh chỉ cảnh báo (ATT-01).
+- **Lệch sau khi phát hành** (ATT-03): hệ thống tính lại các tháng của 12 tháng gần nhất mỗi khi mở danh sách việc, không ghi gì cho tới khi người dùng đổi hoặc giữ nguyên.
+- **Gói buổi:** gói đầu tạo khi ghi danh có hiệu lực, các gói sau do người dùng bấm khi còn ít buổi (`package_low_threshold`, mặc định 2). Hạn đóng là hôm trước buổi mà gói mới bắt đầu trả. Gói quá hạn chỉ được nhắc, không tự mất buổi. Em nghỉ khi đang học vượt gói thì chỉ thu đúng số buổi vượt.
+- **Nghỉ giữa khóa:** cách tính chọn trả lại hoặc bảo lưu thì em hiện trong danh sách việc; chọn không trả lại (mặc định) thì chỉ có nút ở trang học phí của em. Kế toán đổi được cách xử lý cho từng em. Chuyển sang lớp khác luôn được nhắc trả phần chưa học, vì lớp mới đã thu số buổi còn lại (`enrollments.transferred_to`, chỉ tính khi lớp mới đã nhận). Lớp kết thúc khi khóa chưa đủ buổi thì trang học phí của em có nút trả lại hoặc bảo lưu, hệ thống không nhắc vì lớp có thể chỉ thiếu một hai buổi.
+- **Bảo lưu:** sổ `course_reserve_entries` giữ số buổi, chỉ thêm dòng, không giữ tiền và không có hạn. Buổi bảo lưu tự trừ khi tính học phí một lớp cùng khóa (`classes.course_id`), hoặc trừ ngay vào lớp cùng khóa mà em đang học đã bị tính đủ. Khi ghi danh lại mà lớp còn nhiều buổi hơn số bảo lưu, hệ thống không tự thu phần chênh: khoản đó nằm trong danh sách việc để kế toán xem, vì có thể ngày bắt đầu chưa đúng. Em vào lớp đã học đủ số buổi của khóa cũng chờ kế toán xem như vậy. Nghỉ lần nữa thì buổi bảo lưu coi như dùng trước, phần chưa dùng quay lại sổ. Buổi bảo lưu đi theo khóa hiện nay của lớp đã nghỉ, nên đặt lại tên khóa cho lớp thì buổi bảo lưu theo khóa mới. Lớp bỏ trống tên khóa thì khóa là tên môn, nên trung tâm có nhiều khóa cùng môn cần đặt tên khóa; giao diện ghi rõ tên khóa trước khi bảo lưu.
+- **Giảm giá** đặt sau khi ghi danh không áp dụng cho gói đầu hoặc học phí khóa đã tạo lúc ghi danh; kế toán giảm khoản đó bằng điều chỉnh có lý do.
+- **Giảm và trả lại tiền:** trừ vào phần còn nợ trước bằng dòng điều chỉnh, phần đã đóng thì vào số dư (`student_credit_entries`), trỏ về khoản cũ và có lý do. Không sửa thanh toán đã có.
+- **Chưa có:** VietQR, xác nhận tiền, dùng số dư để trừ vào phiếu mới, hoàn tiền mặt, soạn tin nhắc; nhập nợ và số buổi đầu kỳ; cảnh báo chưa đóng tiền ở màn hình điểm danh; chuyển buổi còn lại sang lớp khác.
 
 ### Tiền và số buổi
 

@@ -710,6 +710,279 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/tuition-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /** Các cách tính học phí */
+        get: operations["listTuitionPolicies"];
+        put?: never;
+        /** Thêm một cách tính học phí */
+        post: operations["createTuitionPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/tuition-policies/{policyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Đổi tên, hoặc đổi giá từ một ngày. Không đổi được kiểu tính
+         * @description Khoản đã phát hành giữ nguyên giá cũ (TUI-05). Gửi lại đúng giá đang có thì chỉ đổi tên.
+         */
+        put: operations["updateTuitionPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/classes/{classId}/tuition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        /** Cách tính học phí của lớp và của từng em */
+        get: operations["getClassTuition"];
+        /**
+         * Chọn cách tính học phí cho lớp
+         * @description Không đổi được sang kiểu tính khác khi lớp đã có khoản phải thu theo kiểu cũ, và không đổi được ngày bắt đầu kỳ khi đã phát hành học phí tháng.
+         */
+        put: operations["setClassTuition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/enrollments/{enrollmentId}/tuition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                enrollmentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Chọn cách tính riêng và giảm giá cho một em trong một lớp
+         * @description Chỉ áp dụng cho khoản phát hành sau đó.
+         */
+        put: operations["setEnrollmentTuition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/enrollments/{enrollmentId}/settlement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                enrollmentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Đóng gói buổi hoặc khóa học của một em, trả lại hoặc bảo lưu phần chưa học
+         * @description Phần trả lại trừ vào khoản còn nợ trước, phần đã đóng dư thì vào số dư của học sinh.
+         */
+        post: operations["settleEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/tuition-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /** Việc cần làm về học phí, ngoài việc chốt kỳ */
+        get: operations["listTuitionTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/tuition-charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Phát hành gói buổi mới hoặc học phí khóa cho các em được chọn. Làm hết hoặc không làm gì */
+        post: operations["createTuitionCharges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/tuition-months/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                month: components["schemas"]["Month"];
+            };
+            cookie?: never;
+        };
+        /** Tính nháp học phí tháng của cả trung tâm */
+        get: operations["getTuitionMonth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/tuition-months/{month}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                month: components["schemas"]["Month"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Phát hành phiếu học phí của tháng
+         * @description Bản nháp đã khác bản đang xem thì bị từ chối với tuition_changed. Chạy lại không tạo khoản trùng (TUI-01), chỉ thêm các em chưa có khoản của tháng.
+         */
+        post: operations["issueTuitionMonth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/charges/{chargeId}/recalculation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                chargeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duyệt hoặc bỏ qua chênh lệch của một khoản đã phát hành */
+        post: operations["recalculateCharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/charges/{chargeId}/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                chargeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tăng hoặc giảm một khoản đã phát hành, có lý do */
+        post: operations["adjustCharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/debts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /** Công nợ và số dư theo học sinh */
+        get: operations["listDebts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/students/{studentId}/tuition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        /** Mọi khoản học phí, gói buổi và phiếu của một học sinh */
+        get: operations["getStudentTuition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/sessions/{sessionId}/attendance/{studentId}/makeup": {
         parameters: {
             query?: never;
@@ -781,7 +1054,7 @@ export interface components {
             field?: string;
         };
         /** @enum {string} */
-        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "internal";
+        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "policy_name_taken" | "policy_in_use" | "invalid_amount" | "installments_mismatch" | "tuition_changed" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "internal";
         Email: string;
         /** @description Không nhận mật khẩu quá phổ biến hoặc trùng email */
         Password: string;
@@ -1348,6 +1621,381 @@ export interface components {
             marks: components["schemas"]["AttendanceMark"][];
             /** @description Bắt buộc khi buổi đã kết thúc và có em đổi từ một trạng thái đã ghi */
             reason?: string;
+        };
+        /** @description Tháng, dạng 2027-01 */
+        Month: string;
+        /** @description Số nguyên VND */
+        Money: number;
+        /**
+         * @description MONTHLY là theo tháng, PACKAGE là gói buổi trả trước, COURSE là theo khóa
+         * @enum {string}
+         */
+        TuitionMethod: "MONTHLY" | "PACKAGE" | "COURSE";
+        Installment: {
+            amount: components["schemas"]["Money"];
+            due_on: components["schemas"]["Date"];
+        };
+        /**
+         * @description COURSE: xử lý phần chưa học khi em nghỉ giữa khóa. NONE là không trả lại (mặc định), REFUND là trả lại tiền, RESERVE là bảo lưu số buổi để học tiếp ở lớp cùng khóa.
+         * @enum {string}
+         */
+        OnLeaving: "" | "NONE" | "REFUND" | "RESERVE";
+        /** @description Mỗi kiểu tính chỉ nhận các trường của nó; trường khác bỏ trống */
+        TuitionTerms: {
+            /** @description MONTHLY: phí một tháng. PACKAGE: đơn giá một buổi. COURSE: phí cả khóa */
+            amount: components["schemas"]["Money"];
+            /**
+             * @description MONTHLY: thu đầu tháng hay cuối tháng. Thu cuối tháng thì tới ngày cuối tháng mới phát hành được
+             * @enum {string}
+             */
+            monthly_due?: "" | "START" | "END";
+            /** @description MONTHLY: vắng có phép mà không học bù thì giảm một buổi */
+            excused_absence_reduces?: boolean;
+            /** @description PACKAGE: số buổi mỗi gói */
+            package_sessions?: number;
+            /** @description PACKAGE: số ngày dùng được kể từ ngày phát hành, 0 là không hết hạn */
+            package_valid_days?: number;
+            /** @description COURSE: số buổi của khóa */
+            course_sessions?: number;
+            on_leaving?: components["schemas"]["OnLeaving"];
+            /** @description COURSE: các đợt đóng theo thứ tự ngày, cộng lại đúng bằng phí cả khóa */
+            installments?: components["schemas"]["Installment"][];
+        };
+        TuitionVersion: components["schemas"]["TuitionTerms"] & {
+            effective_from: components["schemas"]["Date"];
+        };
+        TuitionPolicy: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            method: components["schemas"]["TuitionMethod"];
+            current: components["schemas"]["TuitionVersion"];
+            /** @description Giá đã đặt cho ngày sau */
+            upcoming: components["schemas"]["TuitionVersion"][];
+        };
+        TuitionPolicyList: {
+            policies: components["schemas"]["TuitionPolicy"][];
+        };
+        CreateTuitionPolicyRequest: {
+            name: string;
+            method: components["schemas"]["TuitionMethod"];
+            terms: components["schemas"]["TuitionTerms"];
+        };
+        UpdateTuitionPolicyRequest: {
+            name: string;
+            /** @description Không trước lần đổi giá gần nhất. MONTHLY phải là ngày 1 của tháng */
+            effective_from: components["schemas"]["Date"];
+            terms: components["schemas"]["TuitionTerms"];
+        };
+        /** Format: uuid */
+        OptionalPolicyId: string | null;
+        /** @description Giảm theo phần trăm hoặc số tiền, không cả hai. Đã giảm thì phải có lý do */
+        Discount: {
+            discount_percent: number;
+            /** @description Giảm cho mỗi tháng, mỗi gói hoặc cả khóa */
+            discount_amount: components["schemas"]["Money"];
+            discount_reason: string;
+            /** @description Ngày cuối còn được giảm. Rỗng là không có hạn */
+            discount_until: components["schemas"]["OptionalDate"];
+        };
+        StudentName: {
+            /** Format: uuid */
+            student_id: string;
+            code: string;
+            full_name: string;
+            consent: components["schemas"]["ConsentStatus"];
+        };
+        EnrollmentTuition: components["schemas"]["StudentName"] & components["schemas"]["Discount"] & {
+            /** Format: uuid */
+            enrollment_id: string;
+            status: components["schemas"]["EnrollmentStatus"];
+            /** @description Em không còn học lớp này */
+            over: boolean;
+            /** @description Cách tính riêng của em. null là theo lớp */
+            policy_id: components["schemas"]["OptionalPolicyId"];
+            /**
+             * @description Kiểu tính đang áp dụng. Rỗng là chưa chọn
+             * @enum {string}
+             */
+            method: "" | "MONTHLY" | "PACKAGE" | "COURSE";
+            /** @description Số gói buổi đã phát hành */
+            packages: number;
+            /** @description Số buổi còn lại của các gói. Số âm là học vượt gói */
+            sessions_left: number;
+        };
+        ClassTuition: {
+            /** Format: uuid */
+            class_id: string;
+            class_name: string;
+            policy_id: components["schemas"]["OptionalPolicyId"];
+            period_day: components["schemas"]["PeriodDay"];
+            /** @description Ngày có buổi học đầu tiên. Rỗng là chưa có */
+            first_lesson: components["schemas"]["OptionalDate"];
+            enrollments: components["schemas"]["EnrollmentTuition"][];
+        };
+        /** @description Ngày bắt đầu kỳ học phí theo tháng của lớp. Là 20 thì kỳ tháng 1 chạy từ 20/1 đến 19/2. Tháng không có ngày đó thì kỳ bắt đầu từ ngày cuối tháng. */
+        PeriodDay: number;
+        SetClassTuitionRequest: {
+            policy_id: components["schemas"]["OptionalPolicyId"];
+            period_day: components["schemas"]["PeriodDay"];
+        };
+        SetEnrollmentTuitionRequest: components["schemas"]["Discount"] & {
+            policy_id: components["schemas"]["OptionalPolicyId"];
+        };
+        /** @description Đầu vào và kết quả của phép tính, để giải thích số tiền. Trường không dùng cho kiểu tính đó là 0 */
+        Calculation: {
+            method: components["schemas"]["TuitionMethod"];
+            /** @description Phí một tháng, đơn giá một buổi, hoặc phí cả khóa */
+            price: number;
+            discount_percent: number;
+            discount_amount: number;
+            /** @description Ngày đầu kỳ của khoản theo tháng, rỗng ở kiểu khác */
+            from: string;
+            /** @description Ngày cuối kỳ */
+            to: string;
+            /** @description Số buổi của lớp trong kỳ, gồm cả buổi trung tâm hủy đang chờ học bù */
+            lessons: number;
+            /** @description Số buổi tính cho em trong kỳ */
+            attends: number;
+            /** @description Số buổi vắng có phép không học bù */
+            excused: number;
+            /** @description Vắng có phép được giảm tiền */
+            reduces_excused: boolean;
+            /** @description Số buổi của gói hoặc của khóa */
+            sessions: number;
+            /** @description Số buổi của khóa đã học trước khi em vào. Các buổi này không tính tiền */
+            missed: number;
+            /** @description Số buổi bảo lưu từ lớp trước của cùng khóa. Các buổi này không tính tiền */
+            reserved: number;
+            on_leaving: components["schemas"]["OnLeaving"];
+            /** @description Đợt thứ mấy của khóa, từ 1 */
+            installment: number;
+            installments: number;
+            amount: number;
+        };
+        ChargeTask: components["schemas"]["StudentName"] & {
+            /** Format: uuid */
+            enrollment_id: string;
+            /** Format: uuid */
+            class_id: string;
+            class_name: string;
+            /** @enum {string} */
+            method: "PACKAGE" | "COURSE";
+            /** @description Số gói đã phát hành. Là 0 khi chưa có gói nào */
+            packages: number;
+            sessions_left: number;
+            /** @description Số buổi bảo lưu được trừ. Khi vẫn còn buổi phải thu, khoản này chờ kế toán xem vì có thể ngày bắt đầu chưa đúng */
+            reserved: number;
+            /** @description Một khoản khác của em cùng dùng buổi bảo lưu và phải phát hành trước */
+            waits: boolean;
+            /** @description Số buổi của gói sẽ phát hành. Em đã nghỉ mà học vượt gói thì chỉ gồm các buổi còn nợ */
+            sessions: number;
+            amount: number;
+        };
+        Settlement: components["schemas"]["StudentName"] & {
+            /** Format: uuid */
+            enrollment_id: string;
+            /** Format: uuid */
+            class_id: string;
+            class_name: string;
+            /** @description Khóa của lớp. Buổi bảo lưu dùng được ở mọi lớp của khóa này */
+            course_name: string;
+            /** @enum {string} */
+            method: "PACKAGE" | "COURSE";
+            /**
+             * @description LEFT là em đã nghỉ, TRANSFERRED là em đã chuyển lớp nên không bảo lưu được, EXPIRED là gói quá hạn mà còn buổi, OPEN là em vẫn đang học, KEPT là em nghỉ giữa khóa mà cách tính chọn không trả lại: trung tâm vẫn trả hoặc bảo lưu riêng được, ENDED là lớp kết thúc khi khóa chưa đủ buổi
+             * @enum {string}
+             */
+            reason: "LEFT" | "TRANSFERRED" | "EXPIRED" | "OPEN" | "KEPT" | "ENDED";
+            /** @description Hạn của gói cũ nhất còn buổi. Rỗng là không có hạn */
+            expires_on: string;
+            /** @description Số buổi của các gói còn buổi hoặc của khóa */
+            sessions: number;
+            /** @description Số buổi đã học trong đó */
+            had: number;
+            /** @description Số buổi chưa học */
+            unused: number;
+            /** @description Số buổi bảo lưu từ trước mà em chưa học. Luôn được giữ lại */
+            reserved: number;
+            on_leaving: components["schemas"]["OnLeaving"];
+            /** @description Phần chưa học trả lại */
+            amount: number;
+            /** @description Phần trừ vào khoản còn nợ */
+            off_debt: number;
+            /** @description Phần đã đóng chuyển vào số dư */
+            to_credit: number;
+        };
+        ChangedCharge: components["schemas"]["StudentName"] & {
+            /** Format: uuid */
+            charge_id: string;
+            class_name: string;
+            month: components["schemas"]["Month"];
+            before: components["schemas"]["Calculation"];
+            after: components["schemas"]["Calculation"];
+        };
+        TuitionTasks: {
+            /** @description Chưa có gói, gói sắp hết buổi (PKG-05), học vượt gói, hoặc chưa có học phí khóa */
+            to_charge: components["schemas"]["ChargeTask"][];
+            /** @description Em đã nghỉ hoặc gói quá hạn mà còn buổi chưa học */
+            to_settle: components["schemas"]["Settlement"][];
+            /** @description Khoản theo tháng đã phát hành mà buổi học hoặc điểm danh thay đổi sau đó (ATT-03) */
+            changed: components["schemas"]["ChangedCharge"][];
+        };
+        CreateChargesRequest: {
+            enrollments: {
+                /** Format: uuid */
+                enrollment_id: string;
+                /** @description packages của bản đang xem, để bấm hai lần không tạo hai gói */
+                packages: number;
+                /** @description Số tiền của bản đang xem */
+                amount: number;
+            }[];
+        };
+        SettleRequest: {
+            /** @description amount của bản đang xem */
+            amount: number;
+            /**
+             * @description Cách xử lý phần chưa học. Gói buổi và em đã chuyển lớp chỉ nhận REFUND. NONE là đóng khóa mà không trả lại; buổi bảo lưu từ trước mà em chưa học vẫn được giữ.
+             * @enum {string}
+             */
+            leaving: "NONE" | "REFUND" | "RESERVE";
+        };
+        MonthLine: components["schemas"]["StudentName"] & {
+            /** Format: uuid */
+            enrollment_id: string;
+            /** Format: uuid */
+            class_id: string;
+            class_name: string;
+            calculation: components["schemas"]["Calculation"];
+            /**
+             * @description Chỉ READY được phát hành. WAITING: thu cuối tháng mà chưa hết kỳ. REFUSED: phụ huynh không cho dùng dữ liệu (CON-04).
+             * @enum {string}
+             */
+            state: "READY" | "WAITING" | "REFUSED";
+        };
+        /** @description Lớp cần xem lại trước khi phát hành. Không chặn phát hành */
+        MonthClass: {
+            /** Format: uuid */
+            class_id: string;
+            class_name: string;
+            /** @description Số buổi còn em chưa điểm danh (ATT-01) */
+            unmarked: number;
+            /** @description Số em chưa có cách tính học phí nên không được tính */
+            no_policy: number;
+        };
+        TuitionMonth: {
+            month: components["schemas"]["Month"];
+            /** @description Các khoản chưa phát hành, theo tên học sinh */
+            lines: components["schemas"]["MonthLine"][];
+            classes: components["schemas"]["MonthClass"][];
+            /** @description Số khoản đã phát hành */
+            issued_count: number;
+            issued_amount: number;
+            /** @description Gửi lại khi phát hành, để phát hành đúng bản đang xem */
+            revision: string;
+        };
+        IssueMonthRequest: {
+            revision: string;
+            /** @description Hạn đóng, từ hôm nay */
+            due_on: components["schemas"]["Date"];
+            /** @description enrollment_id của các khoản để lại lần sau */
+            excluded: string[];
+        };
+        RecalculateRequest: {
+            /** @description after.amount của bản đang xem */
+            amount: number;
+            /** @description true là đổi khoản phải thu theo số mới. false là giữ nguyên số tiền và không báo chênh lệch này nữa */
+            apply: boolean;
+        };
+        AdjustRequest: {
+            /** @description Số âm là giảm. Phần giảm vượt số còn nợ vào số dư của học sinh */
+            amount: number;
+            /** @description cost của bản đang xem, để bấm hai lần không đổi hai lần */
+            cost: number;
+            reason: string;
+        };
+        ChargeAdjustment: {
+            amount: number;
+            reason: string;
+            by: string;
+            /** Format: date-time */
+            at: string;
+        };
+        Charge: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            enrollment_id: string;
+            class_name: string;
+            /** @description Dạng 2027-01, rỗng khi không phải khoản theo tháng */
+            month: string;
+            calculation: components["schemas"]["Calculation"];
+            /** @description Số tiền lúc phát hành */
+            original: number;
+            /** @description Số tiền sau mọi điều chỉnh */
+            cost: number;
+            /** @description Đã đóng, trừ phần đã chuyển vào số dư */
+            paid: number;
+            /** @description Còn phải đóng */
+            owed: number;
+            due_on: components["schemas"]["Date"];
+            overdue: boolean;
+            /** @description Cũ nhất trước */
+            adjustments: components["schemas"]["ChargeAdjustment"][];
+        };
+        TuitionStatement: {
+            /** Format: uuid */
+            id: string;
+            /** @description Mã ghi trong nội dung chuyển khoản, không trùng trên toàn hệ thống */
+            ref_code: string;
+            issued_on: components["schemas"]["Date"];
+            due_on: components["schemas"]["Date"];
+            /** @description Tổng lúc phát hành */
+            amount: number;
+            /** @description Còn phải đóng của các khoản trong phiếu lúc này */
+            owed: number;
+            /** @description id của các khoản trong phiếu, gồm cả nợ cũ */
+            charges: string[];
+        };
+        StudentTuition: components["schemas"]["StudentName"] & {
+            owed: number;
+            overdue: number;
+            /** @description Số dư của học sinh */
+            credit: number;
+            /** @description Các lớp thu theo gói buổi */
+            enrollments: {
+                /** Format: uuid */
+                enrollment_id: string;
+                class_name: string;
+                sessions_left: number;
+            }[];
+            charges: components["schemas"]["Charge"][];
+            statements: components["schemas"]["TuitionStatement"][];
+            settlements: components["schemas"]["Settlement"][];
+            /** @description Buổi bảo lưu còn lại. Tự trừ khi em vào lớp khác của cùng khóa, hoặc đang học lớp đó khi bảo lưu */
+            reserved: {
+                /** Format: uuid */
+                enrollment_id: string;
+                /** @description Lớp em đã nghỉ */
+                class_name: string;
+                course_name: string;
+                sessions: number;
+            }[];
+        };
+        Debt: components["schemas"]["StudentName"] & {
+            owed: number;
+            overdue: number;
+            credit: number;
+            /** @description Hạn sớm nhất của khoản còn nợ. Rỗng là không nợ */
+            due_on: string;
+        };
+        DebtList: {
+            /** @description Em còn nợ hoặc còn số dư */
+            students: components["schemas"]["Debt"][];
+            /** @description Tổng còn nợ của các em trong danh sách */
+            owed: number;
+            overdue: number;
+            credit: number;
         };
     };
     responses: {
@@ -2656,6 +3304,450 @@ export interface operations {
             403: components["responses"]["E403"];
             404: components["responses"]["E404"];
             409: components["responses"]["E409"];
+        };
+    };
+    listTuitionPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Theo tên */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TuitionPolicyList"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    createTuitionPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTuitionPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description Đã thêm */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TuitionPolicy"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    updateTuitionPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                policyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTuitionPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description Sau khi đổi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TuitionPolicy"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    getClassTuition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Các em đang hoặc đã học lớp này, theo tên */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassTuition"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    setClassTuition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetClassTuitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Sau khi đổi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassTuition"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    setEnrollmentTuition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                enrollmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetEnrollmentTuitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Sau khi đổi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassTuition"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    settleEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                enrollmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleRequest"];
+            };
+        };
+        responses: {
+            /** @description Sau khi đóng */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentTuition"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    listTuitionTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mỗi danh sách theo tên học sinh */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TuitionTasks"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    createTuitionCharges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateChargesRequest"];
+            };
+        };
+        responses: {
+            /** @description Việc còn lại */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TuitionTasks"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    getTuitionMonth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                month: components["schemas"]["Month"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bản nháp, chưa ghi gì */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TuitionMonth"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    issueTuitionMonth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                month: components["schemas"]["Month"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueMonthRequest"];
+            };
+        };
+        responses: {
+            /** @description Tháng sau khi phát hành */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TuitionMonth"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    recalculateCharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                chargeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecalculateRequest"];
+            };
+        };
+        responses: {
+            /** @description Học phí của em sau khi đổi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentTuition"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    adjustCharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                chargeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustRequest"];
+            };
+        };
+        responses: {
+            /** @description Học phí của em sau khi đổi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentTuition"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    listDebts: {
+        parameters: {
+            query?: {
+                /** @description true là chỉ em có khoản quá hạn */
+                overdue?: boolean;
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Theo tên */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebtList"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    getStudentTuition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mới nhất trước */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentTuition"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
         };
     };
     bookMakeup: {

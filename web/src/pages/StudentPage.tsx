@@ -26,7 +26,19 @@ import {
   studentFields,
   today,
 } from '../lib/students'
-import { Button, ErrorNote, Field, Loading, LoadError, More, Page, SaveButtons, Select, TextLink } from '../ui'
+import {
+  Button,
+  ErrorNote,
+  Field,
+  LinkButton,
+  Loading,
+  LoadError,
+  More,
+  Page,
+  SaveButtons,
+  Select,
+  TextLink,
+} from '../ui'
 import { StudentFields } from '../ui/StudentFields'
 import { ConsentBadge, GuardianFields } from '../ui/students'
 
@@ -137,6 +149,11 @@ export function StudentPage() {
           ))}
         </ul>
       </section>
+      {permissions.includes('tuition.manage') && (
+        <LinkButton to="hoc-phi" look="plain" className="w-full">
+          Học phí của em
+        </LinkButton>
+      )}
       {back}
     </Page>
   )
@@ -296,8 +313,8 @@ function Consent({ student }: { student: Student }) {
       )}
       {(student.consent === 'DECLINED' || student.consent === 'WITHDRAWN') && (
         <p>
-          Phụ huynh không cho dùng dữ liệu của em, nên hệ thống đã ngừng điểm danh mới cho em. Hãy trao đổi với phụ
-          huynh.
+          Phụ huynh không cho dùng dữ liệu của em, nên hệ thống đã ngừng điểm danh và thu học phí mới cho em. Hãy trao
+          đổi với phụ huynh.
         </p>
       )}
       {latest && <ConsentLine record={latest} />}

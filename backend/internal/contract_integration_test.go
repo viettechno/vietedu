@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.yaml.in/yaml/v3"
 
+	"github.com/viettechno/vietedu/backend/internal/finance"
 	"github.com/viettechno/vietedu/backend/internal/identity"
 	"github.com/viettechno/vietedu/backend/internal/learning"
 	"github.com/viettechno/vietedu/backend/internal/platform/db/pgtest"
@@ -45,6 +46,7 @@ func TestContract(t *testing.T) {
 
 	mux := http.NewServeMux()
 	accounts.Register(mux)
+	finance.New(finance.Options{Logger: logger, Accounts: accounts}).Register(mux)
 	learning.New(learning.Options{Logger: logger, Accounts: accounts}).Register(mux)
 
 	parameter := regexp.MustCompile(`\{\w+\}`)

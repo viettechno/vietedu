@@ -35,7 +35,7 @@ Các điểm dưới đây do Akagi chốt ngày 23/12/2026. Ở phần còn l�
 | VietClass có phải xin giấy chứng nhận dịch vụ xử lý dữ liệu cá nhân không? | Chưa có câu trả lời, cần luật sư | Khi nhận dữ liệu học sinh thật |
 | Khi nào lập pháp nhân và chọn loại hình nào? | Hiện chưa có pháp nhân (Akagi, 23/12/2026). Bản dùng thử miễn phí, chưa thu tiền (đề xuất) | Khi thu tiền khách hoặc ký với đối tác |
 | Chỉ cảnh báo khi thiếu đồng ý của phụ huynh có đủ theo luật không? | Chỉ cảnh báo, theo quyết định của Akagi. Cần luật sư xác nhận | Khi nhận dữ liệu học sinh thật |
-| Công thức theo tháng và theo khóa có đúng thực tế không? | Mục 6.4 | Khi viết phần học phí, đầu tháng 1/2027 |
+| Công thức theo tháng và theo khóa có đúng thực tế không? | Mục 6.4, Akagi đã xem ngày 24/12/2026 | Khi thử với trung tâm thật |
 | Phụ huynh xác minh và lấy lại mật khẩu bằng email, SMS hay Zalo? | Email cho bản dùng thử | Khi làm tài khoản phụ huynh, giữa tháng 1/2027 |
 | Giá, giới hạn gói và ngưỡng thành công? | Mức đề xuất ở mục 11 | Khi mời trung tâm ngoài nhóm bạn bè |
 
@@ -186,16 +186,19 @@ Trước vòng lặp đầu tiên, trung tâm tạo tổ chức, nhập học si
 
 ### 6.4 Công thức học phí
 
-Akagi đã chốt cách thu theo gói buổi, và mặc định không giảm học phí tháng khi vắng. Các công thức và giá trị mặc định còn lại là đề xuất, cần thử với cách tính của 5 trung tâm thật.
+Akagi đã chốt cách thu theo gói buổi, mặc định không giảm học phí tháng khi vắng, và ngày 24/12/2026 chốt thêm: buổi trung tâm hủy, kỳ học phí của lớp mở giữa tháng, vào khóa muộn và nghỉ giữa khóa. Các công thức và giá trị mặc định còn lại là đề xuất, cần thử với cách tính của 5 trung tâm thật.
 
 | Cách thu | Cách tính | Ví dụ |
 | --- | --- | --- |
 | Theo tháng | Phí cố định mỗi tháng, thu đầu tháng hoặc cuối tháng | 800.000đ/tháng, lớp có 8 buổi |
 | Theo tháng, vào giữa kỳ | Phí tháng × số buổi còn lại ÷ số buổi trong tháng | Còn 5 trên 8 buổi: 500.000đ |
+| Theo tháng, lớp mở giữa tháng | Kỳ chạy từ ngày mở lớp đến cùng ngày của tháng sau, các kỳ sau cũng vậy | Mở ngày 20/1: kỳ đầu từ 20/1 đến 19/2, đóng đủ một tháng |
 | Theo buổi, gói trả trước | Đơn giá × số buổi của gói, đóng trước buổi đầu tiên | 12 buổi × 150.000đ: 1.800.000đ |
 | Theo buổi, nghỉ hẳn | Số buổi chưa học × đơn giá đã đóng | Học 5 trên 12 buổi: dư 7 buổi, 1.050.000đ |
 | Theo khóa | Tổng phí, thu một lần hoặc chia nhiều đợt có hạn | 3.000.000đ cho 24 buổi, chia hai đợt 1.500.000đ |
-| Theo khóa, nghỉ giữa chừng | Phần đã học = tổng phí ÷ số buổi × số buổi đã diễn ra trong thời gian ghi danh | Sau 10 buổi: 1.250.000đ. Nếu đã đóng 1.500.000đ thì dư 250.000đ |
+| Theo khóa, vào muộn | Tổng phí × số buổi còn lại ÷ tổng số buổi | Vào sau 6 trên 24 buổi: 2.250.000đ |
+| Theo khóa, nghỉ giữa chừng | Trung tâm chọn khi đặt cách tính, đổi được cho từng em: không trả lại (mặc định), trả lại tiền, hoặc bảo lưu. Nếu trả lại: phần đã học = tổng phí ÷ số buổi × số buổi đã diễn ra trong thời gian ghi danh | Trả lại, sau 10 buổi: phần đã học 1.250.000đ. Nếu đã đóng 1.500.000đ thì dư 250.000đ |
+| Theo khóa, bảo lưu | Giữ số buổi chưa học, không có hạn. Tự trừ khi em học lớp khác của cùng khóa; trung tâm chọn buổi bắt đầu phù hợp với chỗ đã nghỉ. Nếu lớp còn nhiều buổi hơn số bảo lưu thì phần chênh chờ kế toán xem, không tự thu. Không trả lại tiền, nợ khóa cũ giữ nguyên | Nghỉ sau 10 trên 24 buổi: bảo lưu 14 buổi. Vào lại từ buổi 11 thì không đóng thêm |
 
 Điểm danh tác động đến học phí như sau:
 
@@ -204,7 +207,7 @@ Akagi đã chốt cách thu theo gói buổi, và mặc định không giảm h�
 | Có mặt hoặc đi muộn | Đã gồm | Trừ 1 buổi | Đã gồm |
 | Vắng không phép | Không giảm phí | Không trừ buổi | Không giảm phí |
 | Vắng có phép | Không giảm phí, tổ chức có thể đổi sang giảm một buổi | Không trừ buổi | Không giảm phí |
-| Trung tâm hủy buổi | Người chốt kỳ chọn học bù hoặc giảm một buổi | Không trừ buổi | Học bù |
+| Trung tâm hủy buổi | Học bù, không giảm tiền | Không trừ buổi | Học bù |
 | Chưa điểm danh | Cảnh báo | Chưa trừ buổi, cảnh báo | Không ảnh hưởng |
 
 - Tiền giảm một buổi theo tháng bằng phí tháng chia số buổi của tháng đó, tối đa bằng phí tháng. Khoản này vào kỳ gần nhất chưa phát hành.
@@ -443,6 +446,12 @@ Cột “Bản” cho biết tiêu chí phải đạt ở bản dùng thử cho 
 | CON-04 | Phụ huynh từ chối hoặc rút đồng ý: hệ thống ngừng tạo điểm danh và phiếu mới cho học sinh đó, và báo trung tâm | T |
 | TUI-04 | Khóa 3.000.000đ chia hai đợt tạo đúng hai khoản có hạn riêng, không tạo lại khi chạy lại | T |
 | TUI-05 | Đổi giá không làm thay đổi phiếu đã phát hành | T |
+| TUI-06 | Lớp theo tháng mở ngày 20/1 có kỳ đầu từ 20/1 đến 19/2, thu trọn phí tháng | T |
+| TUI-07 | Trung tâm hủy một buổi: học phí tháng không đổi, buổi đó cần học bù | T |
+| TUI-08 | Khóa 3.000.000đ có 24 buổi, vào khi đã học 6 buổi, ra đúng 2.250.000đ | T |
+| TUI-09 | Khóa đó đã đóng đủ, nghỉ sau 10 buổi: mặc định không trả lại; chọn trả lại thì ra đúng 1.750.000đ; chọn bảo lưu thì giữ đúng 14 buổi | T |
+| TUI-10 | Học sinh bảo lưu 14 buổi vào lại từ buổi 11 của khóa 24 buổi: không phải đóng thêm, số buổi bảo lưu về 0 | T |
+| TUI-11 | Bảo lưu 14 buổi, vào lớp khi còn 18 buổi: không tự tạo khoản thu, 4 buổi chênh hiện trong danh sách chờ kế toán | T |
 | PAY-01 | Quét QR trên các app ngân hàng đã chọn hiện đúng tài khoản, số tiền và mã tham chiếu | T |
 | PAY-02 | Tạo QR, phụ huynh báo đã chuyển hoặc lễ tân ghi nhận đều không làm giảm công nợ | T |
 | PAY-03 | Xác nhận tiền, phân bổ và nhật ký cùng thành công hoặc cùng thất bại | T |

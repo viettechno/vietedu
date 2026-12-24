@@ -140,6 +140,12 @@ export function ClassPage() {
         </Card>
       </section>
 
+      {permissions.includes('tuition.manage') && (
+        <LinkButton to="hoc-phi" look="plain" className="w-full">
+          Học phí của lớp
+        </LinkButton>
+      )}
+
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Học sinh ({opened.students})</h2>
         {canEnroll && (

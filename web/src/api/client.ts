@@ -41,6 +41,22 @@ export type ImportColumn = Schemas['ImportColumn']
 export type ImportRow = Schemas['ImportRow']
 export type ImportPreview = Schemas['ImportPreview']
 export type ImportResult = Schemas['ImportResult']
+export type TuitionMethod = Schemas['TuitionMethod']
+export type TuitionTerms = Schemas['TuitionTerms']
+export type TuitionPolicy = Schemas['TuitionPolicy']
+export type Installment = Schemas['Installment']
+export type ClassTuition = Schemas['ClassTuition']
+export type EnrollmentTuition = Schemas['EnrollmentTuition']
+export type TuitionTasks = Schemas['TuitionTasks']
+export type ChargeTask = Schemas['ChargeTask']
+export type Settlement = Schemas['Settlement']
+export type ChangedCharge = Schemas['ChangedCharge']
+export type Calculation = Schemas['Calculation']
+export type TuitionMonth = Schemas['TuitionMonth']
+export type MonthLine = Schemas['MonthLine']
+export type Charge = Schemas['Charge']
+export type StudentTuition = Schemas['StudentTuition']
+export type DebtList = Schemas['DebtList']
 
 /** The server answered with an error status. */
 export class ApiError extends Error {
@@ -223,3 +239,34 @@ export const cancelMakeup = (id: string, missedId: string, studentId: string, se
   )
 export const markAttendance = (id: string, sessionId: string, body: Body<'markAttendance'>) =>
   send<AttendanceSheet>('POST', `${sessionUrl(id, sessionId)}/attendance`, body)
+
+export const listTuitionPolicies = async (id: string, signal?: AbortSignal) =>
+  (await send<Schemas['TuitionPolicyList']>('GET', `${organization(id)}/tuition-policies`, undefined, signal)).policies
+export const createTuitionPolicy = (id: string, body: Body<'createTuitionPolicy'>) =>
+  send<TuitionPolicy>('POST', `${organization(id)}/tuition-policies`, body)
+export const updateTuitionPolicy = (id: string, policyId: string, body: Body<'updateTuitionPolicy'>) =>
+  send<TuitionPolicy>('PUT', `${organization(id)}/tuition-policies/${policyId}`, body)
+export const getClassTuition = (id: string, classId: string, signal?: AbortSignal) =>
+  send<ClassTuition>('GET', `${classUrl(id, classId)}/tuition`, undefined, signal)
+export const setClassTuition = (id: string, classId: string, body: Body<'setClassTuition'>) =>
+  send<ClassTuition>('PUT', `${classUrl(id, classId)}/tuition`, body)
+export const setEnrollmentTuition = (id: string, enrollmentId: string, body: Body<'setEnrollmentTuition'>) =>
+  send<ClassTuition>('PUT', `${organization(id)}/enrollments/${enrollmentId}/tuition`, body)
+export const settleEnrollment = (id: string, enrollmentId: string, body: Body<'settleEnrollment'>) =>
+  send<StudentTuition>('POST', `${organization(id)}/enrollments/${enrollmentId}/settlement`, body)
+export const listTuitionTasks = (id: string, signal?: AbortSignal) =>
+  send<TuitionTasks>('GET', `${organization(id)}/tuition-tasks`, undefined, signal)
+export const createTuitionCharges = (id: string, body: Body<'createTuitionCharges'>) =>
+  send<TuitionTasks>('POST', `${organization(id)}/tuition-charges`, body)
+export const getTuitionMonth = (id: string, month: string, signal?: AbortSignal) =>
+  send<TuitionMonth>('GET', `${organization(id)}/tuition-months/${encodeURIComponent(month)}`, undefined, signal)
+export const issueTuitionMonth = (id: string, month: string, body: Body<'issueTuitionMonth'>) =>
+  send<TuitionMonth>('POST', `${organization(id)}/tuition-months/${encodeURIComponent(month)}/issue`, body)
+export const recalculateCharge = (id: string, chargeId: string, body: Body<'recalculateCharge'>) =>
+  send<StudentTuition>('POST', `${organization(id)}/charges/${chargeId}/recalculation`, body)
+export const adjustCharge = (id: string, chargeId: string, body: Body<'adjustCharge'>) =>
+  send<StudentTuition>('POST', `${organization(id)}/charges/${chargeId}/adjustments`, body)
+export const listDebts = (id: string, overdue: boolean, signal?: AbortSignal) =>
+  send<DebtList>('GET', `${organization(id)}/debts${overdue ? '?overdue=true' : ''}`, undefined, signal)
+export const getStudentTuition = (id: string, studentId: string, signal?: AbortSignal) =>
+  send<StudentTuition>('GET', `${student(id, studentId)}/tuition`, undefined, signal)

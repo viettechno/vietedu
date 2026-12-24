@@ -85,3 +85,15 @@ func EnrollmentNeedsApproval(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (b
 
 	return needed, nil
 }
+
+// PackageLowThreshold returns how many sessions a prepaid package has left when
+// it is time to renew it.
+func PackageLowThreshold(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (int64, error) {
+	var threshold int64
+	if err := tx.QueryRow(ctx,
+		`SELECT package_low_threshold FROM identity.organizations WHERE id = $1`, orgID).Scan(&threshold); err != nil {
+		return 0, fmt.Errorf("read package setting: %w", err)
+	}
+
+	return threshold, nil
+}

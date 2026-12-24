@@ -416,12 +416,7 @@ func (s *Service) markAttendance(ctx context.Context, tx pgx.Tx, member identity
 		}
 	}
 
-	// A mark kept a makeup that had become the student's own lesson meanwhile.
-	if err := freeMootMakeups(ctx, tx, orgID); err != nil {
-		return err
-	}
-
-	if err := settleSession(ctx, tx, orgID, found); err != nil {
+	if err := s.followMarks(ctx, tx, member, found, changes); err != nil {
 		return err
 	}
 
@@ -429,6 +424,20 @@ func (s *Service) markAttendance(ctx context.Context, tx pgx.Tx, member identity
 	return audit.Record(ctx, tx, audit.Entry{
 		Action: "attendance.mark", EntityType: entitySession, EntityID: id, After: map[string]int{"students": len(changes)},
 	})
+}
+
+// followMarks makes makeups, the session and tuition follow changes.
+func (s *Service) followMarks(ctx context.Context, tx pgx.Tx, member identity.Member, of taughtSession, changes []markChange) error {
+	// A mark kept a makeup that had become the student's own lesson meanwhile.
+	if err := freeMootMakeups(ctx, tx, member.OrganizationID); err != nil {
+		return err
+	}
+
+	if err := settleSession(ctx, tx, member.OrganizationID, of); err != nil {
+		return err
+	}
+
+	return s.attended(ctx, tx, member, changes)
 }
 
 // lockStudents keeps the consent of students as it is. Recording an answer locks

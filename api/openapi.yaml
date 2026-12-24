@@ -799,6 +799,312 @@ paths:
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
         "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/tuition-policies:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listTuitionPolicies
+      summary: Các cách tính học phí
+      responses:
+        "200":
+          description: Theo tên
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TuitionPolicyList" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+    post:
+      operationId: createTuitionPolicy
+      summary: Thêm một cách tính học phí
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTuitionPolicyRequest" }
+      responses:
+        "201":
+          description: Đã thêm
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TuitionPolicy" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/tuition-policies/{policyId}:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: policyId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateTuitionPolicy
+      summary: Đổi tên, hoặc đổi giá từ một ngày. Không đổi được kiểu tính
+      description: >
+        Khoản đã phát hành giữ nguyên giá cũ (TUI-05). Gửi lại đúng giá đang có thì chỉ đổi tên.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTuitionPolicyRequest" }
+      responses:
+        "200":
+          description: Sau khi đổi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TuitionPolicy" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/classes/{classId}/tuition:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: classId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getClassTuition
+      summary: Cách tính học phí của lớp và của từng em
+      responses:
+        "200":
+          description: Các em đang hoặc đã học lớp này, theo tên
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClassTuition" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+    put:
+      operationId: setClassTuition
+      summary: Chọn cách tính học phí cho lớp
+      description: >
+        Không đổi được sang kiểu tính khác khi lớp đã có khoản phải thu theo kiểu cũ, và không đổi được ngày bắt đầu kỳ khi đã phát hành học phí tháng.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetClassTuitionRequest" }
+      responses:
+        "200":
+          description: Sau khi đổi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClassTuition" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/enrollments/{enrollmentId}/tuition:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setEnrollmentTuition
+      summary: Chọn cách tính riêng và giảm giá cho một em trong một lớp
+      description: >
+        Chỉ áp dụng cho khoản phát hành sau đó.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetEnrollmentTuitionRequest" }
+      responses:
+        "200":
+          description: Sau khi đổi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClassTuition" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/enrollments/{enrollmentId}/settlement:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: settleEnrollment
+      summary: Đóng gói buổi hoặc khóa học của một em, trả lại hoặc bảo lưu phần chưa học
+      description: >
+        Phần trả lại trừ vào khoản còn nợ trước, phần đã đóng dư thì vào số dư của học sinh.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SettleRequest" }
+      responses:
+        "200":
+          description: Sau khi đóng
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentTuition" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/tuition-tasks:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listTuitionTasks
+      summary: Việc cần làm về học phí, ngoài việc chốt kỳ
+      responses:
+        "200":
+          description: Mỗi danh sách theo tên học sinh
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TuitionTasks" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+  /v1/organizations/{organizationId}/tuition-charges:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: createTuitionCharges
+      summary: Phát hành gói buổi mới hoặc học phí khóa cho các em được chọn. Làm hết hoặc không làm gì
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateChargesRequest" }
+      responses:
+        "200":
+          description: Việc còn lại
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TuitionTasks" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/tuition-months/{month}:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: month, in: path, required: true, schema: { $ref: "#/components/schemas/Month" } }
+    get:
+      operationId: getTuitionMonth
+      summary: Tính nháp học phí tháng của cả trung tâm
+      responses:
+        "200":
+          description: Bản nháp, chưa ghi gì
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TuitionMonth" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+  /v1/organizations/{organizationId}/tuition-months/{month}/issue:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: month, in: path, required: true, schema: { $ref: "#/components/schemas/Month" } }
+    post:
+      operationId: issueTuitionMonth
+      summary: Phát hành phiếu học phí của tháng
+      description: >
+        Bản nháp đã khác bản đang xem thì bị từ chối với tuition_changed. Chạy lại không tạo khoản trùng (TUI-01),
+        chỉ thêm các em chưa có khoản của tháng.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IssueMonthRequest" }
+      responses:
+        "200":
+          description: Tháng sau khi phát hành
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TuitionMonth" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/charges/{chargeId}/recalculation:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: chargeId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: recalculateCharge
+      summary: Duyệt hoặc bỏ qua chênh lệch của một khoản đã phát hành
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecalculateRequest" }
+      responses:
+        "200":
+          description: Học phí của em sau khi đổi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentTuition" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/charges/{chargeId}/adjustments:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: chargeId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: adjustCharge
+      summary: Tăng hoặc giảm một khoản đã phát hành, có lý do
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdjustRequest" }
+      responses:
+        "200":
+          description: Học phí của em sau khi đổi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentTuition" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/debts:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listDebts
+      summary: Công nợ và số dư theo học sinh
+      parameters:
+        - { name: overdue, in: query, schema: { type: boolean, default: false }, description: true là chỉ em có khoản quá hạn }
+      responses:
+        "200":
+          description: Theo tên
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DebtList" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+  /v1/organizations/{organizationId}/students/{studentId}/tuition:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getStudentTuition
+      summary: Mọi khoản học phí, gói buổi và phiếu của một học sinh
+      responses:
+        "200":
+          description: Mới nhất trước
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentTuition" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
   /v1/organizations/{organizationId}/sessions/{sessionId}/attendance/{studentId}/makeup:
     parameters:
       - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -985,6 +1291,11 @@ components:
         - session_not_today
         - attendance_changed
         - consent_refused
+        - policy_name_taken
+        - policy_in_use
+        - invalid_amount
+        - installments_mismatch
+        - tuition_changed
         - not_missed
         - already_made_up
         - has_makeup
@@ -1662,3 +1973,374 @@ components:
       properties:
         marks: { type: array, minItems: 1, maxItems: 300, items: { $ref: "#/components/schemas/AttendanceMark" } }
         reason: { type: string, maxLength: 200, description: "Bắt buộc khi buổi đã kết thúc và có em đổi từ một trạng thái đã ghi" }
+    Month: { type: string, pattern: "^20[0-9]{2}-(0[1-9]|1[0-2])$", description: "Tháng, dạng 2027-01" }
+    Money: { type: integer, minimum: 0, maximum: 1000000000, description: Số nguyên VND }
+    TuitionMethod:
+      type: string
+      enum: [MONTHLY, PACKAGE, COURSE]
+      description: MONTHLY là theo tháng, PACKAGE là gói buổi trả trước, COURSE là theo khóa
+    Installment:
+      type: object
+      required: [amount, due_on]
+      properties:
+        amount: { $ref: "#/components/schemas/Money" }
+        due_on: { $ref: "#/components/schemas/Date" }
+    OnLeaving:
+      type: string
+      enum: ["", NONE, REFUND, RESERVE]
+      description: >
+        COURSE: xử lý phần chưa học khi em nghỉ giữa khóa. NONE là không trả lại (mặc định), REFUND là trả lại tiền,
+        RESERVE là bảo lưu số buổi để học tiếp ở lớp cùng khóa.
+    TuitionTerms:
+      type: object
+      required: [amount]
+      description: Mỗi kiểu tính chỉ nhận các trường của nó; trường khác bỏ trống
+      properties:
+        amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "MONTHLY: phí một tháng. PACKAGE: đơn giá một buổi. COURSE: phí cả khóa" }
+        monthly_due: { type: string, enum: ["", START, END], description: "MONTHLY: thu đầu tháng hay cuối tháng. Thu cuối tháng thì tới ngày cuối tháng mới phát hành được" }
+        excused_absence_reduces: { type: boolean, description: "MONTHLY: vắng có phép mà không học bù thì giảm một buổi" }
+        package_sessions: { type: integer, minimum: 0, maximum: 200, description: "PACKAGE: số buổi mỗi gói" }
+        package_valid_days: { type: integer, minimum: 0, maximum: 1000, description: "PACKAGE: số ngày dùng được kể từ ngày phát hành, 0 là không hết hạn" }
+        course_sessions: { type: integer, minimum: 0, maximum: 500, description: "COURSE: số buổi của khóa" }
+        on_leaving: { $ref: "#/components/schemas/OnLeaving" }
+        installments: { type: array, maxItems: 12, items: { $ref: "#/components/schemas/Installment" }, description: "COURSE: các đợt đóng theo thứ tự ngày, cộng lại đúng bằng phí cả khóa" }
+    TuitionVersion:
+      allOf:
+        - $ref: "#/components/schemas/TuitionTerms"
+        - type: object
+          required: [effective_from, monthly_due, excused_absence_reduces, package_sessions, package_valid_days, course_sessions, on_leaving, installments]
+          properties:
+            effective_from: { $ref: "#/components/schemas/Date" }
+    TuitionPolicy:
+      type: object
+      required: [id, name, method, current, upcoming]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        method: { $ref: "#/components/schemas/TuitionMethod" }
+        current: { $ref: "#/components/schemas/TuitionVersion" }
+        upcoming: { type: array, items: { $ref: "#/components/schemas/TuitionVersion" }, description: Giá đã đặt cho ngày sau }
+    TuitionPolicyList:
+      type: object
+      required: [policies]
+      properties:
+        policies: { type: array, items: { $ref: "#/components/schemas/TuitionPolicy" } }
+    CreateTuitionPolicyRequest:
+      type: object
+      required: [name, method, terms]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        method: { $ref: "#/components/schemas/TuitionMethod" }
+        terms: { $ref: "#/components/schemas/TuitionTerms" }
+    UpdateTuitionPolicyRequest:
+      type: object
+      required: [name, effective_from, terms]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        effective_from: { allOf: [{ $ref: "#/components/schemas/Date" }], description: "Không trước lần đổi giá gần nhất. MONTHLY phải là ngày 1 của tháng" }
+        terms: { $ref: "#/components/schemas/TuitionTerms" }
+    OptionalPolicyId: { type: [string, "null"], format: uuid }
+    Discount:
+      type: object
+      required: [discount_percent, discount_amount, discount_reason, discount_until]
+      description: Giảm theo phần trăm hoặc số tiền, không cả hai. Đã giảm thì phải có lý do
+      properties:
+        discount_percent: { type: integer, minimum: 0, maximum: 100 }
+        discount_amount: { allOf: [{ $ref: "#/components/schemas/Money" }], description: "Giảm cho mỗi tháng, mỗi gói hoặc cả khóa" }
+        discount_reason: { type: string, maxLength: 200 }
+        discount_until: { allOf: [{ $ref: "#/components/schemas/OptionalDate" }], description: Ngày cuối còn được giảm. Rỗng là không có hạn }
+    StudentName:
+      type: object
+      required: [student_id, code, full_name, consent]
+      properties:
+        student_id: { type: string, format: uuid }
+        code: { type: string }
+        full_name: { type: string }
+        consent: { $ref: "#/components/schemas/ConsentStatus" }
+    EnrollmentTuition:
+      allOf:
+        - $ref: "#/components/schemas/StudentName"
+        - $ref: "#/components/schemas/Discount"
+        - type: object
+          required: [enrollment_id, status, over, policy_id, method, packages, sessions_left]
+          properties:
+            enrollment_id: { type: string, format: uuid }
+            status: { $ref: "#/components/schemas/EnrollmentStatus" }
+            over: { type: boolean, description: Em không còn học lớp này }
+            policy_id: { allOf: [{ $ref: "#/components/schemas/OptionalPolicyId" }], description: Cách tính riêng của em. null là theo lớp }
+            method: { type: string, enum: ["", MONTHLY, PACKAGE, COURSE], description: Kiểu tính đang áp dụng. Rỗng là chưa chọn }
+            packages: { type: integer, description: Số gói buổi đã phát hành }
+            sessions_left: { type: integer, description: Số buổi còn lại của các gói. Số âm là học vượt gói }
+    ClassTuition:
+      type: object
+      required: [class_id, class_name, policy_id, period_day, first_lesson, enrollments]
+      properties:
+        class_id: { type: string, format: uuid }
+        class_name: { type: string }
+        policy_id: { $ref: "#/components/schemas/OptionalPolicyId" }
+        period_day: { $ref: "#/components/schemas/PeriodDay" }
+        first_lesson: { allOf: [{ $ref: "#/components/schemas/OptionalDate" }], description: Ngày có buổi học đầu tiên. Rỗng là chưa có }
+        enrollments: { type: array, items: { $ref: "#/components/schemas/EnrollmentTuition" } }
+    PeriodDay:
+      type: integer
+      minimum: 1
+      maximum: 31
+      description: >
+        Ngày bắt đầu kỳ học phí theo tháng của lớp. Là 20 thì kỳ tháng 1 chạy từ 20/1 đến 19/2.
+        Tháng không có ngày đó thì kỳ bắt đầu từ ngày cuối tháng.
+    SetClassTuitionRequest:
+      type: object
+      required: [policy_id, period_day]
+      properties:
+        policy_id: { $ref: "#/components/schemas/OptionalPolicyId" }
+        period_day: { $ref: "#/components/schemas/PeriodDay" }
+    SetEnrollmentTuitionRequest:
+      allOf:
+        - $ref: "#/components/schemas/Discount"
+        - type: object
+          required: [policy_id]
+          properties:
+            policy_id: { $ref: "#/components/schemas/OptionalPolicyId" }
+    Calculation:
+      type: object
+      required: [method, price, discount_percent, discount_amount, from, to, lessons, attends, excused, reduces_excused, sessions, missed, reserved, on_leaving, installment, installments, amount]
+      description: Đầu vào và kết quả của phép tính, để giải thích số tiền. Trường không dùng cho kiểu tính đó là 0
+      properties:
+        method: { $ref: "#/components/schemas/TuitionMethod" }
+        price: { type: integer, description: "Phí một tháng, đơn giá một buổi, hoặc phí cả khóa" }
+        discount_percent: { type: integer }
+        discount_amount: { type: integer }
+        from: { type: string, description: "Ngày đầu kỳ của khoản theo tháng, rỗng ở kiểu khác" }
+        to: { type: string, description: Ngày cuối kỳ }
+        lessons: { type: integer, description: "Số buổi của lớp trong kỳ, gồm cả buổi trung tâm hủy đang chờ học bù" }
+        attends: { type: integer, description: Số buổi tính cho em trong kỳ }
+        excused: { type: integer, description: Số buổi vắng có phép không học bù }
+        reduces_excused: { type: boolean, description: Vắng có phép được giảm tiền }
+        sessions: { type: integer, description: Số buổi của gói hoặc của khóa }
+        missed: { type: integer, description: Số buổi của khóa đã học trước khi em vào. Các buổi này không tính tiền }
+        reserved: { type: integer, description: Số buổi bảo lưu từ lớp trước của cùng khóa. Các buổi này không tính tiền }
+        on_leaving: { $ref: "#/components/schemas/OnLeaving" }
+        installment: { type: integer, description: "Đợt thứ mấy của khóa, từ 1" }
+        installments: { type: integer }
+        amount: { type: integer }
+    ChargeTask:
+      allOf:
+        - $ref: "#/components/schemas/StudentName"
+        - type: object
+          required: [enrollment_id, class_id, class_name, method, packages, sessions_left, reserved, waits, sessions, amount]
+          properties:
+            enrollment_id: { type: string, format: uuid }
+            class_id: { type: string, format: uuid }
+            class_name: { type: string }
+            method: { type: string, enum: [PACKAGE, COURSE] }
+            packages: { type: integer, description: Số gói đã phát hành. Là 0 khi chưa có gói nào }
+            sessions_left: { type: integer }
+            reserved: { type: integer, description: "Số buổi bảo lưu được trừ. Khi vẫn còn buổi phải thu, khoản này chờ kế toán xem vì có thể ngày bắt đầu chưa đúng" }
+            waits: { type: boolean, description: Một khoản khác của em cùng dùng buổi bảo lưu và phải phát hành trước }
+            sessions: { type: integer, description: Số buổi của gói sẽ phát hành. Em đã nghỉ mà học vượt gói thì chỉ gồm các buổi còn nợ }
+            amount: { type: integer }
+    Settlement:
+      allOf:
+        - $ref: "#/components/schemas/StudentName"
+        - type: object
+          required: [enrollment_id, class_id, class_name, course_name, method, reason, expires_on, sessions, had, unused, reserved, on_leaving, amount, off_debt, to_credit]
+          properties:
+            enrollment_id: { type: string, format: uuid }
+            class_id: { type: string, format: uuid }
+            class_name: { type: string }
+            course_name: { type: string, description: Khóa của lớp. Buổi bảo lưu dùng được ở mọi lớp của khóa này }
+            method: { type: string, enum: [PACKAGE, COURSE] }
+            reason: { type: string, enum: [LEFT, TRANSFERRED, EXPIRED, OPEN, KEPT, ENDED], description: "LEFT là em đã nghỉ, TRANSFERRED là em đã chuyển lớp nên không bảo lưu được, EXPIRED là gói quá hạn mà còn buổi, OPEN là em vẫn đang học, KEPT là em nghỉ giữa khóa mà cách tính chọn không trả lại: trung tâm vẫn trả hoặc bảo lưu riêng được, ENDED là lớp kết thúc khi khóa chưa đủ buổi" }
+            expires_on: { type: string, description: Hạn của gói cũ nhất còn buổi. Rỗng là không có hạn }
+            sessions: { type: integer, description: Số buổi của các gói còn buổi hoặc của khóa }
+            had: { type: integer, description: Số buổi đã học trong đó }
+            unused: { type: integer, description: Số buổi chưa học }
+            reserved: { type: integer, description: Số buổi bảo lưu từ trước mà em chưa học. Luôn được giữ lại }
+            on_leaving: { $ref: "#/components/schemas/OnLeaving" }
+            amount: { type: integer, description: Phần chưa học trả lại }
+            off_debt: { type: integer, description: Phần trừ vào khoản còn nợ }
+            to_credit: { type: integer, description: Phần đã đóng chuyển vào số dư }
+    ChangedCharge:
+      allOf:
+        - $ref: "#/components/schemas/StudentName"
+        - type: object
+          required: [charge_id, class_name, month, before, after]
+          properties:
+            charge_id: { type: string, format: uuid }
+            class_name: { type: string }
+            month: { $ref: "#/components/schemas/Month" }
+            before: { $ref: "#/components/schemas/Calculation" }
+            after: { $ref: "#/components/schemas/Calculation" }
+    TuitionTasks:
+      type: object
+      required: [to_charge, to_settle, changed]
+      properties:
+        to_charge: { type: array, items: { $ref: "#/components/schemas/ChargeTask" }, description: "Chưa có gói, gói sắp hết buổi (PKG-05), học vượt gói, hoặc chưa có học phí khóa" }
+        to_settle: { type: array, items: { $ref: "#/components/schemas/Settlement" }, description: Em đã nghỉ hoặc gói quá hạn mà còn buổi chưa học }
+        changed: { type: array, items: { $ref: "#/components/schemas/ChangedCharge" }, description: "Khoản theo tháng đã phát hành mà buổi học hoặc điểm danh thay đổi sau đó (ATT-03)" }
+    CreateChargesRequest:
+      type: object
+      required: [enrollments]
+      properties:
+        enrollments:
+          type: array
+          minItems: 1
+          maxItems: 300
+          items:
+            type: object
+            required: [enrollment_id, packages, amount]
+            properties:
+              enrollment_id: { type: string, format: uuid }
+              packages: { type: integer, minimum: 0, description: "packages của bản đang xem, để bấm hai lần không tạo hai gói" }
+              amount: { type: integer, description: Số tiền của bản đang xem }
+    SettleRequest:
+      type: object
+      required: [amount, leaving]
+      properties:
+        amount: { type: integer, description: amount của bản đang xem }
+        leaving:
+          type: string
+          enum: [NONE, REFUND, RESERVE]
+          description: >
+            Cách xử lý phần chưa học. Gói buổi và em đã chuyển lớp chỉ nhận REFUND. NONE là đóng khóa mà không trả lại;
+            buổi bảo lưu từ trước mà em chưa học vẫn được giữ.
+    MonthLine:
+      allOf:
+        - $ref: "#/components/schemas/StudentName"
+        - type: object
+          required: [enrollment_id, class_id, class_name, calculation, state]
+          properties:
+            enrollment_id: { type: string, format: uuid }
+            class_id: { type: string, format: uuid }
+            class_name: { type: string }
+            calculation: { $ref: "#/components/schemas/Calculation" }
+            state:
+              type: string
+              enum: [READY, WAITING, REFUSED]
+              description: >
+                Chỉ READY được phát hành. WAITING: thu cuối tháng mà chưa hết kỳ. REFUSED: phụ huynh không cho dùng dữ liệu (CON-04).
+    MonthClass:
+      type: object
+      required: [class_id, class_name, unmarked, no_policy]
+      description: Lớp cần xem lại trước khi phát hành. Không chặn phát hành
+      properties:
+        class_id: { type: string, format: uuid }
+        class_name: { type: string }
+        unmarked: { type: integer, description: Số buổi còn em chưa điểm danh (ATT-01) }
+        no_policy: { type: integer, description: Số em chưa có cách tính học phí nên không được tính }
+    TuitionMonth:
+      type: object
+      required: [month, lines, classes, issued_count, issued_amount, revision]
+      properties:
+        month: { $ref: "#/components/schemas/Month" }
+        lines: { type: array, items: { $ref: "#/components/schemas/MonthLine" }, description: "Các khoản chưa phát hành, theo tên học sinh" }
+        classes: { type: array, items: { $ref: "#/components/schemas/MonthClass" } }
+        issued_count: { type: integer, description: Số khoản đã phát hành }
+        issued_amount: { type: integer }
+        revision: { type: string, description: "Gửi lại khi phát hành, để phát hành đúng bản đang xem" }
+    IssueMonthRequest:
+      type: object
+      required: [revision, due_on, excluded]
+      properties:
+        revision: { type: string }
+        due_on: { allOf: [{ $ref: "#/components/schemas/Date" }], description: "Hạn đóng, từ hôm nay" }
+        excluded: { type: array, maxItems: 1000, items: { type: string, format: uuid }, description: enrollment_id của các khoản để lại lần sau }
+    RecalculateRequest:
+      type: object
+      required: [amount, apply]
+      properties:
+        amount: { type: integer, description: after.amount của bản đang xem }
+        apply: { type: boolean, description: true là đổi khoản phải thu theo số mới. false là giữ nguyên số tiền và không báo chênh lệch này nữa }
+    AdjustRequest:
+      type: object
+      required: [amount, cost, reason]
+      properties:
+        amount: { type: integer, minimum: -1000000000, maximum: 1000000000, description: "Số âm là giảm. Phần giảm vượt số còn nợ vào số dư của học sinh" }
+        cost: { type: integer, description: "cost của bản đang xem, để bấm hai lần không đổi hai lần" }
+        reason: { type: string, minLength: 1, maxLength: 200 }
+    ChargeAdjustment:
+      type: object
+      required: [amount, reason, by, at]
+      properties:
+        amount: { type: integer }
+        reason: { type: string }
+        by: { type: string }
+        at: { type: string, format: date-time }
+    Charge:
+      type: object
+      required: [id, enrollment_id, class_name, month, calculation, original, cost, paid, owed, due_on, overdue, adjustments]
+      properties:
+        id: { type: string, format: uuid }
+        enrollment_id: { type: string, format: uuid }
+        class_name: { type: string }
+        month: { type: string, description: "Dạng 2027-01, rỗng khi không phải khoản theo tháng" }
+        calculation: { $ref: "#/components/schemas/Calculation" }
+        original: { type: integer, description: Số tiền lúc phát hành }
+        cost: { type: integer, description: Số tiền sau mọi điều chỉnh }
+        paid: { type: integer, description: "Đã đóng, trừ phần đã chuyển vào số dư" }
+        owed: { type: integer, description: Còn phải đóng }
+        due_on: { $ref: "#/components/schemas/Date" }
+        overdue: { type: boolean }
+        adjustments: { type: array, items: { $ref: "#/components/schemas/ChargeAdjustment" }, description: Cũ nhất trước }
+    TuitionStatement:
+      type: object
+      required: [id, ref_code, issued_on, due_on, amount, owed, charges]
+      properties:
+        id: { type: string, format: uuid }
+        ref_code: { type: string, description: "Mã ghi trong nội dung chuyển khoản, không trùng trên toàn hệ thống" }
+        issued_on: { $ref: "#/components/schemas/Date" }
+        due_on: { $ref: "#/components/schemas/Date" }
+        amount: { type: integer, description: Tổng lúc phát hành }
+        owed: { type: integer, description: Còn phải đóng của các khoản trong phiếu lúc này }
+        charges: { type: array, items: { type: string, format: uuid }, description: "id của các khoản trong phiếu, gồm cả nợ cũ" }
+    StudentTuition:
+      allOf:
+        - $ref: "#/components/schemas/StudentName"
+        - type: object
+          required: [owed, overdue, credit, enrollments, charges, statements, settlements, reserved]
+          properties:
+            owed: { type: integer }
+            overdue: { type: integer }
+            credit: { type: integer, description: Số dư của học sinh }
+            enrollments:
+              type: array
+              description: Các lớp thu theo gói buổi
+              items:
+                type: object
+                required: [enrollment_id, class_name, sessions_left]
+                properties:
+                  enrollment_id: { type: string, format: uuid }
+                  class_name: { type: string }
+                  sessions_left: { type: integer }
+            charges: { type: array, items: { $ref: "#/components/schemas/Charge" } }
+            statements: { type: array, items: { $ref: "#/components/schemas/TuitionStatement" } }
+            settlements: { type: array, items: { $ref: "#/components/schemas/Settlement" } }
+            reserved:
+              type: array
+              description: Buổi bảo lưu còn lại. Tự trừ khi em vào lớp khác của cùng khóa, hoặc đang học lớp đó khi bảo lưu
+              items:
+                type: object
+                required: [enrollment_id, class_name, course_name, sessions]
+                properties:
+                  enrollment_id: { type: string, format: uuid }
+                  class_name: { type: string, description: Lớp em đã nghỉ }
+                  course_name: { type: string }
+                  sessions: { type: integer }
+    Debt:
+      allOf:
+        - $ref: "#/components/schemas/StudentName"
+        - type: object
+          required: [owed, overdue, credit, due_on]
+          properties:
+            owed: { type: integer }
+            overdue: { type: integer }
+            credit: { type: integer }
+            due_on: { type: string, description: Hạn sớm nhất của khoản còn nợ. Rỗng là không nợ }
+    DebtList:
+      type: object
+      required: [students, owed, overdue, credit]
+      properties:
+        students: { type: array, items: { $ref: "#/components/schemas/Debt" }, description: Em còn nợ hoặc còn số dư }
+        owed: { type: integer, description: Tổng còn nợ của các em trong danh sách }
+        overdue: { type: integer }
+        credit: { type: integer }
