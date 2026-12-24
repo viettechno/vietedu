@@ -113,6 +113,11 @@ UPDATE learning.attendance_records SET status='EXCUSED' WHERE makeup_for_session
 SELECT pg_temp.makeup(11) \gexec
 SELECT t.must_fail(pg_temp.makeup(12),'23505');
 SELECT t.must_fail('UPDATE learning.attendance_records SET status=''PRESENT'' WHERE session_id=''aaaaaaaa-0000-0000-0000-000000000110''','23505');
+-- buoi da huy la lich su, buoi da diem danh thi khoa ngoai chan
+UPDATE learning.class_sessions SET status='CANCELLED', cancel_reason='x' WHERE id='aaaaaaaa-0000-0000-0000-000000000112';
+DELETE FROM learning.class_sessions WHERE id='aaaaaaaa-0000-0000-0000-000000000112';
+SELECT t.eq('khong xoa duoc buoi da huy', (SELECT count(*) FROM learning.class_sessions WHERE status='CANCELLED'), 1::bigint);
+SELECT t.must_fail('DELETE FROM learning.class_sessions WHERE id=''aaaaaaaa-0000-0000-0000-000000000110''','23503');
 SELECT t.must_fail('UPDATE finance.session_ledger_entries SET delta=5','42501');
 SELECT t.must_fail('DELETE FROM platform.audit_logs','42501');
 SELECT t.must_fail('DELETE FROM finance.payments','42501');

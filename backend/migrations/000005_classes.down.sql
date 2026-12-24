@@ -1,0 +1,10 @@
+REVOKE DELETE ON learning.enrollment_pauses FROM vietedu_app;
+DROP INDEX learning.one_open_pause;
+DROP POLICY delete_scheduled_only ON learning.class_sessions;
+REVOKE DELETE ON learning.class_sessions FROM vietedu_app;
+ALTER TABLE learning.class_schedules DROP COLUMN generated_to;
+DROP INDEX learning.enrollment_pauses_organization_id_enrollment_id_idx;
+DROP INDEX learning.enrollments_organization_id_class_id_idx;
+DROP INDEX learning.class_schedules_organization_id_class_id_idx;
+DROP INDEX learning.class_teachers_organization_id_membership_id_idx;
+DROP INDEX learning.one_active_class_name;

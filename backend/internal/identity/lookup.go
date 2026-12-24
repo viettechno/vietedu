@@ -45,3 +45,43 @@ func DisplayNames(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUI
 
 	return names, nil
 }
+
+// Colleague is someone who works, or worked, in an organization.
+type Colleague struct {
+	MembershipID uuid.UUID
+	UserID       uuid.UUID
+	DisplayName  string
+	Role         Role
+	Active       bool
+}
+
+// Colleagues lists the members of an organization by name, for showing who
+// teaches and choosing who will. It includes those whose access was revoked.
+func Colleagues(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) ([]Colleague, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT m.id, m.user_id, u.display_name, m.role, m.status = 'ACTIVE'
+		FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id
+		WHERE m.organization_id = $1 ORDER BY u.display_name, m.id`, orgID)
+	if err != nil {
+		return nil, fmt.Errorf("list colleagues: %w", err)
+	}
+
+	colleagues, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Colleague])
+	if err != nil {
+		return nil, fmt.Errorf("list colleagues: %w", err)
+	}
+
+	return colleagues, nil
+}
+
+// EnrollmentNeedsApproval reports whether new enrollments of an organization
+// wait for approval, unless their class says otherwise.
+func EnrollmentNeedsApproval(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (bool, error) {
+	var needed bool
+	if err := tx.QueryRow(ctx,
+		`SELECT enrollment_needs_approval FROM identity.organizations WHERE id = $1`, orgID).Scan(&needed); err != nil {
+		return false, fmt.Errorf("read enrollment setting: %w", err)
+	}
+
+	return needed, nil
+}
