@@ -1,6 +1,8 @@
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ApiError,
+  bookMakeup,
+  cancelMakeup,
   getAttendance,
   markAttendance,
   type Attendance,
@@ -21,7 +23,14 @@ export const choices = ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'] as const
 /** What was tapped but not saved yet, for the version of the student that was on the screen. */
 type Draft = Record<string, { status: AttendanceStatus; version: number }>
 
-const reloads = ['attendance_changed', 'consent_refused', 'session_not_today', 'conflict']
+const reloads = [
+  'attendance_changed',
+  'has_makeup',
+  'already_made_up',
+  'consent_refused',
+  'session_not_today',
+  'conflict',
+]
 
 export function useAttendance(sessionId: string) {
   const { organization_id: id } = useOrganization()
@@ -92,4 +101,25 @@ export function useAttendance(sessionId: string) {
     statusOf: (student: Attendance) => pending(student) ?? student.status,
     needsReason: sheet.data?.ended === true && changed.some((student) => student.status !== 'NOT_MARKED'),
   }
+}
+
+/** Books a student of a missed lesson into another one, or with no session calls that off. */
+export function useMakeup(missedId: string, student: Attendance) {
+  const { organization_id: id } = useOrganization()
+  const client = useQueryClient()
+  const queryKey = ['attendance', id, missedId]
+  return useMutation({
+    mutationFn: (sessionId: string | null) =>
+      sessionId
+        ? bookMakeup(id, missedId, student.student_id, { session_id: sessionId })
+        : cancelMakeup(id, missedId, student.student_id),
+    onSuccess: async (saved: AttendanceSheet) => {
+      await client.cancelQueries({ queryKey })
+      client.setQueryData(queryKey, saved)
+      // The lists of the other lessons, before and after.
+      void client.invalidateQueries({ queryKey: ['attendance', id] })
+      void client.invalidateQueries({ queryKey: ['sessions', id] })
+    },
+    onError: () => void client.invalidateQueries({ queryKey }),
+  })
 }

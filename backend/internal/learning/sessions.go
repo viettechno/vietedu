@@ -416,6 +416,10 @@ func (s *Service) handleMoveSession(w http.ResponseWriter, r *http.Request) erro
 			return fmt.Errorf("clear session teachers: %w", err)
 		}
 
+		if err := freeMootMakeups(ctx, tx, orgID); err != nil {
+			return err
+		}
+
 		return audit.Record(ctx, tx, audit.Entry{
 			Action: "session.move", EntityType: entitySession, EntityID: before.ID,
 			Before: sessionTime{before.Date, before.StartTime, before.DurationMinutes}, After: request,
@@ -443,6 +447,10 @@ func (s *Service) handleCancelSession(w http.ResponseWriter, r *http.Request) er
 			UPDATE learning.class_sessions SET status = 'CANCELLED', cancel_reason = $3
 			WHERE organization_id = $1 AND id = $2`, orgID, before.ID, reason); err != nil {
 			return fmt.Errorf("cancel session: %w", err)
+		}
+
+		if err := freeMootMakeups(ctx, tx, orgID); err != nil {
+			return err
 		}
 
 		// The reason can name someone, and stays with the session.

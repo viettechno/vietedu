@@ -799,6 +799,43 @@ paths:
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
         "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/sessions/{sessionId}/attendance/{studentId}/makeup:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid }, description: Buổi em đã vắng hoặc bị trung tâm hủy }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: bookMakeup
+      summary: Xếp em học bù ở một buổi khác, thay cho lượt đang chờ nếu có. Cần quyền điểm danh cả hai buổi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BookMakeupRequest" }
+      responses:
+        "200":
+          description: Danh sách của buổi vắng sau khi đổi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttendanceSheet" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+    delete:
+      operationId: cancelMakeup
+      summary: Bỏ lượt học bù chưa điểm danh
+      responses:
+        "200":
+          description: Danh sách của buổi vắng sau khi đổi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttendanceSheet" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
   /v1/invitations/lookup:
     post:
       operationId: lookupInvitation
@@ -945,6 +982,10 @@ components:
         - session_not_today
         - attendance_changed
         - consent_refused
+        - not_missed
+        - already_made_up
+        - has_makeup
+        - already_in_session
         - internal
     Email: { type: string, maxLength: 254 }
     Password:
@@ -1543,7 +1584,7 @@ components:
       description: ABSENT là vắng không phép, EXCUSED là vắng có phép. NOT_MARKED không có nghĩa là vắng
     Attendance:
       type: object
-      required: [student_id, code, full_name, consent, status, version, markable, marked_by]
+      required: [student_id, code, full_name, consent, status, version, markable, marked_by, missed, makeup, makeup_for]
       properties:
         student_id: { type: string, format: uuid }
         code: { type: string }
@@ -1553,6 +1594,34 @@ components:
         version: { type: integer, description: "Tăng mỗi lần sửa, 0 là chưa có bản ghi" }
         markable: { type: boolean, description: "false khi phụ huynh từ chối hoặc rút đồng ý và em chưa được điểm danh ở buổi này" }
         marked_by: { type: string, description: Chuỗi rỗng là chưa điểm danh }
+        missed: { type: boolean, description: Em vắng hoặc buổi bị trung tâm hủy nên xếp học bù được }
+        makeup:
+          description: Lượt học bù cho buổi này. Vắng cả buổi bù thì xếp lượt khác được
+          oneOf: [{ $ref: "#/components/schemas/Makeup" }, { type: "null" }]
+        makeup_for:
+          description: Em không thuộc lớp này mà đến học bù cho buổi nêu ở đây
+          oneOf: [{ $ref: "#/components/schemas/MissedLesson" }, { type: "null" }]
+    MissedLesson:
+      type: object
+      required: [session_id, class_name, date]
+      properties:
+        session_id: { type: string, format: uuid }
+        class_name: { type: string }
+        date: { $ref: "#/components/schemas/Date" }
+    Makeup:
+      type: object
+      required: [session_id, class_name, date, start_time, status]
+      properties:
+        session_id: { type: string, format: uuid }
+        class_name: { type: string }
+        date: { $ref: "#/components/schemas/Date" }
+        start_time: { $ref: "#/components/schemas/TimeOfDay" }
+        status: { $ref: "#/components/schemas/AttendanceStatus" }
+    BookMakeupRequest:
+      type: object
+      required: [session_id]
+      properties:
+        session_id: { type: string, format: uuid, description: Buổi đến học bù }
     AttendanceCorrection:
       type: object
       required: [student_id, old_status, new_status, reason, changed_by, changed_at]
@@ -1565,10 +1634,11 @@ components:
         changed_at: { type: string, format: date-time }
     AttendanceSheet:
       type: object
-      required: [session, can_mark, ended, students, corrections]
+      required: [session, can_mark, can_make_up, ended, students, corrections]
       properties:
         session: { $ref: "#/components/schemas/Session" }
         can_mark: { type: boolean, description: "Người này điểm danh được buổi này. Chỉ từ ngày học trở đi và khi buổi chưa bị hủy" }
+        can_make_up: { type: boolean, description: "Người này xếp học bù cho các em của buổi này được, kể cả khi buổi đã hủy" }
         ended: { type: boolean, description: Buổi đã hết giờ nên sửa điểm danh phải có lý do }
         students: { type: array, items: { $ref: "#/components/schemas/Attendance" } }
         corrections: { type: array, items: { $ref: "#/components/schemas/AttendanceCorrection" }, description: "Các lần sửa, mới nhất trước" }

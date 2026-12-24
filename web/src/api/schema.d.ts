@@ -710,6 +710,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/sessions/{sessionId}/attendance/{studentId}/makeup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                /** @description Buổi em đã vắng hoặc bị trung tâm hủy */
+                sessionId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Xếp em học bù ở một buổi khác, thay cho lượt đang chờ nếu có. Cần quyền điểm danh cả hai buổi */
+        put: operations["bookMakeup"];
+        post?: never;
+        /** Bỏ lượt học bù chưa điểm danh */
+        delete: operations["cancelMakeup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/invitations/lookup": {
         parameters: {
             query?: never;
@@ -758,7 +781,7 @@ export interface components {
             field?: string;
         };
         /** @enum {string} */
-        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "internal";
+        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "internal";
         Email: string;
         /** @description Không nhận mật khẩu quá phổ biến hoặc trùng email */
         Password: string;
@@ -1259,6 +1282,33 @@ export interface components {
             markable: boolean;
             /** @description Chuỗi rỗng là chưa điểm danh */
             marked_by: string;
+            /** @description Em vắng hoặc buổi bị trung tâm hủy nên xếp học bù được */
+            missed: boolean;
+            /** @description Lượt học bù cho buổi này. Vắng cả buổi bù thì xếp lượt khác được */
+            makeup: components["schemas"]["Makeup"] | null;
+            /** @description Em không thuộc lớp này mà đến học bù cho buổi nêu ở đây */
+            makeup_for: components["schemas"]["MissedLesson"] | null;
+        };
+        MissedLesson: {
+            /** Format: uuid */
+            session_id: string;
+            class_name: string;
+            date: components["schemas"]["Date"];
+        };
+        Makeup: {
+            /** Format: uuid */
+            session_id: string;
+            class_name: string;
+            date: components["schemas"]["Date"];
+            start_time: components["schemas"]["TimeOfDay"];
+            status: components["schemas"]["AttendanceStatus"];
+        };
+        BookMakeupRequest: {
+            /**
+             * Format: uuid
+             * @description Buổi đến học bù
+             */
+            session_id: string;
         };
         AttendanceCorrection: {
             /** Format: uuid */
@@ -1275,6 +1325,8 @@ export interface components {
             session: components["schemas"]["Session"];
             /** @description Người này điểm danh được buổi này. Chỉ từ ngày học trở đi và khi buổi chưa bị hủy */
             can_mark: boolean;
+            /** @description Người này xếp học bù cho các em của buổi này được, kể cả khi buổi đã hủy */
+            can_make_up: boolean;
             /** @description Buổi đã hết giờ nên sửa điểm danh phải có lý do */
             ended: boolean;
             students: components["schemas"]["Attendance"][];
@@ -2596,6 +2648,69 @@ export interface operations {
                 };
             };
             400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    bookMakeup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                /** @description Buổi em đã vắng hoặc bị trung tâm hủy */
+                sessionId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookMakeupRequest"];
+            };
+        };
+        responses: {
+            /** @description Danh sách của buổi vắng sau khi đổi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSheet"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    cancelMakeup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                /** @description Buổi em đã vắng hoặc bị trung tâm hủy */
+                sessionId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Danh sách của buổi vắng sau khi đổi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSheet"];
+                };
+            };
             401: components["responses"]["E401"];
             403: components["responses"]["E403"];
             404: components["responses"]["E404"];

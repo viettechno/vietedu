@@ -1,13 +1,14 @@
-import { useEffect } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
-import { ApiError, type Attendance, type AttendanceSheet, type AttendanceStatus } from '../api/client'
-import { choices, statusNames, useAttendance } from '../lib/attendance'
+import { ApiError, type Attendance, type AttendanceSheet, type AttendanceStatus, type Session } from '../api/client'
+import { choices, statusNames, useAttendance, useMakeup } from '../lib/attendance'
 import { mondayOf, showTime, weekdayNames, weekdayOf } from '../lib/dates'
 import { onSubmit } from '../lib/forms'
 import { useOrganization } from '../lib/organization'
 import { showDate, today } from '../lib/students'
 import { Button, ErrorNote, Field, Loading, LoadError, More, Notice, Page, TextLink } from '../ui'
 import { ConsentBadge } from '../ui/students'
+import { MakeupPicker } from './MakeupPicker'
 
 const chosenLooks: Record<(typeof choices)[number], string> = {
   PRESENT: 'aria-pressed:border-teal-700 aria-pressed:bg-teal-700 aria-pressed:text-white',
@@ -20,6 +21,7 @@ export function AttendancePage() {
   const { organization_id: id } = useOrganization()
   const { sessionId = '' } = useParams()
   const { sheet, save, mark, changed, statusOf, needsReason } = useAttendance(sessionId)
+  const [booking, setBooking] = useState<Attendance | null>(null)
   const unsaved = changed.length > 0
 
   useEffect(() => {
@@ -32,7 +34,10 @@ export function AttendancePage() {
   if (sheet.isPending) return <Loading />
   if (!sheet.data) return <LoadError error={sheet.error} retry={() => void sheet.refetch()} />
 
-  const { session, students, can_mark: canMark, corrections } = sheet.data
+  const { session, students, can_mark: canMark, can_make_up: canMakeUp, corrections } = sheet.data
+  if (booking) return <MakeupPicker missed={session} student={booking} close={() => setBooking(null)} />
+
+  const canceled = session.status === 'CANCELLED'
   const unmarked = students.filter((student) => student.markable && statusOf(student) === 'NOT_MARKED')
   const back = `/noi-day/${id}/lich?tuan=${mondayOf(session.date)}`
   return (
@@ -41,8 +46,10 @@ export function AttendancePage() {
         {weekdayNames[weekdayOf(session.date) - 1]} {showDate(session.date)},{' '}
         {showTime(session.start_time, session.duration_minutes)}
       </p>
-      {session.status === 'CANCELLED' && <p>Buổi này đã hủy nên không điểm danh.</p>}
-      {session.status !== 'CANCELLED' && session.date > today() && <p>Tới ngày học mới điểm danh được.</p>}
+      {canceled && (
+        <p>Buổi này đã hủy nên không điểm danh.{canMakeUp && ' Bạn xếp các em học bù ở buổi của lớp khác được.'}</p>
+      )}
+      {!canceled && session.date > today() && <p>Tới ngày học mới điểm danh được.</p>}
       {students.length === 0 && <p>Buổi này chưa có học sinh nào.</p>}
       {canMark && unmarked.length > 0 && (
         <Button look="plain" className="w-full" disabled={save.isPending} onClick={() => mark(unmarked, 'PRESENT')}>
@@ -57,7 +64,15 @@ export function AttendancePage() {
               status={statusOf(student)}
               mark={canMark && !save.isPending ? (status) => mark([student], status) : undefined}
               readOnly={!canMark}
-            />
+              canceled={canceled}
+            >
+              <Makeup
+                missed={session}
+                student={student}
+                // What was tapped has to be saved first.
+                book={canMakeUp && statusOf(student) === student.status ? () => setBooking(student) : undefined}
+              />
+            </StudentRow>
           </li>
         ))}
       </ul>
@@ -98,11 +113,15 @@ function StudentRow({
   status,
   mark,
   readOnly,
+  canceled,
+  children,
 }: {
   student: Attendance
   status: AttendanceStatus
   mark?: (status: AttendanceStatus) => void
   readOnly: boolean
+  canceled: boolean
+  children: ReactNode
 }) {
   const nameId = `student-${student.student_id}`
   return (
@@ -115,9 +134,14 @@ function StudentRow({
           {student.code}
           {student.marked_by && `, ${student.marked_by} điểm danh`}
         </p>
+        {student.makeup_for && (
+          <p className="text-sm break-words">
+            Học bù cho buổi {showDate(student.makeup_for.date)} của lớp {student.makeup_for.class_name}
+          </p>
+        )}
         {student.consent !== 'GRANTED' && <ConsentBadge status={student.consent} />}
       </div>
-      {!student.markable ? (
+      {canceled ? null : !student.markable ? (
         <p className="text-sm">Phụ huynh không cho dùng dữ liệu của em nên không điểm danh.</p>
       ) : readOnly ? (
         <p>{statusNames[status]}</p>
@@ -136,6 +160,52 @@ function StudentRow({
               {statusNames[choice]}
             </button>
           ))}
+        </div>
+      )}
+      {children}
+    </div>
+  )
+}
+
+/** Where a student makes up for the missed lesson, and the buttons to change that. */
+function Makeup({ missed, student, book }: { missed: Session; student: Attendance; book?: () => void }) {
+  const cancel = useMakeup(missed.id, student)
+  const { makeup } = student
+  if (!student.missed) return null
+  const waiting = makeup?.status === 'NOT_MARKED'
+  const again = makeup?.status === 'ABSENT' || makeup?.status === 'EXCUSED'
+  const refused = student.consent === 'DECLINED' || student.consent === 'WITHDRAWN'
+  return (
+    <div className="space-y-3">
+      {makeup && (
+        <p className="rounded-lg bg-slate-100 p-3 break-words">
+          Học bù ở lớp {makeup.class_name}, {showDate(makeup.date)} lúc {makeup.start_time}
+          {!waiting && `: ${statusNames[makeup.status].toLowerCase()}`}
+        </p>
+      )}
+      <ErrorNote error={cancel.error} />
+      {book && (
+        <div className="flex flex-wrap gap-2">
+          {!refused && (!makeup || waiting || again) && (
+            <Button
+              look="plain"
+              aria-label={`${waiting ? 'Đổi buổi bù' : 'Xếp học bù'}: ${student.full_name}`}
+              disabled={cancel.isPending}
+              onClick={book}
+            >
+              {waiting ? 'Đổi buổi bù' : 'Xếp học bù'}
+            </Button>
+          )}
+          {waiting && (
+            <Button
+              look="plain"
+              aria-label={`Bỏ học bù: ${student.full_name}`}
+              busy={cancel.isPending}
+              onClick={() => cancel.mutate(null)}
+            >
+              Bỏ học bù
+            </Button>
+          )}
         </div>
       )}
     </div>
