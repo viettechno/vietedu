@@ -69,6 +69,11 @@ export function CalendarPage() {
             </option>
           ))}
         </Select>
+        {permissions.includes('class.manage') && (
+          <LinkButton to="nghi" look="plain" className="w-full">
+            Cho nghỉ nhiều ngày
+          </LinkButton>
+        )}
       </div>
       {sessions.isPending && <Loading />}
       {sessions.error && <LoadError error={sessions.error} retry={() => void sessions.refetch()} />}

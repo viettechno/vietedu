@@ -1,10 +1,13 @@
 package learning
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,13 +22,18 @@ import (
 const (
 	maxCalendar     = 42 * day // the first and the last day included
 	maxCancelReason = 200
+	maxCanceled     = 1000 // at once
 	sessionPlanned  = "SCHEDULED"
 
-	fieldReason   = "reason"
-	entitySession = "class_session"
+	fieldReason     = "reason"
+	fieldSessionIDs = "session_ids"
+	entitySession   = "class_session"
 )
 
-var errSessionOverlap = &httpapi.Error{Status: http.StatusConflict, Code: "session_overlap"}
+var (
+	errSessionOverlap  = &httpapi.Error{Status: http.StatusConflict, Code: "session_overlap"}
+	errSessionsChanged = &httpapi.Error{Status: http.StatusConflict, Code: "sessions_changed"}
+)
 
 type session struct {
 	ID              uuid.UUID `json:"id"`
@@ -452,19 +460,139 @@ func (s *Service) handleCancelSession(w http.ResponseWriter, r *http.Request) er
 	}
 
 	return s.changeSession(w, r, func(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, before session) error {
-		if _, err := tx.Exec(ctx, `
-			UPDATE learning.class_sessions SET status = 'CANCELLED', cancel_reason = $3
-			WHERE organization_id = $1 AND id = $2`, orgID, before.ID, reason); err != nil {
-			return fmt.Errorf("cancel session: %w", err)
-		}
+		return cancelSessions(ctx, tx, orgID, []uuid.UUID{before.ID}, reason)
+	})
+}
 
-		if err := freeMootMakeups(ctx, tx, orgID); err != nil {
+// cancelSessions cancels planned sessions. The caller has checked them, and has
+// the lessons of their classes revised after that.
+func cancelSessions(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.UUID, reason string) error {
+	if _, err := tx.Exec(ctx, `
+		UPDATE learning.class_sessions SET status = 'CANCELLED', cancel_reason = $3
+		WHERE organization_id = $1 AND id = ANY ($2)`, orgID, ids, reason); err != nil {
+		return fmt.Errorf("cancel sessions: %w", err)
+	}
+
+	if err := freeMootMakeups(ctx, tx, orgID); err != nil {
+		return err
+	}
+
+	for _, id := range ids {
+		// The reason can name someone, and stays with the session.
+		if err := audit.Record(ctx, tx, audit.Entry{
+			Action: "session.cancel", EntityType: entitySession, EntityID: id,
+		}); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+type bulkCancellation struct {
+	SessionIDs []uuid.UUID `json:"session_ids"`
+	Reason     string      `json:"reason"`
+}
+
+func (c *bulkCancellation) clean() error {
+	if len(c.SessionIDs) == 0 {
+		return httpapi.ErrRequired.On(fieldSessionIDs)
+	}
+
+	if len(c.SessionIDs) > maxCanceled {
+		return httpapi.ErrInvalidRequest.On(fieldSessionIDs)
+	}
+
+	slices.SortFunc(c.SessionIDs, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	c.SessionIDs = slices.Compact(c.SessionIDs)
+
+	var err error
+
+	c.Reason, err = textinput.Line(fieldReason, c.Reason, maxCancelReason)
+
+	return err
+}
+
+// handleCancelSessions cancels the sessions that someone saw in a list, as for a
+// holiday, or none if one of them is no longer planned.
+func (s *Service) handleCancelSessions(w http.ResponseWriter, r *http.Request) error {
+	request, err := httpapi.ReadJSON[bulkCancellation](w, r)
+	if err != nil {
+		return err
+	}
+
+	if err := request.clean(); err != nil {
+		return err
+	}
+
+	if err := s.inOrg(r, identity.ClassManage, func(tx pgx.Tx, member identity.Member) error {
+		ctx, orgID := r.Context(), member.OrganizationID
+
+		if err := lockTeaching(ctx, tx, orgID); err != nil {
 			return err
 		}
 
-		// The reason can name someone, and stays with the session.
-		return audit.Record(ctx, tx, audit.Entry{
-			Action: "session.cancel", EntityType: entitySession, EntityID: before.ID,
-		})
-	})
+		first, err := firstPlanned(ctx, tx, orgID, request.SessionIDs)
+		if err != nil {
+			return err
+		}
+
+		if err := checkActive(ctx, tx, orgID, slices.Collect(maps.Keys(first))...); err != nil {
+			return err
+		}
+
+		if err := cancelSessions(ctx, tx, orgID, request.SessionIDs, request.Reason); err != nil {
+			return err
+		}
+
+		for classID, starts := range first {
+			// As in changeSession.
+			if err := reviseSessions(ctx, tx, orgID, classID, dayBefore(starts.In(vietnam))); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	}); err != nil {
+		return err
+	}
+
+	httpapi.WriteJSON(w, http.StatusOK, map[string]int{"canceled": len(request.SessionIDs)})
+
+	return nil
+}
+
+// firstPlanned returns when the first of these sessions begins, by class. All of
+// them have to be planned still.
+func firstPlanned(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]time.Time, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT class_id, min(starts_at), count(*) FROM learning.class_sessions
+		WHERE organization_id = $1 AND id = ANY ($2) AND status = 'SCHEDULED' GROUP BY class_id`, orgID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("find sessions: %w", err)
+	}
+
+	first := map[uuid.UUID]time.Time{}
+	planned := 0
+
+	var (
+		classID uuid.UUID
+		starts  time.Time
+		count   int
+	)
+
+	if _, err := pgx.ForEachRow(rows, []any{&classID, &starts, &count}, func() error {
+		first[classID] = starts
+		planned += count
+
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("find sessions: %w", err)
+	}
+
+	if planned != len(ids) {
+		return nil, errSessionsChanged
+	}
+
+	return first, nil
 }

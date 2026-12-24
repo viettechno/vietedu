@@ -12,6 +12,7 @@ import { CollectPage } from './pages/CollectPage'
 import { DebtsPage } from './pages/DebtsPage'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/EmailLinkPages'
 import { EnrollPage } from './pages/EnrollPage'
+import { HolidayPage } from './pages/HolidayPage'
 import { HomePage } from './pages/HomePage'
 import { NewClassPage } from './pages/NewClassPage'
 import { NewOrganizationPage } from './pages/NewOrganizationPage'
@@ -65,6 +66,7 @@ export function App() {
               <Route path="lop/:classId" element={<ClassPage />} />
               <Route path="lop/:classId/ghi-danh" element={<EnrollPage />} />
               <Route path="lich" element={<CalendarPage />} />
+              <Route path="lich/nghi" element={<HolidayPage />} />
               <Route path="hoc-bu" element={<OwedMakeupsPage />} />
               <Route path="lich/:sessionId/diem-danh" element={<AttendancePage />} />
               <Route path="hoc-phi" element={<TuitionPage />} />

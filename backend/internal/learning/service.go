@@ -131,6 +131,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET "+org+"/sessions", s.handleListSessions)
 	handle("PATCH "+session, s.handleMoveSession)
 	handle("POST "+session+"/cancel", s.handleCancelSession)
+	handle("POST "+org+"/session-cancellations", s.handleCancelSessions)
 	handle("GET "+session+"/attendance", s.handleGetAttendance)
 	handle("POST "+session+"/attendance", s.handleMarkAttendance)
 	handle("PUT "+session+"/attendance/{studentId}/makeup", s.handleBookMakeup)
