@@ -214,12 +214,9 @@ func setSchedule(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, plan 
 	missing := slices.Clone(plan.slots)
 
 	for _, old := range stored {
-		// A date column has no zone, so compare it as text.
-		began := old.validFrom.Format(time.DateOnly) <= plan.from.Format(time.DateOnly)
-
-		if at := slices.Index(missing, old.slot); at >= 0 && began {
+		if at := slices.Index(missing, old.slot); at >= 0 {
 			missing = slices.Delete(missing, at, at+1)
-			err = keepSlot(ctx, tx, orgID, old.id, plan.to)
+			err = keepSlot(ctx, tx, orgID, old.id, plan)
 		} else {
 			err = dropSlot(ctx, tx, orgID, old, plan.from)
 		}
@@ -242,9 +239,17 @@ func setSchedule(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, plan 
 	return nil
 }
 
-func keepSlot(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUID, last *time.Time) error {
-	if last != nil {
-		return trimSlot(ctx, tx, orgID, id, *last)
+// keepSlot applies the days of plan to a slot that is in it. If the plan starts
+// earlier, the sessions before are still to be made.
+func keepSlot(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUID, plan schedulePlan) error {
+	if _, err := tx.Exec(ctx, `
+		UPDATE learning.class_schedules SET valid_from = $3, generated_to = NULL
+		WHERE organization_id = $1 AND id = $2 AND valid_from > $3`, orgID, id, plan.from); err != nil {
+		return fmt.Errorf("start schedule earlier: %w", err)
+	}
+
+	if plan.to != nil {
+		return trimSlot(ctx, tx, orgID, id, *plan.to)
 	}
 
 	if _, err := tx.Exec(ctx, `
@@ -257,6 +262,7 @@ func keepSlot(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUID, last *time.Ti
 
 func dropSlot(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, old storedSlot, from time.Time) error {
 	last := dayBefore(from)
+	// A date column has no zone, so compare it as text.
 	if old.validFrom.Format(time.DateOnly) <= last.Format(time.DateOnly) {
 		return trimSlot(ctx, tx, orgID, old.id, last)
 	}
@@ -331,7 +337,8 @@ func extendSessions(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, through tim
 		return nil
 	}
 
-	// A session that was moved keeps its planned date, and is not made again.
+	// A session that was moved keeps its planned date, and is not made again. Nor
+	// is one that outlived its slot, such as a canceled one, at the same time.
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO learning.class_sessions (organization_id, branch_id, class_id, schedule_id, planned_date, starts_at, ends_at)
 		SELECT c.organization_id, k.branch_id, c.class_id, c.id, d.planned, d.starts_at,
@@ -342,7 +349,9 @@ func extendSessions(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, through tim
 			SELECT g::date AS planned, (g::date + c.start_time) AT TIME ZONE 'Asia/Ho_Chi_Minh' AS starts_at
 			FROM generate_series(coalesce(c.generated_to + 1, c.valid_from)::timestamp, least($3::date, c.valid_to)::timestamp, '1 day') g
 			WHERE extract(isodow FROM g) = c.weekday) d
-		WHERE c.organization_id = $1 AND c.id = ANY ($2)
+		WHERE c.organization_id = $1 AND c.id = ANY ($2) AND NOT EXISTS (
+			SELECT FROM learning.class_sessions s
+			WHERE s.organization_id = c.organization_id AND s.class_id = c.class_id AND s.starts_at = d.starts_at)
 		ON CONFLICT (organization_id, schedule_id, planned_date) DO NOTHING`, orgID, due, through); err != nil {
 		return fmt.Errorf("create sessions: %w", err)
 	}

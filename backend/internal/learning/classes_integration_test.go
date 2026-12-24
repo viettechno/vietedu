@@ -284,6 +284,31 @@ func TestMoveAndCancelSessions(t *testing.T) {
 	p.refused(http.StatusConflict, "class_ended", "", http.MethodPost, p.classPath(class)+"/sessions", to(5, "09:00"))
 }
 
+// Correcting the first day, or bringing an old slot back, neither repeats
+// lessons nor undoes what people decided about them.
+func TestScheduleStartsEarlier(t *testing.T) {
+	t.Parallel()
+
+	p := start(t).center("chu")
+	class := p.class("6A", object{"schedule": schedule(date(0), "", slot(0, "18:00"))})
+	found := p.sessions(0, 13, "")
+	at := fmt.Sprintf("%s/sessions/%v", p.org, found[0]["id"])
+	next := fmt.Sprintf("%s/sessions/%v/cancel", p.org, found[1]["id"])
+
+	p.must(http.StatusOK, http.MethodPatch, at, object{"date": date(1), "start_time": "09:00", "duration_minutes": 90})
+	p.must(http.StatusOK, http.MethodPost, next, object{"reason": "Nghỉ lễ"})
+
+	set := func(plan object) { p.must(http.StatusOK, http.MethodPut, p.classPath(class)+"/schedule", plan) }
+	want := []string{date(-7) + " 18:00", date(1) + " 09:00", date(7) + " 18:00 CANCELLED"}
+
+	set(schedule(date(-7), "", slot(0, "18:00")))
+	assert.Equal(t, want, times(p.sessions(-14, 13, "")))
+
+	set(schedule(date(-8), ""))
+	set(schedule(date(5), "", slot(0, "18:00")))
+	assert.Equal(t, append(want[1:], date(14)+" 18:00"), times(p.sessions(-14, 20, "")))
+}
+
 func sorted(texts []string) []string {
 	slices.Sort(texts)
 

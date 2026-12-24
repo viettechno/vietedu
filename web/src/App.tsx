@@ -1,8 +1,13 @@
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useLogout, useMe } from './api/session'
 import { AcceptInvitationPage } from './pages/AcceptInvitationPage'
+import { CalendarPage } from './pages/CalendarPage'
+import { ClassesPage } from './pages/ClassesPage'
+import { ClassPage } from './pages/ClassPage'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/EmailLinkPages'
+import { EnrollPage } from './pages/EnrollPage'
 import { HomePage } from './pages/HomePage'
+import { NewClassPage } from './pages/NewClassPage'
 import { NewOrganizationPage } from './pages/NewOrganizationPage'
 import { OrganizationLayout, OrganizationPage } from './pages/OrganizationPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -36,6 +41,11 @@ export function App() {
               <Route path="hoc-sinh/them" element={<NewStudentPage />} />
               <Route path="hoc-sinh/nhap-excel" element={<ImportStudentsPage />} />
               <Route path="hoc-sinh/:studentId" element={<StudentPage />} />
+              <Route path="lop" element={<ClassesPage />} />
+              <Route path="lop/them" element={<NewClassPage />} />
+              <Route path="lop/:classId" element={<ClassPage />} />
+              <Route path="lop/:classId/ghi-danh" element={<EnrollPage />} />
+              <Route path="lich" element={<CalendarPage />} />
               <Route path="cai-dat" element={<SettingsPage />} />
             </Route>
           </Route>

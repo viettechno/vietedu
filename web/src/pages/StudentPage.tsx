@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import {
   addGuardian,
   getConsentForm,
@@ -13,6 +13,7 @@ import {
   type Guardian,
   type Student,
 } from '../api/client'
+import { describeEnrollment } from '../lib/classes'
 import { onSubmit } from '../lib/forms'
 import { useOrganization } from '../lib/organization'
 import {
@@ -25,7 +26,7 @@ import {
   studentFields,
   today,
 } from '../lib/students'
-import { Button, ErrorNote, Field, Loading, LoadError, More, Page, Select, TextLink } from '../ui'
+import { Button, ErrorNote, Field, Loading, LoadError, More, Page, SaveButtons, Select, TextLink } from '../ui'
 import { StudentFields } from '../ui/StudentFields'
 import { ConsentBadge, GuardianFields } from '../ui/students'
 
@@ -118,6 +119,23 @@ export function StudentPage() {
             Thêm liên hệ
           </Button>
         )}
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Lớp học</h2>
+        {student.enrollments.length === 0 && <p>Chưa học lớp nào.</p>}
+        <ul className="space-y-3">
+          {student.enrollments.map((enrollment) => (
+            <li key={enrollment.id}>
+              <Link
+                to={`/noi-day/${id}/lop/${enrollment.class_id}`}
+                className="block space-y-1 rounded-xl border border-slate-300 p-4 hover:bg-slate-50"
+              >
+                <span className="block font-semibold break-words">{enrollment.class_name}</span>
+                <span className="block text-sm text-slate-600">{describeEnrollment(enrollment)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
       {back}
     </Page>
@@ -229,19 +247,6 @@ function EditStudent({ student, close }: { student: Student; close: () => void }
         <SaveButtons busy={save.isPending} close={close} />
       </form>
     </Page>
-  )
-}
-
-function SaveButtons({ busy, close }: { busy: boolean; close: () => void }) {
-  return (
-    <div className="grid grid-cols-2 gap-3">
-      <Button type="submit" busy={busy}>
-        Lưu
-      </Button>
-      <Button look="plain" onClick={close}>
-        Hủy
-      </Button>
-    </div>
   )
 }
 

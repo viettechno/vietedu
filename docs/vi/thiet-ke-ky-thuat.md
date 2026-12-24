@@ -160,7 +160,24 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 - **Từ chối hoặc rút đồng ý** hiện chỉ được ghi lại và cảnh báo. Có tự ngừng điểm danh và phiếu mới hay không (CON-04) thì còn chờ Akagi chốt; cột `processing_stopped_at` chưa dùng.
 - **Nhập Excel** gồm hai lần gửi cùng một file: xem trước, rồi nhập. Server không giữ file hay nội dung xem trước, nên không có bản sao dữ liệu cá nhân bị bỏ quên. Lần nhập đọc và kiểm tra lại từ đầu, bỏ qua dòng lỗi và dòng có thể trùng mà người dùng không chọn. Sau khi nhập chỉ lưu dạng băm của file và dòng nào thành học sinh nào.
 - **Giới hạn file:** `.xlsx`, 2 MB, 1000 học sinh, 16 MB sau khi giải nén. Hai file được đọc cùng lúc.
-- **Chưa có:** xuất và xóa hoặc ẩn danh hồ sơ một học sinh (PRD mục 9.2); nhập lớp, số dư và số buổi đầu kỳ, sẽ thêm khi có lớp và học phí.
+- **Chưa có:** xuất và xóa hoặc ẩn danh hồ sơ một học sinh (PRD mục 9.2); nhập lớp, số dư và số buổi đầu kỳ.
+
+### Lớp, lịch học và ghi danh
+
+Đã có trong module `learning` và migration `000005_classes`. Các điểm dưới đây là đề xuất, trừ phần đã chốt ở PRD.
+
+- **Môn và khóa** tạo ngay khi gõ tên lúc tạo lớp; khác nhau chữ hoa, chữ thường vẫn là một, khác dấu là hai. Khóa để trống thì lấy tên môn. Hai lớp đang mở không được trùng tên trong một chi nhánh.
+- **Ai thấy gì:** người chỉ có `class.view_own` thấy lớp mình dạy, và trong đó chỉ thấy học sinh đang học, kể cả em đã báo nghỉ nhưng chưa tới ngày học cuối. Mọi truy vấn đi qua `visibleClasses` và `visibleStudents`. Xếp ai dạy một lớp là cho người đó xem học sinh của lớp. Ghi danh cần `student.manage`, lớp và lịch cần `class.manage`.
+- **Buổi học được sinh khi có người xem lịch**, tới ngày cuối của khoảng đang xem, nên không cần tác vụ nền. `class_schedules.generated_to` ghi đã sinh tới đâu. Phần code khác cần các buổi của một khoảng thời gian, ví dụ chốt kỳ, phải gọi `extendSessions` trước khi đếm.
+- **Đổi lịch** áp dụng từ một ngày. Buổi của lịch cũ từ ngày đó bị bỏ, trừ buổi đã dời, đã hủy, thêm lẻ hoặc đã điểm danh. Giờ học không đổi thì giữ nguyên mã buổi. Database không cho ứng dụng xóa buổi đã hủy hoặc đã dạy.
+- **Dời và hủy** chỉ làm được với buổi SCHEDULED. Hủy thì không lấy lại được, chỉ thêm buổi khác. Một lớp không có hai buổi chồng giờ khi dời hoặc thêm lẻ; trùng giờ giữa các lớp của một giáo viên chưa được cảnh báo.
+- **Người dạy** hiện gắn với lớp. `session_teachers` chưa có dữ liệu; phần điểm danh sẽ chép người dạy vào từng buổi khi buổi hoàn thành, và là chỗ để đổi người dạy thay.
+- **Ghi danh:** trạng thái đổi ngay khi bấm, còn ngày quyết định buổi nào được tính. Học sinh thuộc một buổi ngày `d` khi `starts_on <= d`, không trong khoảng tạm nghỉ, và ghi danh đang ACTIVE, SUSPENDED, hoặc đã COMPLETED, WITHDRAWN với `ends_on >= d`. COMPLETED hoặc WITHDRAWN mà không có `ends_on` là chưa học buổi nào.
+- **Chuyển lớp** kết thúc ghi danh cũ vào ngày hôm trước và mở ghi danh mới; lớp mới cần duyệt thì ghi danh mới là PENDING. Học phí riêng của ghi danh cũ không tự chuyển theo.
+- **Kết thúc lớp** không mở lại được: ghi danh thành COMPLETED, ghi danh chờ duyệt bị từ chối, các buổi sau ngày cuối bị bỏ.
+- **Học sinh còn ở trong lớp** thì chưa chuyển sang “đã ngừng” được, phải cho nghỉ lớp trước.
+- **Đồng ý của phụ huynh** chỉ hiện nhãn cảnh báo trong lớp, không chặn ghi danh. Trường hợp từ chối hoặc rút đồng ý còn chờ Akagi chốt (CON-04).
+- **Chưa có:** nhập lớp từ Excel, hủy nhiều buổi cùng lúc (nghỉ Tết), màn hình đặt mặc định chờ duyệt cho cả tổ chức.
 
 ### Tiền và số buổi
 
