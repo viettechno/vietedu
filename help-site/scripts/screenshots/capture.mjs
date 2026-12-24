@@ -191,6 +191,7 @@ const { teachers } = await owner.call('GET', `${api}/class-options`)
 const binh = teachers.find((one) => one.display_name === 'Nguyễn Văn Bình').membership_id
 const from = `${lastMonth}-01`
 // The first class has a lesson today, which has begun or not; the second one yesterday.
+const packageStart = addDays(today, -34) // ten lessons ago, which leaves 2 of a package of 12
 const newClass = (name, course, needs_approval, days, start_time, starts = from) =>
   owner.call('POST', `${api}/classes`, {
     name,
@@ -205,7 +206,7 @@ const newClass = (name, course, needs_approval, days, start_time, starts = from)
     },
   })
 const toan6a = await newClass('Toán 6A', 'Toán 6', false, [0, 3], '18:00')
-const toan6b = await newClass('Toán 6B', 'Toán 6', true, [-1, 2], '18:00')
+const toan6b = await newClass('Toán 6B', 'Toán 6', true, [-1, 2], '18:00', packageStart)
 const luyen = await newClass('Luyện thi 10', 'Luyện thi vào 10', false, [1, 4], '19:30', addDays(today, -28))
 
 {
@@ -254,7 +255,7 @@ const enroll = (of, names, starts_on) =>
   })
 await enroll(toan6a, ['Nguyễn Minh An', 'Lê Hoàng Bách', 'Phạm Thảo Chi', 'Hoàng Tuấn Dũng'], from)
 await enroll(luyen, ['Trịnh Khánh Linh', 'Đặng Quang Minh'], addDays(today, -28))
-const waiting = await enroll(toan6b, ['Lê Hoàng Bách'], from)
+const waiting = await enroll(toan6b, ['Lê Hoàng Bách'], packageStart)
 {
   const { page, open } = owner
   await open(`${home}/lop/${toan6b.id}`)
@@ -266,9 +267,11 @@ await owner.call('POST', `${api}/classes/${toan6b.id}/enrollments/${waiting.enro
 
 // ---------------------------------------------------------------- Attendance
 
-const lessons = (await owner.call('GET', `${api}/sessions?from=${from}&to=${addDays(from, 41)}`)).sessions.concat(
-  (await owner.call('GET', `${api}/sessions?from=${addDays(from, 42)}&to=${addDays(today, 7)}`)).sessions,
-)
+const lessons = []
+// The API gives at most 42 days at a time.
+for (let start = from < packageStart ? from : packageStart; start <= addDays(today, 7); start = addDays(start, 42)) {
+  lessons.push(...(await owner.call('GET', `${api}/sessions?from=${start}&to=${addDays(start, 41)}`)).sessions)
+}
 const lessonsOf = (of) => lessons.filter((one) => one.class_id === of.id)
 /** Marks everyone as in `except`, or present. */
 async function markLesson(lesson, except = {}) {
