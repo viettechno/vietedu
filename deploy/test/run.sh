@@ -56,7 +56,7 @@ rm -f .env
 make -s init
 make -s deploy >"$work/out" 2>&1 && fail "deploy phải dừng khi .env chưa điền đủ"
 grep -q 'Còn thiếu giá trị' "$work/out" || fail "phải báo giá trị còn thiếu"
-sed -i -e 's/^SITE_ADDRESS=.*/SITE_ADDRESS=localhost/' -e "s/^BACKUP_S3_ENDPOINT=.*/BACKUP_S3_ENDPOINT=$s3/" \
+sed -i -e 's/^SITE_ADDRESS=.*/SITE_ADDRESS=localhost/' -e 's/^OPS_ADDRESS=.*/OPS_ADDRESS=ops.localhost/' -e "s/^BACKUP_S3_ENDPOINT=.*/BACKUP_S3_ENDPOINT=$s3/" \
   -e 's/^BACKUP_S3_REGION=.*/BACKUP_S3_REGION=vn-test/' -e 's/^BACKUP_S3_BUCKET=.*/BACKUP_S3_BUCKET=backup/' \
   -e 's/^BACKUP_S3_KEY=.*/BACKUP_S3_KEY=test-key/' -e 's/^BACKUP_S3_SECRET=.*/BACKUP_S3_SECRET=test-secret/' .env
 TAG=v0.0.1-2-gabc1234 make -s deploy >/dev/null 2>&1 && fail "deploy phải từ chối bản không phải phát hành"
@@ -79,6 +79,11 @@ now() { TZ=Asia/Ho_Chi_Minh date '+%Y-%m-%d %H:%M:%S+07'; }
 equal "Tạo tài khoản qua HTTPS" 201 "$(register mot)"
 curl -sSI "$site/" | grep -qi '^strict-transport-security' || fail "thiếu HSTS"
 equal "HTTP chuyển sang HTTPS" 308 "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$HTTP_PORT/")"
+ops="https://ops.localhost:$HTTPS_PORT"
+curl -sS --resolve "ops.localhost:$HTTPS_PORT:127.0.0.1" "$ops/" | grep -q 'type="module"' || fail "trang quản trị nội bộ phải mở được"
+make -s create-admin EMAIL=admin@example.test NAME='Quản trị thử' 2>/dev/null | grep -q '^https://ops.localhost/' || fail "create-admin phải in link thiết lập"
+echo "✓ Trang quản trị nội bộ"
+docker compose exec -T ops env | grep -q 'vietedu_owner\|vietedu_server' && fail "ops chỉ được giữ tài khoản database của mình"
 docker compose exec -T backend env | grep -q 'vietedu_owner' && fail "backend không được giữ tài khoản chủ schema"
 make -s health
 

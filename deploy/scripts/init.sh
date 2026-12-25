@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tạo .env từ mẫu, mỗi chỗ <generated> thành một chuỗi ngẫu nhiên 32 byte.
+# Tạo .env từ mẫu, mỗi chỗ <generated> hoặc <generated-base64> thành một chuỗi ngẫu nhiên 32 byte.
 set -euo pipefail
 umask 077
 . "$(dirname "$0")/lib.sh"
@@ -9,6 +9,7 @@ umask 077
 next="$(mktemp .env.XXXXXX)"
 while IFS= read -r line; do
   [[ "$line" != *'=<generated>' ]] || line="${line%<generated>}$(openssl rand -hex 32)"
+  [[ "$line" != *'=<generated-base64>' ]] || line="${line%<generated-base64>}$(openssl rand -base64 32)"
   printf '%s\n' "$line"
 done < .env.example > "$next"
 mv "$next" .env

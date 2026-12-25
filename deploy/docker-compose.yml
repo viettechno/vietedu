@@ -63,6 +63,9 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
       DATABASE_URL: postgres://vietedu_server:${APP_DB_PASSWORD}@pgsql:5432/vietedu?sslmode=disable
       PUBLIC_URL: https://${SITE_ADDRESS}
+      OPS_DB_USER: vietedu_ops_server
+      OPS_DB_PASSWORD: ${OPS_DB_PASSWORD}
+      OPS_URL: https://${OPS_ADDRESS}
 
   backend:
     image: ${IMAGE_REGISTRY}/vietedu-backend:${TAG}
@@ -83,7 +86,24 @@ services:
       MAILJET_API_KEY: ${MAILJET_API_KEY}
       MAILJET_SECRET_KEY: ${MAILJET_SECRET_KEY}
 
-  # Caddy tự xin và gia hạn chứng chỉ HTTPS cho SITE_ADDRESS. Không đặt thêm proxy phía trước: backend giới hạn
+  # Trang quản trị nội bộ của VietClass: cùng chương trình, nhưng tiến trình và tài khoản database riêng.
+  ops:
+    image: ${IMAGE_REGISTRY}/vietedu-backend:${TAG}
+    command: [ops]
+    restart: unless-stopped
+    stop_grace_period: 60s
+    mem_limit: ${MEM_OPS:-512m}
+    logging: *logging
+    depends_on:
+      pgsql:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://vietedu_ops_server:${OPS_DB_PASSWORD}@pgsql:5432/vietedu?sslmode=disable
+      PUBLIC_URL: https://${OPS_ADDRESS}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      STAFF_TOTP_KEY: ${STAFF_TOTP_KEY}
+
+  # Caddy tự xin và gia hạn chứng chỉ HTTPS cho SITE_ADDRESS và OPS_ADDRESS. Không đặt thêm proxy phía trước: backend giới hạn
   # số lần thử theo địa chỉ IP mà Caddy nhìn thấy.
   web:
     image: ${IMAGE_REGISTRY}/vietedu-web:${TAG}
@@ -95,6 +115,7 @@ services:
         condition: service_healthy
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS}
+      OPS_ADDRESS: ${OPS_ADDRESS}
     # Cổng 80 giờ chỉ chuyển sang HTTPS, nên hỏi cổng quản trị nội bộ của Caddy. Trang web thật do health-check.sh kiểm tra.
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:2019/config/"]

@@ -3,7 +3,7 @@
 # Chạy trên máy chủ, trong thư mục này. Hướng dẫn: docs/vi/van-hanh.md
 # Biến gõ sau lệnh (TAG=…, TIME=…) tự được chuyển cho script.
 
-.PHONY: help init deploy backup backup-info health restore restore-drill ps logs psql
+.PHONY: help init deploy backup backup-info health restore restore-drill ps logs psql create-admin
 
 help: ## Liệt kê các lệnh
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -34,6 +34,10 @@ ps: ## Xem các container
 
 logs: ## Theo dõi log. SERVICE=backend để xem một phần
 	@docker compose logs -f --tail 100 $(SERVICE)
+
+create-admin: ## Thêm quản trị viên của trang quản trị nội bộ: EMAIL=… NAME='…'. In ra link thiết lập, dùng một lần
+	@test -n "$$EMAIL" && test -n "$$NAME" || { echo "Cách dùng: make create-admin EMAIL=an@example.vn NAME='Nguyễn An'"; exit 1; }
+	@docker compose run --rm migrate create-admin "$$EMAIL" "$$NAME"
 
 psql: ## Mở psql bằng tài khoản chủ schema: thấy dữ liệu của MỌI trung tâm
 	@docker compose exec -u postgres pgsql psql -U vietedu_owner -d vietedu
