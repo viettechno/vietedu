@@ -23,6 +23,7 @@ const (
 	owner          = "postgres"
 	database       = "vietedu_test"
 	appLogin       = "app_test"
+	opsLogin       = "ops_test"
 	startupTimeout = 2 * time.Minute
 
 	// Characters that would break out of a badly quoted statement.
@@ -112,14 +113,31 @@ func (p *Postgres) App(tb testing.TB) *db.DB {
 		tb.Fatalf("pgtest: %v", err)
 	}
 
-	app, err := db.Open(context.Background(), p.URL(appLogin, appPassword))
+	return opened(tb, db.Open, p.URL(appLogin, appPassword))
+}
+
+// Ops opens the database the way VietClass's admin site does.
+func (p *Postgres) Ops(tb testing.TB) *db.DB {
+	tb.Helper()
+
+	if err := db.EnsureOpsLogin(context.Background(), p.OwnerURL(), opsLogin, appPassword); err != nil {
+		tb.Fatalf("pgtest: %v", err)
+	}
+
+	return opened(tb, db.OpenOps, p.URL(opsLogin, appPassword))
+}
+
+func opened(tb testing.TB, open func(context.Context, string) (*db.DB, error), url string) *db.DB {
+	tb.Helper()
+
+	database, err := open(context.Background(), url)
 	if err != nil {
 		tb.Fatalf("pgtest: %v", err)
 	}
 
-	tb.Cleanup(app.Close)
+	tb.Cleanup(database.Close)
 
-	return app
+	return database
 }
 
 // Psql runs an SQL script with psql as the superuser and fails the test on the

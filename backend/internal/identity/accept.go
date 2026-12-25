@@ -124,7 +124,7 @@ func (s *Service) invitee(ctx context.Context, current *User, invited invitation
 		return User{}, "", err
 	}
 
-	passwordHash, err := s.hasher.hash(ctx, account.Password)
+	passwordHash, err := s.hasher.Hash(ctx, account.Password)
 	if err != nil {
 		return User{}, "", err
 	}

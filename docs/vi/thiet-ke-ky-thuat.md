@@ -114,6 +114,7 @@ Quyền đi theo chuỗi **quyền → vai trò → nhóm → nhân viên**, do 
 | roles, role_permissions | Vai trò gồm nhiều quyền. Quản trị hệ thống tạo và sửa được |
 | groups, group_roles, group_members | Nhóm nhận vai trò, nhân viên vào nhóm. Một người có thể ở nhiều nhóm |
 | staff_users, staff_sessions | Tài khoản nội bộ, có xác thực hai lớp |
+| staff_links | Link dùng một lần để đặt mật khẩu và mã hai lớp |
 | support_access | Phiên xem dữ liệu một trung tâm: ai, lý do, phạm vi, hạn 60 phút |
 | audit_logs | Nhật ký chỉ thêm, quản trị hệ thống cũng không sửa hay xóa được từ trang quản trị |
 
@@ -130,7 +131,7 @@ Năm vai trò có sẵn trong dữ liệu. Bản dùng thử chỉ dùng hai vai
 Database tự chặn các trường hợp sau, kể cả khi code có lỗi:
 
 - **Leo quyền:** không ai gán, gỡ hoặc đặt lại mật khẩu cho người có quyền cao hơn mình. Quyền từ nhiều nhóm cộng dồn, không có quyền “cấm”.
-- **Mất quản trị:** không gỡ hoặc khóa được quản trị hệ thống cuối cùng.
+- **Mất quản trị:** không gỡ hoặc khóa được quản trị hệ thống cuối cùng. Người còn chờ link thiết lập chưa vào được nên không tính.
 - **Xem dữ liệu trung tâm khi chưa mở phiên:** áp dụng cả với quản trị hệ thống. Hết 60 phút, đóng phiên hoặc khóa nhân viên thì mất quyền xem ngay ở truy vấn kế tiếp.
 - **Sửa dữ liệu trung tâm:** phiên hỗ trợ chỉ được đọc. Nhân viên VietClass không xác nhận tiền, hoàn tiền hay chốt kỳ thay trung tâm.
 
@@ -140,7 +141,18 @@ Database ghi lại mỗi phiên. Việc ghi từng màn hình đã xem do code �
 
 **Phía trung tâm** dùng cùng mô hình nhưng dữ liệu quyền tách theo từng trung tâm. Bản dùng thử giữ một vai trò có sẵn trên `memberships`. Khi cần nhóm và vai trò tự tạo, một migration thêm các bảng có `organization_id` và chuyển mỗi vai trò cũ thành một nhóm. Code không phải đổi vì chỉ kiểm tra quyền, không kiểm tra tên vai trò.
 
-Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đã qua kiểm thử trên PostgreSQL 19.0.
+Schema của phần này nằm ở migration 2 và 11.
+
+**Trang quản trị nội bộ** có trong bản dùng thử, gồm tìm trung tâm, tạm khóa và mở lại, xem dữ liệu để hỗ trợ, nhân viên, nhóm và nhật ký. Các lựa chọn dưới đây do Claude đề xuất:
+
+- **Tách hẳn khỏi app của trung tâm.** Cùng chương trình nhưng chạy tiến trình riêng (`server ops`), địa chỉ riêng, cookie riêng và hợp đồng API riêng (`api/ops.yaml`). Server mà mọi người vào được không có đường nào tới bảng của nhân viên nội bộ, và ngược lại không dùng nhầm được tài khoản database của nhau.
+- **Bắt buộc mã hai lớp (TOTP).** Đăng nhập cần email, mật khẩu và mã 6 số cùng lúc. Sai phần nào cũng nhận một câu trả lời. Mỗi mã dùng một lần. Đúng mật khẩu mà sai mã 10 lần trong một giờ thì tài khoản phải chờ, và nhật ký ghi rõ có người biết mật khẩu. Phiên đăng nhập kéo dài 12 giờ, không tự gia hạn.
+- **Không gửi email.** Người thêm nhân viên nhận một link dùng trong 3 ngày và tự gửi. Quên mật khẩu hoặc mất điện thoại cũng xin link mới. Mỗi lần mở link sinh một mã hai lớp khác. Link hết dùng được khi người tạo không còn đủ quyền với tài khoản đó.
+- **Quản trị viên đầu tiên** được tạo bằng lệnh `server create-admin` trên máy chủ. Lệnh này cũng là đường quay lại khi quản trị viên duy nhất mất điện thoại.
+- **Bí mật của mã hai lớp** được mã hóa bằng AES-256-GCM với khóa `STAFF_TOTP_KEY`, gắn với từng tài khoản. Lộ bản sao lưu database thì chưa đủ để tạo mã.
+- **Xem dữ liệu:** lớp học và học phí là hai lượt riêng, mỗi lượt cần lý do. Mỗi màn hình được ghi nhật ký trong cùng transaction đọc dữ liệu: không ghi được thì không trả dữ liệu. Lượt học phí không thấy tên lớp.
+- **Tạm khóa trung tâm** cần lý do. Nhân viên và phụ huynh của trung tâm bị chặn ngay ở yêu cầu kế tiếp, dữ liệu giữ nguyên. Nhân viên hỗ trợ vẫn mở lượt xem được.
+- **Chưa có trên giao diện:** tạo và sửa vai trò, xóa nhóm, gói dịch vụ, và màn hình cho chủ trung tâm xem lịch sử VietClass đã mở dữ liệu.
 
 ### Đăng nhập, tổ chức và lời mời
 
@@ -360,6 +372,7 @@ Một repo chung để đổi API, backend và web trong cùng một pull reques
 
 ```
 api/openapi.yaml        hợp đồng API
+api/ops.yaml            hợp đồng API của trang quản trị nội bộ
 backend/cmd/server      một file chạy, bật API, worker hoặc cả hai
 backend/internal/       identity, learning, finance, bankfeed, notify, ops, platform
 backend/migrations/     file SQL cho golang-migrate

@@ -100,7 +100,7 @@ type Body<Id extends keyof operations> = operations[Id] extends {
   : never
 
 /** Sends JSON, or a file as it is. */
-async function send<T = void>(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+export async function send<T = void>(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const isFile = body instanceof Blob
   const type = isFile ? body.type : 'application/json'
   const response = await fetch(path, {

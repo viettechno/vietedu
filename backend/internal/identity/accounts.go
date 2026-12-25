@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+	"github.com/viettechno/vietedu/backend/internal/platform/passwords"
 	"github.com/viettechno/vietedu/backend/internal/platform/textinput"
 )
 
@@ -75,10 +76,10 @@ func (r *registration) clean() error {
 	}
 
 	if strings.EqualFold(r.Password, r.Email) {
-		return errWeakPassword
+		return passwords.ErrWeak
 	}
 
-	return checkPassword(r.Password)
+	return passwords.Check(r.Password)
 }
 
 func (s *Service) register(ctx context.Context, request registration) (User, string, error) {
@@ -86,7 +87,7 @@ func (s *Service) register(ctx context.Context, request registration) (User, str
 		return User{}, "", err
 	}
 
-	passwordHash, err := s.hasher.hash(ctx, request.Password)
+	passwordHash, err := s.hasher.Hash(ctx, request.Password)
 	if err != nil {
 		return User{}, "", err
 	}
@@ -131,7 +132,7 @@ func insertUser(ctx context.Context, tx pgx.Tx, user User, passwordHash string) 
 }
 
 func (s *Service) startSession(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (string, error) {
-	token, hash := newToken()
+	token, hash := NewToken()
 
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO identity.auth_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)`,
@@ -151,7 +152,7 @@ func (s *Service) login(ctx context.Context, email, password, ip string) (User, 
 	}
 
 	// Before the limits below, which keep the email in memory.
-	if len(email) > textinput.MaxEmail || len(password) > maxPasswordBytes || strings.ContainsRune(email, 0) {
+	if len(email) > textinput.MaxEmail || len(password) > passwords.MaxBytes || strings.ContainsRune(email, 0) {
 		return User{}, "", errWrongCredentials
 	}
 
@@ -216,7 +217,7 @@ func (s *Service) checkCredentials(ctx context.Context, email, password string) 
 		stored = &s.decoy
 	}
 
-	matches, err := s.hasher.matches(ctx, password, *stored)
+	matches, err := s.hasher.Matches(ctx, password, *stored)
 	if err != nil {
 		return User{}, "", err
 	}
@@ -355,7 +356,7 @@ func (s *Service) forgotPassword(ctx context.Context, email string) error {
 }
 
 func (s *Service) newEmailToken(ctx context.Context, userID uuid.UUID, purpose string, life time.Duration) (string, error) {
-	token, hash := newToken()
+	token, hash := NewToken()
 
 	err := s.DB.Unscoped(ctx, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
@@ -391,11 +392,11 @@ func (s *Service) useEmailToken(ctx context.Context, tx pgx.Tx, token, purpose s
 }
 
 func (s *Service) resetPassword(ctx context.Context, token, password, ip string) error {
-	if err := checkPassword(password); err != nil {
+	if err := passwords.Check(password); err != nil {
 		return err
 	}
 
-	passwordHash, err := s.hasher.hash(ctx, password)
+	passwordHash, err := s.hasher.Hash(ctx, password)
 	if err != nil {
 		return err
 	}
@@ -416,7 +417,7 @@ func (s *Service) resetPassword(ctx context.Context, token, password, ip string)
 		}
 
 		if strings.EqualFold(password, email) {
-			return errWeakPassword // Rolls back, so the link still works.
+			return passwords.ErrWeak // Rolls back, so the link still works.
 		}
 
 		// Whoever knew the old password, or holds an older link, is out.
