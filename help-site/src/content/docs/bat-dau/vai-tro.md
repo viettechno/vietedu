@@ -14,7 +14,7 @@ description: Chủ, quản trị, kế toán, lễ tân và giáo viên làm đ�
 | Nhắc phí, ghi tiền đã nhận            | Có  | Có              | Có      | Có     | Không                |
 | Xác nhận tiền đã về                   | Có  | Không           | Có      | Không  | Không                |
 
-- Giáo viên thấy học sinh đang học lớp mình dạy, kể cả liên hệ của phụ huynh. Họ không thấy lớp khác và không thấy học phí.
+- Giáo viên thấy học sinh đang học lớp mình dạy, kể cả liên hệ của phụ huynh. Họ không thấy lớp khác và không thấy học phí. Khi [dạy thay](/lop/lich-hoc/#đổi-người-dạy-một-buổi) một buổi, họ chỉ xem danh sách và điểm danh được buổi đó.
 - Lễ tân thấy số tiền còn phải thu để nhắc và ghi tiền, nhưng không vào được phần học phí và công nợ. Khi lễ tân thêm em vào lớp thu theo gói hoặc theo khóa, khoản học phí vẫn được tạo để kế toán xem.
 - Chủ, quản trị và lễ tân [mời được phụ huynh](/hoc-sinh/moi-phu-huynh/). Phụ huynh chỉ xem được con mình.
 - Giáo viên tự do là chủ của nơi mình dạy nên làm được mọi việc.

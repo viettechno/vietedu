@@ -251,6 +251,8 @@ export const moveSession = (id: string, sessionId: string, body: SessionTime) =>
   send<Session>('PATCH', sessionUrl(id, sessionId), body)
 export const cancelSession = (id: string, sessionId: string, body: Body<'cancelSession'>) =>
   send<Session>('POST', `${sessionUrl(id, sessionId)}/cancel`, body)
+export const setSessionTeachers = (id: string, sessionId: string, body: Body<'setSessionTeachers'>) =>
+  send<Session>('PUT', `${sessionUrl(id, sessionId)}/teachers`, body)
 export const cancelSessions = (id: string, body: Body<'cancelSessions'>) =>
   send<{ canceled: number }>('POST', `${organization(id)}/session-cancellations`, body)
 export const getAttendance = (id: string, sessionId: string, signal?: AbortSignal) =>

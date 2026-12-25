@@ -158,17 +158,17 @@ func TestTakingAttendanceBack(t *testing.T) {
 	a.scan(&minutes, `SELECT taught_minutes FROM learning.session_teachers WHERE membership_id = $1`, teacher)
 	assert.Equal(t, 90, minutes)
 	p.must(http.StatusOK, http.MethodPatch, p.classPath(class), object{"teachers": list{object{"membership_id": next, "role": "MAIN"}}})
-	assert.Equal(t, list{"co"}, p.sessions(-1, -1, "")[0]["teachers"])
-	assert.Equal(t, list{"moi"}, p.sessions(0, 0, "")[0]["teachers"])
+	assert.Equal(t, []string{"co"}, taughtBy(p.sessions(-1, -1, "")[0]))
+	assert.Equal(t, []string{"moi"}, taughtBy(p.sessions(0, 0, "")[0]))
 
 	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("Nhầm buổi", mark(an, "NOT_MARKED", 1)))
 
 	back := p.sessions(-1, -1, "")[0]
-	assert.Equal(t, []any{"SCHEDULED", 1.0, list{"moi"}}, []any{back["status"], back["unmarked"], back["teachers"]})
+	assert.Equal(t, []any{"SCHEDULED", 1.0, []string{"co"}}, []any{back["status"], back["unmarked"], taughtBy(back)})
 
 	// Marked again later, it still counts for who taught it.
 	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("", mark(an, "LATE", 2)))
-	assert.Equal(t, list{"co"}, p.sessions(-1, -1, "")[0]["teachers"])
+	assert.Equal(t, []string{"co"}, taughtBy(p.sessions(-1, -1, "")[0]))
 	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("Nhầm buổi", mark(an, "NOT_MARKED", 3)))
 
 	canceled := p.must(http.StatusOK, http.MethodPost, fmt.Sprintf("%s/sessions/%v/cancel", p.org, lesson["id"]), object{"reason": "Nghỉ lễ"})
@@ -201,7 +201,7 @@ func TestLateAttendanceKeepsTheTeacher(t *testing.T) {
 	}
 
 	lessons = p.sessions(-1, 0, "")
-	assert.Equal(t, []any{list{"co"}, list{"moi"}}, []any{lessons[0]["teachers"], lessons[1]["teachers"]})
+	assert.Equal(t, []any{[]string{"co"}, []string{"moi"}}, []any{taughtBy(lessons[0]), taughtBy(lessons[1])})
 }
 
 // The history of attendance that was taken back cannot be deleted, but its lesson
@@ -248,7 +248,7 @@ func TestChangesAfterANewTeacher(t *testing.T) {
 	_, first := p.hire("co", "TEACHER")
 	_, second := p.hire("moi", "TEACHER")
 	an := p.add(newStudent("An", "0911111111"))
-	taughtBy := func(class object, membership string) {
+	teaches := func(class object, membership string) {
 		p.must(http.StatusOK, http.MethodPatch, p.classPath(class),
 			object{"teachers": list{object{"membership_id": membership, "role": "MAIN"}}})
 	}
@@ -259,15 +259,15 @@ func TestChangesAfterANewTeacher(t *testing.T) {
 
 	// Nobody taught the class yet, so nobody is credited with this lesson later.
 	p.must(http.StatusOK, http.MethodPost, p.attendance(lessons[0]), marking("", mark(an, "PRESENT", 0)))
-	taughtBy(class, first)
-	taughtBy(class, second)
-	assert.Empty(t, p.sessions(-3, -3, "")[0]["teachers"])
+	teaches(class, first)
+	teaches(class, second)
+	assert.Empty(t, taughtBy(p.sessions(-3, -3, "")[0]))
 
 	// Moved, a lesson is taught by whoever has the class then, for as long as it lasts.
 	p.must(http.StatusOK, http.MethodPatch, fmt.Sprintf("%s/sessions/%v", p.org, lessons[1]["id"]),
 		object{"date": date(0), "start_time": "08:00", "duration_minutes": 60})
 	p.must(http.StatusOK, http.MethodPost, p.attendance(lessons[1]), marking("", mark(an, "PRESENT", 0)))
-	assert.Equal(t, list{"moi"}, p.sessions(0, 0, "")[0]["teachers"])
+	assert.Equal(t, []string{"moi"}, taughtBy(p.sessions(0, 0, "")[0]))
 
 	var minutes int
 
@@ -276,7 +276,7 @@ func TestChangesAfterANewTeacher(t *testing.T) {
 
 	p.must(http.StatusOK, http.MethodPut, p.classPath(class)+"/schedule", schedule(date(-1), "", slot(-1, "19:00")))
 	assert.Equal(t, []string{date(-1) + " 19:00"}, times(p.sessions(-1, -1, "")))
-	taughtBy(class, first)
+	teaches(class, first)
 	p.must(http.StatusOK, http.MethodPost, p.classPath(class)+"/end", object{"on": date(-2)})
 	assert.Empty(t, p.sessions(-1, -1, ""))
 }

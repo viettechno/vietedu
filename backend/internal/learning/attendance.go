@@ -123,31 +123,6 @@ type taughtSession struct {
 	ends        time.Time
 }
 
-// findSession returns a session of a class the member may see, or teaches if
-// all is false.
-func findSession(ctx context.Context, tx pgx.Tx, member identity.Member, id uuid.UUID, all bool) (taughtSession, error) {
-	found := taughtSession{id: id}
-
-	var teacher *uuid.UUID
-	if !all {
-		teacher = &member.ID
-	}
-
-	err := tx.QueryRow(ctx, `
-		SELECT s.class_id, s.status, s.starts_at, s.ends_at FROM learning.class_sessions s
-		JOIN `+visibleClasses+` k ON k.organization_id = s.organization_id AND k.id = s.class_id
-		WHERE s.id = $3`, member.OrganizationID, teacher, id).Scan(&found.classID, &found.status, &found.starts, &found.ends)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return found, httpapi.ErrNotFound
-	}
-
-	if err != nil {
-		return found, fmt.Errorf("find session: %w", err)
-	}
-
-	return found, nil
-}
-
 // readAttendance lists who has a session, who makes up for another one there, and
 // who was marked in it although their enrollment has changed since. It does not go
 // through visibleStudents: a teacher must be able to mark a past lesson of someone
@@ -267,8 +242,14 @@ func (s *Service) readSheet(ctx context.Context, tx pgx.Tx, member identity.Memb
 			return attendanceSheet{}, err
 		}
 
+		sheet.CanMark = err == nil && s.checkMarkable(found) == nil
+
+		_, err = findOwnSession(ctx, tx, member, id, member.Can(identity.AttendanceMark))
+		if err != nil && !errors.Is(err, httpapi.ErrNotFound) {
+			return attendanceSheet{}, err
+		}
+
 		sheet.CanMakeUp = err == nil
-		sheet.CanMark = sheet.CanMakeUp && s.checkMarkable(found) == nil
 	}
 
 	if sheet.Students, err = readAttendance(ctx, tx, member.OrganizationID, found); err != nil {

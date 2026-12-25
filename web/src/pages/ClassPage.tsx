@@ -343,7 +343,7 @@ function EditSchedule({ opened, close }: PartProps) {
           type="date"
           required
           defaultValue={start}
-          hint="Các buổi trước ngày này không đổi."
+          hint="Các buổi trước ngày này không đổi. Buổi đổi giờ mà đã xếp người dạy thay thì cần xếp lại."
           error={save.error}
         />
         <Field

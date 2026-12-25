@@ -731,6 +731,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/sessions/{sessionId}/teachers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Đổi người dạy của riêng một buổi, kể cả buổi đã điểm danh. Người dạy của lớp không đổi */
+        put: operations["setSessionTeachers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/session-cancellations": {
         parameters: {
             query?: never;
@@ -1915,14 +1935,28 @@ export interface components {
             session_ids: string[];
             reason: string;
         };
+        SessionTeachersRequest: {
+            /** @description Rỗng: người dạy của lớp */
+            teachers: components["schemas"]["TeacherInput"][];
+        };
+        SessionTeacher: {
+            /** Format: uuid */
+            membership_id: string;
+            display_name: string;
+            role: components["schemas"]["TeacherRole"];
+            /** @description Dạy thay: không dạy lớp này, chỉ xem và điểm danh được buổi này */
+            substitute: boolean;
+        };
         Session: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             class_id: string;
             class_name: string;
-            /** @description Tên người dạy, dạy chính trước. Buổi COMPLETED giữ người dạy lúc điểm danh, buổi khác theo lớp */
-            teachers: string[];
+            /** @description false khi người xem chỉ dạy thay buổi này, nên không mở được trang của lớp */
+            class_visible: boolean;
+            /** @description Dạy chính trước. Buổi đã điểm danh giữ người dạy lúc đó, buổi có người dạy thay giữ người đã xếp, buổi khác theo lớp */
+            teachers: components["schemas"]["SessionTeacher"][];
             date: components["schemas"]["Date"];
             start_time: components["schemas"]["TimeOfDay"];
             duration_minutes: number;
@@ -3964,6 +3998,38 @@ export interface operations {
         };
         responses: {
             /** @description Đã hủy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    setSessionTeachers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionTeachersRequest"];
+            };
+        };
+        responses: {
+            /** @description Đã đổi */
             200: {
                 headers: {
                     [name: string]: unknown;

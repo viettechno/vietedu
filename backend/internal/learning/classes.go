@@ -502,6 +502,30 @@ func setTeachers(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, teach
 	return nil
 }
 
+// changeTeachers gives a class other teachers from now on.
+func (s *Service) changeTeachers(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, teachers []teacherInput) error {
+	// Lessons that have begun were taught by the teachers until now, even if
+	// attendance is only taken later.
+	if err := extendSessions(ctx, tx, orgID, s.today()); err != nil {
+		return err
+	}
+
+	if err := keepTeachers(ctx, tx, orgID, classID, `s.starts_at <= $3 AND s.status = 'SCHEDULED'`, s.Now()); err != nil {
+		return err
+	}
+
+	before, err := readTeachersOf(ctx, tx, orgID, classID)
+	if err != nil {
+		return err
+	}
+
+	if err := setTeachers(ctx, tx, orgID, classID, teachers); err != nil {
+		return err
+	}
+
+	return reviseSessionTeachers(ctx, tx, orgID, classID, before, s.Now())
+}
+
 // lockTeaching makes changes to the classes, lessons and enrollments of an
 // organization wait for each other. Take it before reading what the change
 // depends on. Lessons are made under it too, so there is only one lock to wait for.
@@ -649,17 +673,7 @@ func (s *Service) handleUpdateClass(w http.ResponseWriter, r *http.Request) erro
 		}
 
 		if request.Teachers != nil {
-			// Lessons that have begun were taught by the teachers until now, even if
-			// attendance is only taken later.
-			if err := extendSessions(ctx, tx, orgID, s.today()); err != nil {
-				return err
-			}
-
-			if err := keepTeachers(ctx, tx, orgID, id, `s.starts_at <= $3 AND s.status = 'SCHEDULED'`, s.Now()); err != nil {
-				return err
-			}
-
-			if err := setTeachers(ctx, tx, orgID, id, *request.Teachers); err != nil {
+			if err := s.changeTeachers(ctx, tx, orgID, id, *request.Teachers); err != nil {
 				return err
 			}
 		}
