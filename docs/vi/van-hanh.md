@@ -16,8 +16,8 @@ Hệ thống chạy trên một máy chủ ở Việt Nam bằng Docker Compose.
 | --- | --- |
 | Máy chủ | Ubuntu 24.04, 4 vCPU, 8 GB RAM, ổ SSD từ 60 GB, một địa chỉ IPv4, cổng 80 và 443 mở |
 | Kho sao lưu | Kho chuẩn S3 ở **nhà cung cấp khác** với máy chủ, có versioning và Object Lock |
-| Tên miền | Bản ghi A của tên miền ứng dụng, ví dụ `app.…`, trỏ về IP máy chủ |
-| Email | Tên miền gửi đã xác minh trong Mailjet và cặp khóa riêng, xem README |
+| Tên miền | Ứng dụng: `app-edu.viettechno.com`. Trang quản trị nội bộ: `admin-edu.viettechno.com` (đề xuất). Mỗi tên một bản ghi A trỏ về IP máy chủ. Nếu DNS ở Cloudflare thì chọn **DNS only**: bật proxy sẽ đưa dữ liệu qua máy chủ nước ngoài và làm sai giới hạn số lần thử theo IP |
+| Email | Tên miền gửi `edu.viettechno.com` đã xác minh trong Mailjet và cặp khóa riêng, xem README |
 | Cảnh báo | Một địa chỉ nhận tín hiệu kiểu Healthchecks, báo về email hoặc Telegram của nhóm |
 | Nơi cất khóa | Kho mật khẩu của nhóm, ít nhất hai người mở được, nằm ngoài cả hai nhà cung cấp |
 
