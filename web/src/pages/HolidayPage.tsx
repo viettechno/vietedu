@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError, cancelSessions, listClasses, listSessions } from '../api/client'
 import { useRefreshClasses } from '../lib/classes'
@@ -13,7 +13,6 @@ const maxLessons = 1000 // at once, as in api/openapi.yaml
 /** Cancels the lessons of some days for several classes at once, as for Tet. */
 export function HolidayPage() {
   const { organization_id: id } = useOrganization()
-  const client = useQueryClient()
   const refresh = useRefreshClasses()
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -48,7 +47,7 @@ export function HolidayPage() {
     mutationFn: () => cancelSessions(id, { session_ids: lessons.map((lesson) => lesson.id), reason }),
     onSuccess: () => refresh(),
     onError: (error) => {
-      if (error instanceof ApiError && error.code === 'sessions_changed') void client.invalidateQueries({ queryKey })
+      if (error instanceof ApiError && ['sessions_changed', 'class_ended'].includes(error.code ?? '')) void refresh()
     },
     onSettled: () => setAsking(false),
   })
