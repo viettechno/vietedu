@@ -1,0 +1,10 @@
+[Unit]
+Description=VietEdu: diễn tập khôi phục mỗi tháng
+Wants=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+User=@USER@
+ExecStart=@DIR@/scripts/restore-drill.sh
+TimeoutStartSec=4h

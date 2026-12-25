@@ -4,6 +4,7 @@ Phần mềm quản lý lớp, điểm danh và học phí cho giáo viên và t
 
 - [PRD v1.2](docs/vi/prd-v1.2.md)
 - [Thiết kế kỹ thuật và kế hoạch 4 tuần](docs/vi/thiet-ke-ky-thuat.md)
+- [Triển khai, sao lưu và khôi phục](docs/vi/van-hanh.md)
 - [Phiên bản công nghệ](docs/vi/phien-ban.md)
 - [Quy tắc khi viết code](AGENTS.md), cho cả người và AI agent
 
@@ -32,6 +33,7 @@ Backend cần `PUBLIC_URL` để tạo link. Khi `MAIL_PROVIDER` để trống, 
 | `make run-help` | Xem trang hướng dẫn sử dụng ở http://localhost:4321 |
 | `make lint` | golangci-lint đúng phiên bản của CI, tự cài vào `./bin` ở lần đầu |
 | `make smoke` | Build image và chạy thử cả hệ thống trên database trống, không đụng dữ liệu dev |
+| `make test-deploy` | Chạy thử cài máy chủ, cập nhật, sao lưu và khôi phục với kho S3 giả, khoảng 3 phút |
 | `make docker-clean` | Xóa database ở máy dev |
 
 `make help` liệt kê mọi lệnh.
@@ -52,12 +54,13 @@ backend/cmd/server        chương trình chạy
 backend/internal/         identity, learning, finance, bankfeed, notify, ops (nghiệp vụ), platform (dùng chung)
 backend/migrations/       migration SQL, nhúng vào chương trình
 web/                      ứng dụng web: React, Vite, Tailwind; Caddy phục vụ
+deploy/                   chạy trên máy chủ thật, sao lưu và khôi phục
 docs/vi/                  tài liệu thiết kế
 docs-site/                trang web nội bộ hiển thị docs/vi, xem docs-site/README.md
 help-site/                trang web hướng dẫn sử dụng, công khai, xem help-site/README.md
 ```
 
-Trang giới thiệu (Astro), triển khai lên VM và sao lưu chưa có.
+Trang giới thiệu (Astro) chưa có.
 
 ## Database
 

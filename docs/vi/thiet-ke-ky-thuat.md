@@ -285,15 +285,9 @@ Bảng chi phí, gói dịch vụ và đồng bộ ngoại tuyến sẽ thêm sa
 
 ## 4. Hạ tầng, sao lưu và bảo mật
 
-Hạ tầng bản dùng thử tốn khoảng 1,9 triệu đồng mỗi tháng, chưa tính VAT, tên miền và email. Đây là ước tính từ giá đăng công khai, cần báo giá chính thức trước khi mua.
+Cách cài, cập nhật, theo dõi và khôi phục nằm ở [Triển khai, sao lưu và khôi phục](van-hanh.md), kèm bảng giá các nhà cung cấp. Đề xuất hiện tại, chờ Akagi chọn: máy chủ ở Bizfly Cloud và kho sao lưu ở GreenNode, khoảng 490.000đ mỗi tháng, chưa tính VAT, tên miền và email.
 
-| Hạng mục | Cấu hình tham khảo | Giá tham khảo mỗi tháng |
-| --- | --- | --- |
-| VM chính | 4 vCPU, 8 GB RAM, 80 GB SSD | [1.200.000đ](https://www.whtop.com/plans/viettelidc.com.vn/147281), Viettel IDC, trang so sánh giá ghi nhận 20/04/2026 |
-| VM thử nghiệm | 2 vCPU, 4 GB RAM | [Từ 614.000đ](https://greennode.ai/blog/cloud-server-bang-gia-thue), Viettel IDC, bài viết 05/2026 |
-| Kho sao lưu | Object storage chuẩn S3 | [864đ/GB, tối thiểu 50.000đ](https://bizflycloud.vn/s3-simple-storage/pricing), Bizfly Cloud |
-
-Các tên trên là ví dụ để tính giá, chưa phải lựa chọn cuối. Trước khi ký, cần nhà cung cấp xác nhận bằng văn bản nơi đặt dữ liệu và bản sao, và kho lưu trữ có giữ được phiên bản cũ hay khóa xóa không.
+Trước khi ký, cần nhà cung cấp xác nhận bằng văn bản nơi đặt dữ liệu và bản sao.
 
 ### Sao lưu
 
@@ -302,12 +296,13 @@ Mục tiêu theo PRD là mất tối đa 5 phút dữ liệu và chạy lại tr
 - pgBackRest đẩy nhật ký thay đổi của PostgreSQL sang kho thứ hai, chậm nhất mỗi phút, và sao lưu đầy đủ mỗi tuần, phần thay đổi mỗi ngày.
 - Bản sao được mã hóa trước khi rời VM. Khóa giải mã cất ngoài cả hai nhà cung cấp, ít nhất hai người giữ.
 - Tài khoản cloud của kho sao lưu tách khỏi tài khoản của VM.
-- Diễn tập khôi phục lên VM trống ở tuần 4, có đo thời gian. Sau đó lặp lại mỗi tháng.
-- Cảnh báo khi 15 phút không có bản lưu mới.
+- Kho bật khóa xóa, nên người chiếm được VM cũng không xóa hẳn được bản sao lưu.
+- Diễn tập khôi phục lên VM trống ở tuần 4, có đo thời gian. Sau đó máy chủ tự diễn tập mỗi tháng.
+- Cứ 5 phút kiểm tra một lần nhật ký mới có tới kho không, không tới thì cảnh báo.
 
 pgBackRest từng có giai đoạn không chắc được duy trì, sau đó [được cộng đồng hỗ trợ trở lại](https://www.percona.com/blog/keeping-pgbackrest-open-healthy-and-community-driven/). Dự án vẫn ra bản mới, [gần nhất là 2.60.2 ngày 21/12/2026](https://github.com/pgbackrest/pgbackrest).
 
-[Thông báo phát hành](https://www.postgresql.org/about/news/pgbackrest-2600-3416/) ghi hỗ trợ PostgreSQL 19 RC1 từ bản 2.59.2. Nhóm cần dùng bản 2.60 trở lên và thử sao lưu, khôi phục với 19.0 ngay trong tuần 1.
+[Thông báo phát hành](https://www.postgresql.org/about/news/pgbackrest-2600-3416/) ghi hỗ trợ PostgreSQL 19 RC1 từ bản 2.59.2. Đã thử sao lưu và khôi phục bằng pgBackRest 2.60.2 với PostgreSQL 19.0; `make test-deploy` lặp lại việc này trong CI.
 
 Một VM vẫn là một điểm hỏng: VM chết thì dịch vụ ngừng cho đến khi khôi phục xong. Mức này chấp nhận được cho bạn bè dùng thử, chưa đủ cho mục tiêu 99,9% khi ra mắt rộng.
 

@@ -1,0 +1,114 @@
+# Hệ thống thật trên một máy chủ. Máy dev dùng docker-compose.yml ở thư mục gốc.
+# Cách dùng: docs/vi/van-hanh.md. Chạy qua `make` trong thư mục này, không gọi docker compose trực tiếp khi cập nhật.
+name: vietedu-production
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "5"
+
+services:
+  pgsql:
+    image: ${IMAGE_REGISTRY}/vietedu-pgsql:${TAG}
+    restart: unless-stopped
+    stop_grace_period: 120s
+    shm_size: 256m
+    mem_limit: ${MEM_PGSQL:-4g}
+    logging: *logging
+    environment:
+      POSTGRES_USER: vietedu_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: vietedu
+      # pgBackRest đọc các biến này, cả khi PostgreSQL gọi nó để gửi nhật ký thay đổi (WAL).
+      PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT}
+      PGBACKREST_REPO1_S3_REGION: ${BACKUP_S3_REGION}
+      PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_S3_BUCKET}
+      PGBACKREST_REPO1_PATH: ${BACKUP_S3_PATH}
+      PGBACKREST_REPO1_S3_URI_STYLE: ${BACKUP_S3_URI_STYLE}
+      PGBACKREST_REPO1_S3_KEY: ${BACKUP_S3_KEY}
+      PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_S3_SECRET}
+      PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_CIPHER_PASS}
+    command:
+      - postgres
+      - -cshared_buffers=${PG_SHARED_BUFFERS:-1GB}
+      - -crandom_page_cost=1.1
+      - -carchive_mode=${PG_ARCHIVE_MODE:-on}
+      - -carchive_command=pgbackrest --stanza=vietedu archive-push %p
+      # Mất tối đa khoảng một phút dữ liệu khi máy chủ hỏng hẳn.
+      - -carchive_timeout=60
+      # Câu SQL và dòng DETAIL có thể chứa tên, số điện thoại: không đưa vào log.
+      - -clog_min_error_statement=panic
+      - -clog_error_verbosity=terse
+      - -clog_parameter_max_length_on_error=0
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # -h: máy chủ tạm lúc khởi tạo chỉ nghe socket, nên không bị báo sẵn sàng sớm.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "vietedu_owner", "-d", "vietedu"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  # Chạy một lần trong mỗi lần cập nhật (scripts/deploy.sh). Chỉ container này giữ mật khẩu chủ schema;
+  # backend, nơi nhận yêu cầu từ internet, thì không.
+  migrate:
+    image: ${IMAGE_REGISTRY}/vietedu-backend:${TAG}
+    profiles: [migrate]
+    command: [migrate]
+    logging: *logging
+    environment:
+      MIGRATION_DATABASE_URL: postgres://vietedu_owner:${POSTGRES_PASSWORD}@pgsql:5432/vietedu?sslmode=disable
+      APP_DB_USER: vietedu_server
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      DATABASE_URL: postgres://vietedu_server:${APP_DB_PASSWORD}@pgsql:5432/vietedu?sslmode=disable
+      PUBLIC_URL: https://${SITE_ADDRESS}
+
+  backend:
+    image: ${IMAGE_REGISTRY}/vietedu-backend:${TAG}
+    restart: unless-stopped
+    stop_grace_period: 60s   # dài hơn shutdownTimeout cộng tasksTimeout của backend
+    mem_limit: ${MEM_BACKEND:-1g}
+    logging: *logging
+    depends_on:
+      pgsql:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://vietedu_server:${APP_DB_PASSWORD}@pgsql:5432/vietedu?sslmode=disable
+      PUBLIC_URL: https://${SITE_ADDRESS}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MAIL_PROVIDER: ${MAIL_PROVIDER}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME}
+      MAILJET_API_KEY: ${MAILJET_API_KEY}
+      MAILJET_SECRET_KEY: ${MAILJET_SECRET_KEY}
+
+  # Caddy tự xin và gia hạn chứng chỉ HTTPS cho SITE_ADDRESS. Không đặt thêm proxy phía trước: backend giới hạn
+  # số lần thử theo địa chỉ IP mà Caddy nhìn thấy.
+  web:
+    image: ${IMAGE_REGISTRY}/vietedu-web:${TAG}
+    restart: unless-stopped
+    mem_limit: ${MEM_WEB:-256m}
+    logging: *logging
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    # Cổng 80 giờ chỉ chuyển sang HTTPS, nên hỏi cổng quản trị nội bộ của Caddy. Trang web thật do health-check.sh kiểm tra.
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    ports:
+      # Đổi cổng chỉ để kiểm thử: Caddy cần 80 và 443 để xin chứng chỉ.
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - caddydata:/data
+
+volumes:
+  pgdata:
+  caddydata:

@@ -17,7 +17,7 @@ export default defineConfig({
       head: [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex, nofollow' } }],
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/viettechno/vietedu' }],
       // Slugs are the file names in docs/vi without dots. A new document needs a line here.
-      sidebar: ['index', 'prd-v12', 'thiet-ke-ky-thuat', 'phien-ban'],
+      sidebar: ['index', 'prd-v12', 'thiet-ke-ky-thuat', 'van-hanh', 'phien-ban'],
     }),
   ],
 })

@@ -1,0 +1,14 @@
+# Nối hệ thống thử với kho S3 giả của run.sh.
+services:
+  pgsql:
+    environment:
+      PGBACKREST_REPO1_STORAGE_PORT: "9000"
+      PGBACKREST_REPO1_STORAGE_CA_FILE: /s3-ca/public.crt
+    volumes:
+      - ${S3_CERTS}:/s3-ca:ro
+    networks: [default, s3]
+
+networks:
+  s3:
+    name: ${S3_NETWORK}
+    external: true
