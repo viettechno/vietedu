@@ -22,9 +22,9 @@ const entityCharge = "receivable"
 type charge struct {
 	ID           uuid.UUID
 	studentID    uuid.UUID
-	enrollmentID uuid.UUID
+	enrollmentID uuid.UUID // uuid.Nil for an opening debt
 	packageID    *uuid.UUID
-	kind         string // a method
+	kind         string // a method, or methodOpening
 	month        string // 2027-01, or ""
 	calculation  Calculation
 	dueOn        string
@@ -61,18 +61,18 @@ type chargeFilter struct {
 // readCharges lists charges from the oldest to the latest.
 func readCharges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, filter chargeFilter) ([]charge, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT r.id, r.student_id, r.enrollment_id, r.package_id, r.kind, coalesce(to_char(p.month, 'YYYY-MM'), ''), r.calculation,
+		SELECT r.id, r.student_id, coalesce(r.enrollment_id, $8), r.package_id, r.kind, coalesce(to_char(p.month, 'YYYY-MM'), ''), r.calculation,
 			to_char(r.due_on, 'YYYY-MM-DD'), r.original_amount, r.adjusted_amount, r.recalculated_by, r.agreed_amount, r.declined_amount, r.settled_at IS NOT NULL,
 			(SELECT coalesce(sum(delta), 0)::bigint FROM finance.student_credit_entries c
 				WHERE c.organization_id = r.organization_id AND c.receivable_id = r.id), r.paid_amount
 		FROM finance.receivables r
 		LEFT JOIN finance.billing_periods p ON p.organization_id = r.organization_id AND p.id = r.period_id
-		WHERE r.organization_id = $1 AND r.enrollment_id IS NOT NULL AND ($2::uuid IS NULL OR r.id = $2)
+		WHERE r.organization_id = $1 AND ($2::uuid IS NULL OR r.id = $2)
 		  AND ($3::uuid[] IS NULL OR r.student_id = ANY ($3)) AND ($4::uuid[] IS NULL OR r.enrollment_id = ANY ($4))
 		  AND ($5 = '' OR r.kind = $5) AND ($5 <> 'MONTHLY' OR p.month >= $6)
 		  AND (NOT $7 OR r.status IN ('OPEN', 'PARTIALLY_PAID'))
 		ORDER BY r.created_at, r.due_on, r.id`,
-		orgID, filter.id, filter.students, filter.enrollments, filter.kind, filter.from, filter.open)
+		orgID, filter.id, filter.students, filter.enrollments, filter.kind, filter.from, filter.open, uuid.Nil)
 	if err != nil {
 		return nil, fmt.Errorf("read charges: %w", err)
 	}

@@ -1029,6 +1029,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/opening-debts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /** Nợ cũ đã nhập khi trung tâm chuyển sang */
+        get: operations["listOpeningDebts"];
+        put?: never;
+        /**
+         * Nhập nợ cũ của nhiều em
+         * @description Nhập được hết hoặc không nhập em nào. Mỗi em có một khoản nợ cũ, kèm phiếu thu để nhắc phí. Em đã có rồi thì
+         *     trả tuition_changed, nên gửi hai lần không ghi hai lần; muốn sửa thì điều chỉnh khoản đó.
+         *     Lỗi ở khoản của một em thì field là student_id của em đó.
+         */
+        post: operations["addOpeningDebts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/debts": {
         parameters: {
             query?: never;
@@ -2248,7 +2273,11 @@ export interface components {
         };
         /** @description Đầu vào và kết quả của phép tính, để giải thích số tiền. Trường không dùng cho kiểu tính đó là 0 */
         Calculation: {
-            method: components["schemas"]["TuitionMethod"];
+            /**
+             * @description Như TuitionMethod. OPENING là nợ cũ nhập khi trung tâm chuyển sang
+             * @enum {string}
+             */
+            method: "MONTHLY" | "PACKAGE" | "COURSE" | "OPENING";
             /** @description Phí một tháng, đơn giá một buổi, hoặc phí cả khóa */
             price: number;
             discount_percent: number;
@@ -2275,6 +2304,8 @@ export interface components {
             /** @description Đợt thứ mấy của khóa, từ 1 */
             installment: number;
             installments: number;
+            /** @description Nợ cũ là của khoản gì, có thể rỗng */
+            note: string;
             amount: number;
         };
         ChargeTask: components["schemas"]["StudentName"] & {
@@ -2425,11 +2456,32 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        AddOpeningDebtsRequest: {
+            due_on: components["schemas"]["Date"];
+            debts: {
+                /** Format: uuid */
+                student_id: string;
+                amount: number;
+                /** @description Phụ huynh thấy ghi chú này, có thể rỗng */
+                note: string;
+            }[];
+        };
+        OpeningDebtList: {
+            debts: (components["schemas"]["StudentName"] & {
+                /** Format: uuid */
+                charge_id: string;
+                note: string;
+                /** @description Số tiền sau mọi điều chỉnh */
+                cost: number;
+                /** @description Còn phải đóng */
+                owed: number;
+                due_on: components["schemas"]["Date"];
+            })[];
+        };
         Charge: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            enrollment_id: string;
+            /** @description Rỗng khi là nợ cũ */
             class_name: string;
             /** @description Dạng 2027-01, rỗng khi không phải khoản theo tháng */
             month: string;
@@ -2526,6 +2578,7 @@ export interface components {
             account_holder: string;
         };
         OwedCharge: {
+            /** @description Rỗng khi là nợ cũ */
             class_name: string;
             /** @description Dạng 2027-01, rỗng khi không phải khoản theo tháng */
             month: string;
@@ -4517,6 +4570,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudentTuition"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    listOpeningDebts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Theo tên */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningDebtList"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    addOpeningDebts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddOpeningDebtsRequest"];
+            };
+        };
+        responses: {
+            /** @description Mọi khoản nợ cũ, theo tên */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningDebtList"];
                 };
             };
             400: components["responses"]["E400"];

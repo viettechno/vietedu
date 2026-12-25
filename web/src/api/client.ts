@@ -43,6 +43,8 @@ export type ImportColumn = Schemas['ImportColumn']
 export type ImportRow = Schemas['ImportRow']
 export type ImportPreview = Schemas['ImportPreview']
 export type ImportResult = Schemas['ImportResult']
+export type OpeningDebtList = Schemas['OpeningDebtList']
+export type OpeningDebt = OpeningDebtList['debts'][number]
 export type TuitionMethod = Schemas['TuitionMethod']
 export type TuitionTerms = Schemas['TuitionTerms']
 export type TuitionPolicy = Schemas['TuitionPolicy']
@@ -300,6 +302,10 @@ export const recalculateCharge = (id: string, chargeId: string, body: Body<'reca
   send<StudentTuition>('POST', `${organization(id)}/charges/${chargeId}/recalculation`, body)
 export const adjustCharge = (id: string, chargeId: string, body: Body<'adjustCharge'>) =>
   send<StudentTuition>('POST', `${organization(id)}/charges/${chargeId}/adjustments`, body)
+export const listOpeningDebts = (id: string, signal?: AbortSignal) =>
+  send<OpeningDebtList>('GET', `${organization(id)}/opening-debts`, undefined, signal)
+export const addOpeningDebts = (id: string, body: Body<'addOpeningDebts'>) =>
+  send<OpeningDebtList>('POST', `${organization(id)}/opening-debts`, body)
 export const listDebts = (id: string, overdue: boolean, signal?: AbortSignal) =>
   send<DebtList>('GET', `${organization(id)}/debts${overdue ? '?overdue=true' : ''}`, undefined, signal)
 export const getStudentTuition = (id: string, studentId: string, signal?: AbortSignal) =>

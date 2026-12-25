@@ -1522,6 +1522,8 @@ func TestWhoManagesTuition(t *testing.T) {
 		{http.MethodPost, fmt.Sprintf("/charges/%v/adjustments", charge["id"]), object{"amount": -1, "cost": 1_200_000, "reason": "x"}},
 		{http.MethodGet, "/debts", nil},
 		{http.MethodGet, fmt.Sprintf("/students/%v/tuition", an["id"]), nil},
+		{http.MethodGet, "/opening-debts", nil},
+		{http.MethodPost, "/opening-debts", opening(days(0), oldDebt(an, 1, ""))},
 	}
 
 	for _, role := range []string{"TEACHER", "RECEPTIONIST"} {
@@ -1538,7 +1540,7 @@ func TestWhoManagesTuition(t *testing.T) {
 	}
 
 	// Neither do they find something of another organization in their own.
-	for _, at := range []int{2, 3, 4, 5, 6, 8, 11, 12, 14} {
+	for _, at := range []int{2, 3, 4, 5, 6, 8, 11, 12, 14, 16} {
 		other.refused(http.StatusNotFound, "not_found", requests[at].method, requests[at].path, requests[at].body)
 	}
 

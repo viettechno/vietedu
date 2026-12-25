@@ -45,6 +45,8 @@ type Calculation struct {
 	Installment  int64 `json:"installment"`
 	Installments int64 `json:"installments"`
 
+	Note string `json:"note"` // of an opening debt: what it is for
+
 	Amount int64 `json:"amount"`
 }
 

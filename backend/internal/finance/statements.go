@@ -82,6 +82,10 @@ func (c owedCharge) name() string {
 	name := "Học phí khóa"
 
 	switch {
+	case c.Calculation.Method == methodOpening && c.Calculation.Note != "":
+		return "Nợ cũ (" + c.Calculation.Note + ")"
+	case c.Calculation.Method == methodOpening:
+		return "Nợ cũ"
 	case c.Month != "":
 		year, month, _ := strings.Cut(c.Month, "-")
 		name = "Học phí tháng " + strings.TrimPrefix(month, "0") + "/" + year

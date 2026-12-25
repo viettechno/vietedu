@@ -680,7 +680,11 @@ export interface components {
         };
         /** @description Đầu vào và kết quả của phép tính, để giải thích số tiền. Trường không dùng cho kiểu tính đó là 0 */
         Calculation: {
-            method: components["schemas"]["TuitionMethod"];
+            /**
+             * @description Như TuitionMethod. OPENING là nợ cũ nhập khi trung tâm chuyển sang
+             * @enum {string}
+             */
+            method: "MONTHLY" | "PACKAGE" | "COURSE" | "OPENING";
             /** @description Phí một tháng, đơn giá một buổi, hoặc phí cả khóa */
             price: number;
             discount_percent: number;
@@ -707,6 +711,8 @@ export interface components {
             /** @description Đợt thứ mấy của khóa, từ 1 */
             installment: number;
             installments: number;
+            /** @description Nợ cũ là của khoản gì, có thể rỗng */
+            note: string;
             amount: number;
         };
         /**

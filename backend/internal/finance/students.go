@@ -194,18 +194,17 @@ type chargeAdjustment struct {
 }
 
 type chargeView struct {
-	ID           uuid.UUID          `json:"id"`
-	EnrollmentID uuid.UUID          `json:"enrollment_id"`
-	ClassName    string             `json:"class_name"`
-	Month        string             `json:"month"`
-	Calculation  Calculation        `json:"calculation"`
-	Original     int64              `json:"original"`
-	Cost         int64              `json:"cost"`
-	Paid         int64              `json:"paid"`
-	Owed         int64              `json:"owed"`
-	DueOn        string             `json:"due_on"`
-	Overdue      bool               `json:"overdue"`
-	Adjustments  []chargeAdjustment `json:"adjustments"`
+	ID          uuid.UUID          `json:"id"`
+	ClassName   string             `json:"class_name"`
+	Month       string             `json:"month"`
+	Calculation Calculation        `json:"calculation"`
+	Original    int64              `json:"original"`
+	Cost        int64              `json:"cost"`
+	Paid        int64              `json:"paid"`
+	Owed        int64              `json:"owed"`
+	DueOn       string             `json:"due_on"`
+	Overdue     bool               `json:"overdue"`
+	Adjustments []chargeAdjustment `json:"adjustments"`
 }
 
 type statementView struct {
@@ -343,7 +342,7 @@ func (s *Service) readChargeViews(
 
 	for _, c := range slices.Backward(charges) {
 		view := chargeView{
-			ID: c.ID, EnrollmentID: c.enrollmentID, ClassName: classes[c.enrollmentID], Month: c.month, Calculation: c.calculation,
+			ID: c.ID, ClassName: classes[c.enrollmentID], Month: c.month, Calculation: c.calculation,
 			Original: c.original, Cost: c.cost(), Paid: c.paid - c.credited, Owed: c.owed(), DueOn: c.dueOn,
 			Overdue: c.owed() > 0 && c.dueOn < today, Adjustments: adjustments[c.ID],
 		}
