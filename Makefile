@@ -13,7 +13,7 @@ include make/migrate.mk
 include make/build.mk
 include make/deploy.mk
 
-.PHONY: help run check
+.PHONY: help run run-ops check
 
 .env:
 	cp .env.example .env
@@ -23,6 +23,10 @@ help: ## Liệt kê các lệnh
 
 run: docker-up-pgsql docker-up-mailpit ## Chạy backend ngoài Docker, dùng .env
 	set -a; . ./.env; set +a; cd backend && go run ./cmd/server
+
+run-ops: docker-up-pgsql ## Chạy server của trang quản trị nội bộ ngoài Docker, sau khi make run đã tạo database
+	set -a; . ./.env; set +a; export HTTP_ADDR=127.0.0.1:8093 DATABASE_URL="$$OPS_DATABASE_URL" PUBLIC_URL="$$OPS_URL"; \
+		cd backend && go run ./cmd/server ops
 
 # Chạy lần lượt, kể cả khi gọi make -j: các bước cùng dùng Docker.
 check: ## Mọi kiểm tra mà CI chạy (cần Docker, Go và Node)

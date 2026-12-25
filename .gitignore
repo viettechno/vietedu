@@ -7,5 +7,6 @@ out/
 node_modules/
 /bin/
 dist/
+dist-ops/
 .astro/
 .wrangler/

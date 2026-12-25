@@ -1,3 +1,5 @@
 dist
+dist-ops
 src/api/schema.d.ts
+ops/schema.d.ts
 package-lock.json

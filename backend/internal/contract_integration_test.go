@@ -20,38 +20,37 @@ import (
 	"github.com/viettechno/vietedu/backend/internal/finance"
 	"github.com/viettechno/vietedu/backend/internal/identity"
 	"github.com/viettechno/vietedu/backend/internal/learning"
+	"github.com/viettechno/vietedu/backend/internal/ops"
 	"github.com/viettechno/vietedu/backend/internal/platform/db/pgtest"
 )
 
-// The web app's types come from api/openapi.yaml, so the server and the
-// database must agree with it.
-func TestContract(t *testing.T) {
-	t.Parallel()
-
-	text, err := os.ReadFile("../../api/openapi.yaml")
-	require.NoError(t, err)
-
-	var contract struct {
-		Paths      map[string]map[string]any
-		Components struct {
-			Schemas map[string]struct{ Enum []string }
-		}
+type contract struct {
+	Paths      map[string]map[string]any
+	Components struct {
+		Schemas map[string]struct{ Enum []string }
 	}
+}
 
-	require.NoError(t, yaml.Unmarshal(text, &contract))
+func readContract(t *testing.T, path string) contract {
+	t.Helper()
 
-	logger := slog.New(slog.DiscardHandler)
-	accounts, err := identity.New(t.Context(), identity.Options{Logger: logger})
+	text, err := os.ReadFile(path) //nolint:gosec // G304: the tests name the files.
 	require.NoError(t, err)
 
-	mux := http.NewServeMux()
-	accounts.Register(mux)
-	finance.New(finance.Options{Logger: logger, Accounts: accounts}).Register(mux)
-	learning.New(learning.Options{Logger: logger, Accounts: accounts}).Register(mux)
+	var found contract
+
+	require.NoError(t, yaml.Unmarshal(text, &found))
+
+	return found
+}
+
+// served checks that mux has every operation under /v1 of the contract.
+func (c contract) served(t *testing.T, mux *http.ServeMux) {
+	t.Helper()
 
 	parameter := regexp.MustCompile(`\{\w+\}`)
 
-	for path, operations := range contract.Paths {
+	for path, operations := range c.Paths {
 		if !strings.HasPrefix(path, "/v1/") {
 			continue
 		}
@@ -67,11 +66,47 @@ func TestContract(t *testing.T) {
 			assert.Equal(t, want, pattern)
 		}
 	}
+}
 
-	rows, err := pgtest.StartMigrated(t).Owner(t).Query(t.Context(), `SELECT DISTINCT permission FROM identity.role_permissions`)
+func (c contract) sameValues(t *testing.T, schema string, database *pgx.Conn, sql string) {
+	t.Helper()
+
+	rows, err := database.Query(t.Context(), sql)
 	require.NoError(t, err)
 
 	stored, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	require.NoError(t, err)
-	assert.ElementsMatch(t, contract.Components.Schemas["Permission"].Enum, stored)
+	assert.ElementsMatch(t, c.Components.Schemas[schema].Enum, stored)
+}
+
+// The web app's types come from api/openapi.yaml, and those of VietClass's admin
+// site from api/ops.yaml, so the servers and the database must agree with them.
+func TestContract(t *testing.T) {
+	t.Parallel()
+
+	logger := slog.New(slog.DiscardHandler)
+	accounts, err := identity.New(t.Context(), identity.Options{Logger: logger})
+	require.NoError(t, err)
+
+	money := finance.New(finance.Options{Logger: logger, Accounts: accounts})
+	centers := http.NewServeMux()
+	accounts.Register(centers)
+	money.Register(centers)
+	learning.New(learning.Options{Logger: logger, Accounts: accounts}).Register(centers)
+
+	staff, err := ops.New(t.Context(), ops.Options{Logger: logger, Finance: money, TOTPKey: make([]byte, 32)})
+	require.NoError(t, err)
+
+	internal := http.NewServeMux()
+	staff.Register(internal)
+
+	database := pgtest.StartMigrated(t).Owner(t)
+
+	app := readContract(t, "../../api/openapi.yaml")
+	app.served(t, centers)
+	app.sameValues(t, "Permission", database, `SELECT DISTINCT permission FROM identity.role_permissions`)
+
+	site := readContract(t, "../../api/ops.yaml")
+	site.served(t, internal)
+	site.sameValues(t, "Permission", database, `SELECT code FROM ops.permissions`)
 }
