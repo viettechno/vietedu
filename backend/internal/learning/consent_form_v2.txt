@@ -7,7 +7,7 @@ Dữ liệu được dùng:
 - Của phụ huynh: họ tên, quan hệ với học sinh, số điện thoại hoặc email.
 Chúng tôi không thu ảnh, vị trí, thông tin sức khỏe hay giấy tờ tùy thân.
 
-Ai được dùng: nhân viên và giáo viên của nơi dạy, theo phần việc của từng người. Dữ liệu được lưu trên phần mềm quản lý lớp học VietEdu, đơn vị xử lý dữ liệu thay cho nơi dạy. Dữ liệu không được bán hay dùng để quảng cáo.
+Ai được dùng: nhân viên và giáo viên của nơi dạy, theo phần việc của từng người. Dữ liệu được lưu trên phần mềm quản lý lớp học Viettechno Edu, đơn vị xử lý dữ liệu thay cho nơi dạy. Dữ liệu không được bán hay dùng để quảng cáo.
 
 Thời gian lưu: trong thời gian học sinh theo học và thời hạn lưu chứng từ theo quy định pháp luật.
 

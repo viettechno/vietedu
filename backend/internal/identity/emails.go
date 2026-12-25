@@ -9,8 +9,8 @@ import (
 // None of these emails repeats a name from the account: anyone can register
 // someone else's address, and would choose the text we send there.
 
-// The product's name is not final; the web app shows the same one.
-const product = "VietEdu"
+// The web app shows the same name (web/src/product.ts).
+const product = "Viettechno Edu"
 
 var roleNames = map[Role]string{
 	Admin: "Quản trị", Accountant: "Kế toán", Receptionist: "Lễ tân", Teacher: "Giáo viên", Academic: "Quản lý học thuật",

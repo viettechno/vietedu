@@ -1,4 +1,4 @@
-# VietEdu
+# Viettechno Edu
 
 Phần mềm quản lý lớp, điểm danh và học phí cho giáo viên và trung tâm tại Việt Nam.
 

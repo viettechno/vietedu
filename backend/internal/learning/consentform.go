@@ -13,10 +13,10 @@ const (
 	consentPurpose = "TUITION_AND_CLASSES"
 	// Raise it with every change to the text: a consent refers to the exact
 	// text that the parent agreed to, kept in the organization's consent_forms.
-	consentFormVersion = 1
+	consentFormVersion = 2
 )
 
-//go:embed consent_form_v1.txt
+//go:embed consent_form_v2.txt
 var consentFormBody string
 
 type consentForm struct {

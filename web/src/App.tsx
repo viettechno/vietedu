@@ -32,6 +32,7 @@ import { StudentsPage } from './pages/StudentsPage'
 import { StudentTuitionPage } from './pages/StudentTuitionPage'
 import { TuitionMonthPage } from './pages/TuitionMonthPage'
 import { TuitionPage } from './pages/TuitionPage'
+import { productName } from './product'
 import { Loading, LoadError } from './ui'
 
 export function App() {
@@ -96,7 +97,7 @@ function Header() {
   return (
     <header className="flex items-center justify-between bg-brand px-4 pt-[env(safe-area-inset-top)] text-white">
       <Link to="/" className="inline-flex min-h-14 items-center text-lg font-semibold">
-        VietEdu
+        {productName}
       </Link>
       {me.data && (
         <button

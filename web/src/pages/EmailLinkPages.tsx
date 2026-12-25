@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { forgotPassword, resetPassword, verifyEmail } from '../api/client'
 import { useMe, useRefreshMe } from '../api/session'
 import { onSubmit } from '../lib/forms'
+import { productName } from '../product'
 import { Button, ErrorNote, Field, LinkButton, Loading, LoadError, Notice, Page, TextLink } from '../ui'
 
 export function ForgotPasswordPage() {
@@ -93,7 +94,7 @@ export function VerifyEmailPage() {
         <>
           <Notice>Email của bạn đã được xác minh.</Notice>
           <LinkButton to="/" className="w-full">
-            Vào VietEdu
+            Vào {productName}
           </LinkButton>
         </>
       ) : (

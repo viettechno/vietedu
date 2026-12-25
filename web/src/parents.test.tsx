@@ -281,6 +281,6 @@ test('someone who accepted in another tab is not sent away', async () => {
   })
   open('/')
   await screen.findByRole('heading', { name: 'Bạn dạy theo cách nào?' })
-  fireEvent.click(screen.getByRole('link', { name: 'VietEdu' }))
+  fireEvent.click(screen.getByRole('link', { name: 'Viettechno Edu' }))
   expect(await screen.findByRole('link', { name: /Nguyễn An/ })).toBeInTheDocument()
 })

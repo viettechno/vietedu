@@ -240,7 +240,7 @@ func (p *person) consent(student object, decision string) {
 	p.app.t.Helper()
 	p.must(http.StatusCreated, http.MethodPost, fmt.Sprintf("%s/students/%v/consents", p.org, student["id"]), object{
 		"guardian_id": items(student["guardians"])[0]["id"], "decision": decision, "method": "PAPER", "decided_on": days(0),
-		"evidence_note": "Tủ hồ sơ", "form_version": 1,
+		"evidence_note": "Tủ hồ sơ", "form_version": 2,
 	})
 }
 

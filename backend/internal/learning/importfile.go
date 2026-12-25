@@ -92,7 +92,7 @@ var importColumns = []importColumn{
 	{
 		field: fieldConsent, title: "Phụ huynh đã đồng ý", required: true, width: 22,
 		aliases: []string{"dong y", "da dong y", "phu huynh dong y"}, choices: []string{answerYes, answerNotYet},
-		guide: "Bắt buộc. Chỉ ghi Có khi phụ huynh đã trả lời đồng ý theo mẫu xin đồng ý trong VietEdu. " +
+		guide: "Bắt buộc. Chỉ ghi Có khi phụ huynh đã trả lời đồng ý theo mẫu xin đồng ý trong Viettechno Edu. " +
 			"Ghi Chưa thì học sinh vẫn được nhập và có nhắc xin đồng ý.", example: answerYes,
 	},
 	{

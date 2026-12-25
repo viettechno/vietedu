@@ -1,3 +1,4 @@
+import { productName } from '../product'
 import { ApiError, type ErrorCode } from './client'
 
 // A Record, so that a code added to openapi.yaml does not compile until it has a sentence here.
@@ -10,7 +11,7 @@ const messages: Record<ErrorCode, string> = {
   unauthenticated: 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.',
   wrong_credentials: 'Email hoặc mật khẩu chưa đúng.',
   forbidden: 'Bạn không có quyền làm việc này.',
-  organization_suspended: 'Nơi này đang bị tạm khóa. Hãy liên hệ VietEdu.',
+  organization_suspended: `Nơi này đang bị tạm khóa. Hãy liên hệ ${productName}.`,
   not_found: 'Không tìm thấy, hoặc bạn không còn quyền xem.',
   link_invalid: 'Link đã hết hạn hoặc đã được dùng.',
   email_taken: 'Email này đã có tài khoản. Hãy đăng nhập.',
@@ -19,7 +20,7 @@ const messages: Record<ErrorCode, string> = {
   wrong_account: 'Link này dành cho tài khoản khác. Hãy đăng xuất rồi đăng nhập đúng tài khoản.',
   conflict: 'Không đổi được ở trạng thái hiện tại.',
   too_many_attempts: 'Bạn đã thử quá nhiều lần. Đợi một lúc rồi thử lại.',
-  email_unavailable: 'Hệ thống chưa gửi được email. Hãy liên hệ VietEdu để được giúp.',
+  email_unavailable: `Hệ thống chưa gửi được email. Hãy liên hệ ${productName} để được giúp.`,
   invalid_phone: 'Số điện thoại chưa đúng, ví dụ đúng: 0912345678.',
   invalid_date: 'Ngày chưa đúng, hoặc nằm ngoài khoảng cho phép.',
   invalid_choice: 'Chỉ nhận các lựa chọn có trong file mẫu.',

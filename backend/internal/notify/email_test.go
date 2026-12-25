@@ -77,7 +77,7 @@ func TestSMTP(t *testing.T) {
 	t.Parallel()
 
 	addr, received := server(t, false)
-	mailer := notify.SMTP{Addr: addr, From: mail.Address{Name: "VietEdu", Address: "no-reply@example.test"}}
+	mailer := notify.SMTP{Addr: addr, From: mail.Address{Name: "Viettechno Edu", Address: "no-reply@example.test"}}
 	require.NoError(t, mailer.Send(t.Context(), notify.Email{
 		To: "nguoi@example.test", Subject: "Lời mời\r\nBcc: x@example.test", Text: "Chào bạn\n",
 	}))
