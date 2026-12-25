@@ -21,7 +21,7 @@ func mailjet(t *testing.T, handler http.HandlerFunc) notify.Mailjet {
 
 	return notify.Mailjet{
 		APIKey: "key", SecretKey: "secret", Endpoint: api.URL,
-		From: mail.Address{Name: "VietEdu", Address: "no-reply@example.test"},
+		From: mail.Address{Name: "Viettechno Edu", Address: "no-reply@example.test"},
 	}
 }
 
@@ -37,7 +37,7 @@ func TestMailjet(t *testing.T) {
 		body, err := io.ReadAll(r.Body)
 		assert.NoError(t, err)
 		assert.JSONEq(t, `{"Messages":[{
-			"From":{"Email":"no-reply@example.test","Name":"VietEdu"},
+			"From":{"Email":"no-reply@example.test","Name":"Viettechno Edu"},
 			"To":[{"Email":"nguoi@example.test"}],
 			"Subject":"Lời mời","TextPart":"Chào bạn",
 			"TrackOpens":"disabled","TrackClicks":"disabled"

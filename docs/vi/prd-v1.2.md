@@ -8,6 +8,8 @@ sidebar:
 
 Bản chép ngày 24/12/2026 từ [Claude Docs](https://claude.ai/artifact/XWEj5DE7SkmatLorTJNBFv).
 
+Ngày 25/12/2026 Akagi chốt tên sản phẩm là **Viettechno Edu**, thuộc thương hiệu Viettechno, ở `edu.viettechno.com`. VietClass trong các tài liệu thiết kế là tên làm việc cũ của sản phẩm này.
+
 VietClass giúp trung tâm nhỏ và giáo viên tự do chốt học phí cuối tháng nhanh và đúng, từ lịch học và điểm danh đến thu tiền.
 
 ## 1. Quyết định

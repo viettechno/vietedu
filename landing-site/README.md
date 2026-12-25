@@ -1,6 +1,6 @@
 # Trang giới thiệu sản phẩm
 
-Một trang cho chủ trung tâm nhỏ và giáo viên tự do (Astro). **Chưa đăng lên mạng**: tên và giá chưa chốt.
+Một trang cho chủ trung tâm nhỏ và giáo viên tự do (Astro). **Chưa đăng lên mạng**: giá và cách đăng ký dùng thử chưa chốt.
 
 ```sh
 make run-landing                   # xem ở http://localhost:4321
@@ -11,8 +11,8 @@ make lint-landing build-landing    # kiểm tra và build, báo lỗi nếu có 
 
 Mọi thứ cần đổi nằm ở `src/product.mjs`:
 
-- `name`: tên sản phẩm. Không viết tên này ở chỗ khác trong `src`, `make lint-landing` sẽ báo lỗi. Ứng dụng (`web`, email của backend) và trang hướng dẫn đang ghi VietEdu, nên khi chốt tên phải đổi cả ở đó trước khi đăng trang này.
-- `site`: địa chỉ của trang, khi có tên miền.
+- `name`: tên sản phẩm. Không viết tên này ở chỗ khác trong `src`, `make lint-landing` sẽ báo lỗi. Đổi tên thì đổi cả ở `web/src/product.ts`, `help-site/src/product.mjs` và `backend/internal/identity/emails.go`.
+- `site`: địa chỉ của trang. Tên miền phải được gắn vào project Cloudflare trước khi đăng.
 - `signupUrl`: địa chỉ đăng ký dùng thử. Để `null` thì trang không có nút đăng ký và ghi là chưa mở.
 - `indexed`: đang là `false` nên Google không liệt kê trang.
 

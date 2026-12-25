@@ -398,7 +398,7 @@ func TestGuardians(t *testing.T) {
 func consent(student object, decision, on string) object {
 	return object{
 		"guardian_id": firstGuardian(student)["id"], "decision": decision, "method": "PAPER", "decided_on": on,
-		"evidence_note": "Tủ hồ sơ", "form_version": 1,
+		"evidence_note": "Tủ hồ sơ", "form_version": 2,
 	}
 }
 

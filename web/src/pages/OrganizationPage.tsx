@@ -2,6 +2,7 @@ import { Outlet, useParams } from 'react-router-dom'
 import { useMe } from '../api/session'
 import { useOrganization } from '../lib/organization'
 import { kindNames, roleNames } from '../lib/roles'
+import { productName } from '../product'
 import { LinkButton, Page, TextLink } from '../ui'
 import { DroppedNotice } from '../ui/makeups'
 
@@ -15,7 +16,7 @@ export function OrganizationLayout() {
       <Page title={membership ? membership.organization_name : 'Không mở được'}>
         <p>
           {membership
-            ? 'Nơi này đang bị tạm khóa. Hãy liên hệ VietEdu.'
+            ? `Nơi này đang bị tạm khóa. Hãy liên hệ ${productName}.`
             : 'Không tìm thấy nơi này, hoặc bạn không còn làm việc ở đây.'}
         </p>
         <TextLink to="/">Về trang chủ</TextLink>

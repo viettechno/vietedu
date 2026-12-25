@@ -326,7 +326,12 @@ async function markLesson(lesson, except = {}) {
 }
 const past = (of) => lessonsOf(of).filter((one) => one.date < today)
 const missed = past(toan6a).at(-1)
-for (const lesson of past(toan6a)) await markLesson(lesson, lesson === missed ? { 'Phạm Thảo Chi': 'EXCUSED' } : {})
+// Left unmarked, so that closing the month always has something to warn about, whatever the time of day.
+const forgotten = past(toan6a)
+  .filter((one) => one.date >= `${month}-01`)
+  .at(-4)
+for (const lesson of past(toan6a).filter((one) => one !== forgotten))
+  await markLesson(lesson, lesson === missed ? { 'Phạm Thảo Chi': 'EXCUSED' } : {})
 for (const lesson of past(toan6b).slice(-10)) await markLesson(lesson)
 for (const lesson of past(luyen)) await markLesson(lesson)
 {

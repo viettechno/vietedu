@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: VietEdu API
+  title: Viettechno Edu API
   version: 0.1.0
   description: >
     Hợp đồng API, viết trước khi viết code. API nghiệp vụ nằm dưới /v1.

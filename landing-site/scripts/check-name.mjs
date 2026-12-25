@@ -1,4 +1,4 @@
-// The product name is not final: it may only be written in src/product.mjs.
+// The product name may only be written in src/product.mjs, so that it is changed in one place.
 import { globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { product } from '../src/product.mjs'
