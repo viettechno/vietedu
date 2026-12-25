@@ -311,9 +311,18 @@ func (s *Service) readStudent(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUI
 		return view, err
 	}
 
-	view.Statements, err = readStatements(ctx, tx, orgID, id, view.Charges)
+	view.Statements, err = readStatements(ctx, tx, orgID, id, owedOf(view.Charges))
 
 	return view, err
+}
+
+func owedOf(charges []chargeView) map[uuid.UUID]int64 {
+	owed := make(map[uuid.UUID]int64, len(charges))
+	for _, c := range charges {
+		owed[c.ID] = c.Owed
+	}
+
+	return owed
 }
 
 func (s *Service) readChargeViews(
@@ -348,33 +357,18 @@ func (s *Service) readChargeViews(
 	return views, nil
 }
 
+// foundAdjustment is a chargeAdjustment without the name of who made it.
+type foundAdjustment struct {
+	charge, by uuid.UUID
+	chargeAdjustment
+}
+
 // readAdjustments returns what changed the cost of each charge, the oldest first.
 // What was given back after it was paid is among the credit of the student.
 func readAdjustments(ctx context.Context, tx pgx.Tx, orgID, student uuid.UUID) (map[uuid.UUID][]chargeAdjustment, error) {
-	rows, err := tx.Query(ctx, `
-		SELECT a.receivable_id, a.amount, a.reason, a.approved_by, a.created_at FROM finance.adjustments a
-		JOIN finance.receivables r ON r.organization_id = a.organization_id AND r.id = a.receivable_id
-		WHERE a.organization_id = $1 AND r.student_id = $2
-		UNION ALL
-		SELECT receivable_id, -delta, reason, created_by, created_at FROM finance.student_credit_entries
-		WHERE organization_id = $1 AND student_id = $2 AND receivable_id IS NOT NULL
-		ORDER BY 5`, orgID, student)
+	list, err := listAdjustments(ctx, tx, orgID, student)
 	if err != nil {
-		return nil, fmt.Errorf("read adjustments: %w", err)
-	}
-
-	type found struct {
-		charge, by uuid.UUID
-		chargeAdjustment
-	}
-
-	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (found, error) {
-		var one found
-
-		return one, row.Scan(&one.charge, &one.Amount, &one.Reason, &one.by, &one.At)
-	})
-	if err != nil {
-		return nil, fmt.Errorf("read adjustments: %w", err)
+		return nil, err
 	}
 
 	users := make([]uuid.UUID, len(list))
@@ -397,12 +391,34 @@ func readAdjustments(ctx context.Context, tx pgx.Tx, orgID, student uuid.UUID) (
 	return adjustments, nil
 }
 
-func readStatements(ctx context.Context, tx pgx.Tx, orgID, student uuid.UUID, charges []chargeView) ([]statementView, error) {
-	owed := map[uuid.UUID]int64{}
-	for _, c := range charges {
-		owed[c.ID] = c.Owed
+func listAdjustments(ctx context.Context, tx pgx.Tx, orgID, student uuid.UUID) ([]foundAdjustment, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT a.receivable_id, a.amount, a.reason, a.approved_by, a.created_at FROM finance.adjustments a
+		JOIN finance.receivables r ON r.organization_id = a.organization_id AND r.id = a.receivable_id
+		WHERE a.organization_id = $1 AND r.student_id = $2
+		UNION ALL
+		SELECT receivable_id, -delta, reason, created_by, created_at FROM finance.student_credit_entries
+		WHERE organization_id = $1 AND student_id = $2 AND receivable_id IS NOT NULL
+		ORDER BY 5`, orgID, student)
+	if err != nil {
+		return nil, fmt.Errorf("read adjustments: %w", err)
 	}
 
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (foundAdjustment, error) {
+		var one foundAdjustment
+
+		return one, row.Scan(&one.charge, &one.Amount, &one.Reason, &one.by, &one.At)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read adjustments: %w", err)
+	}
+
+	return list, nil
+}
+
+// readStatements lists the statements of a student, the latest first. owed is
+// what is still to be paid of each charge.
+func readStatements(ctx context.Context, tx pgx.Tx, orgID, student uuid.UUID, owed map[uuid.UUID]int64) ([]statementView, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT s.id, s.ref_code, to_char(s.issued_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD'), to_char(s.due_on, 'YYYY-MM-DD'),
 			sum(i.amount_at_issue)::bigint, array_agg(i.receivable_id ORDER BY i.receivable_id)

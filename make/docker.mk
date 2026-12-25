@@ -5,13 +5,14 @@ SMOKE_BACKEND_PORT  ?= 18090
 SMOKE_POSTGRES_PORT ?= 15442
 SMOKE_WEB_PORT      ?= 18091
 SMOKE_MAILPIT_PORT  ?= 18092
+SMOKE_OPS_WEB_PORT  ?= 18094
 SMOKE_SMTP_PORT     ?= 11092
 SMOKE_COMPOSE := BACKEND_PORT=$(SMOKE_BACKEND_PORT) POSTGRES_PORT=$(SMOKE_POSTGRES_PORT) WEB_PORT=$(SMOKE_WEB_PORT) \
-	MAILPIT_PORT=$(SMOKE_MAILPIT_PORT) SMTP_PORT=$(SMOKE_SMTP_PORT) $(DOCKER_COMPOSE) -p vietedu-smoke --env-file .env.example
+	OPS_WEB_PORT=$(SMOKE_OPS_WEB_PORT) MAILPIT_PORT=$(SMOKE_MAILPIT_PORT) SMTP_PORT=$(SMOKE_SMTP_PORT) $(DOCKER_COMPOSE) -p vietedu-smoke --env-file .env.example
 
 .PHONY: docker-up docker-down docker-clean docker-ps docker-logs-web \
 	docker-up-pgsql docker-up-mailpit docker-logs-pgsql docker-shell-pgsql \
-	docker-up-backend docker-down-backend docker-logs-backend docker-build-backend smoke
+	docker-up-backend docker-down-backend docker-logs-backend docker-build-backend create-admin smoke
 
 docker-up: .env ## Chạy PostgreSQL, backend, web và hộp thư giả
 	$(DOCKER_COMPOSE) up -d --build --wait
@@ -52,8 +53,14 @@ docker-build-backend: .env ## Build image backend
 docker-logs-web: .env ## Theo dõi log web
 	$(DOCKER_COMPOSE) logs -f web
 
+create-admin: .env ## Tạo quản trị viên nội bộ và in link thiết lập, ví dụ EMAIL=an@example.test NAME="An"
+	@test -n "$(EMAIL)" && test -n "$(NAME)" || { echo 'Cách dùng: make create-admin EMAIL=<email> NAME="<tên>"'; exit 1; }
+	$(DOCKER_COMPOSE) exec backend /app/server create-admin "$(EMAIL)" "$(NAME)"
+
 smoke: ## Build image, chạy thử cả hệ thống trên database trống rồi xóa
 	@trap '$(SMOKE_COMPOSE) down -v --rmi local' EXIT; \
 	$(SMOKE_COMPOSE) up -d --build --wait \
 		&& curl --fail --silent --show-error http://127.0.0.1:$(SMOKE_WEB_PORT)/ http://127.0.0.1:$(SMOKE_WEB_PORT)/readyz \
+			http://127.0.0.1:$(SMOKE_OPS_WEB_PORT)/ http://127.0.0.1:$(SMOKE_OPS_WEB_PORT)/readyz \
+		&& $(SMOKE_COMPOSE) exec -T backend /app/server create-admin quan-tri@example.test 'Quản trị' >/dev/null \
 		|| { $(SMOKE_COMPOSE) logs; exit 1; }

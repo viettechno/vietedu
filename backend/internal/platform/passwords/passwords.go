@@ -1,4 +1,6 @@
-package identity
+// Package passwords checks, hashes and compares passwords, for people of the
+// centers and for VietClass's own staff alike.
+package passwords
 
 import (
 	"context"
@@ -28,18 +30,22 @@ const (
 	argonKey     = 32
 	argonSalt    = 16
 
-	minPassword = 8
-	maxPassword = 128
-	// Well above maxPassword accented letters typed with separate tone marks.
-	maxPasswordBytes = 2 << 10
+	minLength = 8
+	maxLength = 128
+	// MaxBytes is well above maxLength accented letters typed with separate tone
+	// marks. Refuse longer input before hashing it.
+	MaxBytes = 2 << 10
+
+	field = "password"
 )
 
 var (
-	errWeakPassword = &httpapi.Error{Status: http.StatusBadRequest, Code: "weak_password", Field: fieldPassword}
-	errPasswordHash = errors.New("stored password hash is malformed")
+	// ErrWeak refuses a password that is easy to guess.
+	ErrWeak      = &httpapi.Error{Status: http.StatusBadRequest, Code: "weak_password", Field: field}
+	errMalformed = errors.New("stored password hash is malformed")
 )
 
-// commonPasswords are the first guesses of anyone, at least minPassword long.
+// commonPasswords are the first guesses of anyone, at least minLength long.
 var commonPasswords = []string{
 	"12345678", "123456789", "1234567890", "87654321", "987654321", "123123123", "12341234", "11223344",
 	"1q2w3e4r", "1qaz2wsx", "qwertyuiop", "qwerty123", "qwer1234", "asdfghjkl", "abcd1234", "abc12345", "abc123456",
@@ -51,32 +57,34 @@ var commonPasswords = []string{
 // it whole, others as a letter followed by its marks.
 func normalize(password string) string { return norm.NFC.String(password) }
 
-func checkPassword(password string) error {
+// Check refuses a password that is missing, too long or easy to guess.
+func Check(password string) error {
 	password = normalize(password)
 	length := utf8.RuneCountInString(password)
 
 	switch {
 	case password == "":
-		return httpapi.ErrRequired.On(fieldPassword)
-	case length > maxPassword:
-		return httpapi.ErrTooLong.On(fieldPassword)
-	case length < minPassword, slices.Contains(commonPasswords, strings.ToLower(password)),
+		return httpapi.ErrRequired.On(field)
+	case length > maxLength:
+		return httpapi.ErrTooLong.On(field)
+	case length < minLength, slices.Contains(commonPasswords, strings.ToLower(password)),
 		strings.Count(password, password[:1]) == len(password):
-		return errWeakPassword
+		return ErrWeak
 	default:
 		return nil
 	}
 }
 
-// hasher runs argon2id. Each run takes 19 MiB, so only as many run at once as
+// Hasher runs argon2id. Each run takes 19 MiB, so only as many run at once as
 // there are processors; the rest wait instead of exhausting the server's memory.
-type hasher struct {
+type Hasher struct {
 	slots chan struct{}
 }
 
-func newHasher() hasher { return hasher{slots: make(chan struct{}, runtime.GOMAXPROCS(0))} }
+// NewHasher returns a hasher. A server needs one, shared by all requests.
+func NewHasher() Hasher { return Hasher{slots: make(chan struct{}, runtime.GOMAXPROCS(0))} }
 
-func (h hasher) derive(ctx context.Context, password string, salt []byte, memory, iterations uint32, threads uint8) ([]byte, error) {
+func (h Hasher) derive(ctx context.Context, password string, salt []byte, memory, iterations uint32, threads uint8) ([]byte, error) {
 	select {
 	case h.slots <- struct{}{}:
 	case <-ctx.Done():
@@ -88,7 +96,8 @@ func (h hasher) derive(ctx context.Context, password string, salt []byte, memory
 	return argon2.IDKey([]byte(normalize(password)), salt, iterations, memory, threads, argonKey), nil
 }
 
-func (h hasher) hash(ctx context.Context, password string) (string, error) {
+// Hash returns what to store of password.
+func (h Hasher) Hash(ctx context.Context, password string) (string, error) {
 	salt := make([]byte, argonSalt)
 	_, _ = rand.Read(salt) // Never fails: crypto/rand aborts the program instead.
 
@@ -103,7 +112,8 @@ func (h hasher) hash(ctx context.Context, password string) (string, error) {
 		argon2.Version, argonMemory, argonTime, argonThreads, encode(salt), encode(key)), nil
 }
 
-func (h hasher) matches(ctx context.Context, password, stored string) (bool, error) {
+// Matches reports whether password is the one that stored came from.
+func (h Hasher) Matches(ctx context.Context, password, stored string) (bool, error) {
 	var (
 		memory, iterations uint32
 		threads            uint8
@@ -111,18 +121,18 @@ func (h hasher) matches(ctx context.Context, password, stored string) (bool, err
 
 	parts := strings.Split(stored, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" || parts[2] != fmt.Sprintf("v=%d", argon2.Version) {
-		return false, errPasswordHash
+		return false, errMalformed
 	}
 
 	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &iterations, &threads); err != nil {
-		return false, errPasswordHash
+		return false, errMalformed
 	}
 
 	salt, saltErr := base64.RawStdEncoding.DecodeString(parts[4])
 	want, keyErr := base64.RawStdEncoding.DecodeString(parts[5])
 
 	if saltErr != nil || keyErr != nil {
-		return false, errPasswordHash
+		return false, errMalformed
 	}
 
 	got, err := h.derive(ctx, password, salt, memory, iterations, threads)

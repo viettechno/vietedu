@@ -139,6 +139,65 @@ func TestEnsureAppLogin(t *testing.T) {
 	require.ErrorIs(t, db.EnsureAppLogin(ctx, deployer, "app", "mật khẩu"), db.ErrPasswordCharacters)
 }
 
+// The servers for centers and for VietClass's staff must not swap logins.
+func TestLoginsAreApart(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	pg := pgtest.StartMigrated(t)
+	require.NoError(t, db.EnsureAppLogin(ctx, pg.OwnerURL(), "app", "x"))
+	require.NoError(t, db.EnsureOpsLogin(ctx, pg.OwnerURL(), "ops", "x"))
+	require.ErrorIs(t, db.EnsureOpsLogin(ctx, pg.OwnerURL(), "app", "x"), db.ErrUnsafeLogin)
+	require.ErrorIs(t, db.EnsureAppLogin(ctx, pg.OwnerURL(), "ops", "x"), db.ErrUnsafeLogin)
+
+	for _, test := range []struct {
+		open  func(context.Context, string) (*db.DB, error)
+		login string
+		safe  bool
+	}{
+		{db.Open, "app", true},
+		{db.Open, "ops", false},
+		{db.OpenOps, "ops", true},
+		{db.OpenOps, "app", false},
+		{db.OpenOps, "postgres", false},
+	} {
+		password := "x"
+		if test.login == "postgres" {
+			password = "postgres"
+		}
+
+		database, err := test.open(ctx, pg.URL(test.login, password))
+		require.NoError(t, err)
+
+		if test.safe {
+			require.NoError(t, database.Ping(ctx), test.login)
+		} else {
+			require.ErrorIs(t, database.Ping(ctx), db.ErrUnsafeLogin, test.login)
+		}
+
+		database.Close()
+	}
+}
+
+// A connection goes back to the pool without the staff it worked for.
+func TestStaffScope(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	internal := pgtest.StartMigrated(t).Ops(t)
+	staff := uuid.New()
+
+	var current *uuid.UUID
+
+	read := func(tx pgx.Tx) error { return tx.QueryRow(ctx, `SELECT ops.current_staff()`).Scan(&current) }
+
+	require.NoError(t, internal.InStaff(ctx, staff, read))
+	assert.Equal(t, &staff, current)
+	require.NoError(t, internal.Unscoped(ctx, read))
+	assert.Nil(t, current)
+	require.ErrorIs(t, internal.InStaff(ctx, uuid.Nil, read), db.ErrNoScope)
+}
+
 // The server must not serve requests with a login that skips the isolation.
 func TestOpenRefusesUnsafeLogin(t *testing.T) {
 	t.Parallel()

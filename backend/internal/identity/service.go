@@ -15,6 +15,7 @@ import (
 	"github.com/viettechno/vietedu/backend/internal/notify"
 	"github.com/viettechno/vietedu/backend/internal/platform/db"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+	"github.com/viettechno/vietedu/backend/internal/platform/passwords"
 	"github.com/viettechno/vietedu/backend/internal/platform/ratelimit"
 )
 
@@ -48,7 +49,7 @@ type Options struct {
 type Service struct {
 	Options
 
-	hasher hasher
+	hasher passwords.Hasher
 	// decoy is checked when an email has no account, so that the answer takes as
 	// long as for a wrong password.
 	decoy  string
@@ -73,7 +74,7 @@ func New(ctx context.Context, options Options) (*Service, error) {
 		return ratelimit.New(attempts, window, options.Now)
 	}
 
-	service := &Service{Options: options, hasher: newHasher(), limits: limits{
+	service := &Service{Options: options, hasher: passwords.NewHasher(), limits: limits{
 		login: limit(10, 15*time.Minute),
 		// A whole center, or many phones behind one mobile network, share an IP.
 		loginByIP: limit(200, 15*time.Minute),
@@ -87,7 +88,7 @@ func New(ctx context.Context, options Options) (*Service, error) {
 		invitations:   limit(50, time.Hour),
 	}}
 
-	decoy, err := service.hasher.hash(ctx, rand.Text())
+	decoy, err := service.hasher.Hash(ctx, rand.Text())
 	if err != nil {
 		return nil, err
 	}
@@ -149,8 +150,8 @@ func (s *Service) send(ctx context.Context, email notify.Email) error {
 	return err
 }
 
-// newToken returns a secret for a cookie or a link, and the hash to store.
-func newToken() (string, []byte) {
+// NewToken returns a secret for a cookie or a link, and the hash to store.
+func NewToken() (string, []byte) {
 	secret := make([]byte, sha256.Size)
 	_, _ = rand.Read(secret) // Never fails: crypto/rand aborts the program instead.
 	token := base64.RawURLEncoding.EncodeToString(secret)
@@ -172,7 +173,7 @@ func (s *Service) link(path, token string) string { return s.PublicURL + path + 
 // NewLink returns a secret link to a page of the web app, and the hash of its
 // token to store. HashToken finds it again.
 func (s *Service) NewLink(path string) (string, []byte) {
-	token, hash := newToken()
+	token, hash := NewToken()
 
 	return s.link(path, token), hash
 }

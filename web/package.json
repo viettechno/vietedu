@@ -7,14 +7,15 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev:ops": "vite --config vite.ops.config.ts",
+    "build": "tsc -b && vite build && vite build --config vite.ops.config.ts",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "generate:api": "openapi-typescript ../api/openapi.yaml -o src/api/schema.d.ts",
-    "check:api": "npm run generate:api -- --check"
+    "generate:api": "openapi-typescript ../api/openapi.yaml -o src/api/schema.d.ts && openapi-typescript ../api/ops.yaml -o ops/schema.d.ts",
+    "check:api": "openapi-typescript ../api/openapi.yaml -o src/api/schema.d.ts --check && openapi-typescript ../api/ops.yaml -o ops/schema.d.ts --check"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

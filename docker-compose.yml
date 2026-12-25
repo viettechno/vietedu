@@ -34,6 +34,10 @@ services:
       APP_DB_USER: ${APP_DB_USER}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
       DATABASE_URL: postgres://${APP_DB_USER}:${APP_DB_PASSWORD}@pgsql:5432/${POSTGRES_DB}?sslmode=disable
+      # Tài khoản database và địa chỉ của trang quản trị nội bộ, để tạo tài khoản đó và link cho quản trị viên đầu tiên
+      OPS_DB_USER: ${OPS_DB_USER:?chép các biến OPS_ và STAFF_ từ .env.example sang .env}
+      OPS_DB_PASSWORD: ${OPS_DB_PASSWORD}
+      OPS_URL: http://127.0.0.1:${OPS_WEB_PORT:-8094}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       PUBLIC_URL: http://127.0.0.1:${WEB_PORT:-8091}
       MAIL_PROVIDER: smtp
@@ -44,6 +48,21 @@ services:
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8090}:8080"
 
+  # Server của trang quản trị nội bộ: cùng chương trình, nhưng tiến trình và tài khoản database riêng.
+  ops:
+    build: ./backend
+    command: ["ops"]
+    restart: unless-stopped
+    stop_grace_period: 60s
+    depends_on:
+      backend:
+        condition: service_healthy   # backend chạy migration và tạo tài khoản database
+    environment:
+      DATABASE_URL: postgres://${OPS_DB_USER}:${OPS_DB_PASSWORD}@pgsql:5432/${POSTGRES_DB}?sslmode=disable
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      PUBLIC_URL: http://127.0.0.1:${OPS_WEB_PORT:-8094}
+      STAFF_TOTP_KEY: ${STAFF_TOTP_KEY}
+
   web:
     build: ./web
     restart: unless-stopped
@@ -52,6 +71,7 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:${WEB_PORT:-8091}:80"
+      - "127.0.0.1:${OPS_WEB_PORT:-8094}:81"   # trang quản trị nội bộ
 
   # Hộp thư giả: giữ lại mọi email backend gửi, không gửi ra ngoài. Mở http://127.0.0.1:8092 để xem.
   mailpit:

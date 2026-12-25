@@ -276,7 +276,7 @@ func (s *Service) invite(ctx context.Context, user User, orgID uuid.UUID, reques
 		return createdInvitation{}, httpapi.ErrTooManyAttempts
 	}
 
-	token, hash := newToken()
+	token, hash := NewToken()
 	created := invitation{ID: uuid.New(), Email: email, Role: request.Role, ExpiresAt: s.Now().Add(invitationLife).UTC()}
 
 	var organization string
