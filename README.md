@@ -58,10 +58,7 @@ Máy dev luôn dùng `MAIL_PROVIDER=smtp` với hộp thư giả. Trên máy ch�
 
 Trang này là một tiến trình riêng (`server ops`), dùng tài khoản database riêng và nên có tên miền riêng.
 
-1. Ở backend, đặt `OPS_DB_USER`, `OPS_DB_PASSWORD` để tạo tài khoản database lúc chạy migration, và `OPS_URL` là địa chỉ của trang.
-2. Ở tiến trình `ops`, đặt `DATABASE_URL` bằng tài khoản đó, `PUBLIC_URL` giống `OPS_URL`, và `STAFF_TOTP_KEY` tạo bằng `openssl rand -base64 32`. Giữ một bản khóa này ngoài máy chủ: mất khóa thì mọi nhân viên phải thiết lập lại mã hai lớp.
-3. Trong container `web`, trang nằm ở cổng 81. `OPS_ADDR` là địa chỉ của tiến trình `ops`.
-4. Tạo quản trị viên đầu tiên trong container backend: `/app/server create-admin <email> "<tên>"`. Chạy lại lệnh này cho cùng email khi quản trị viên duy nhất mất điện thoại.
+Cấu hình trong `deploy/` đã gồm trang này; cách đặt tên miền, tạo quản trị viên đầu tiên và cất `STAFF_TOTP_KEY` nằm ở [hướng dẫn vận hành](docs/vi/van-hanh.md). Khi quản trị viên duy nhất mất điện thoại, chạy lại `make create-admin` cho cùng email.
 
 ## Cấu trúc
 

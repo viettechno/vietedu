@@ -6,11 +6,11 @@ set -uo pipefail
 
 problems=()
 port="${HTTPS_PORT:-443}"
-site="$(env_value SITE_ADDRESS)"
 
 # --resolve: gọi thẳng máy này nhưng vẫn kiểm tra chứng chỉ của tên miền.
-curl -fsS --max-time 15 --resolve "$site:$port:127.0.0.1" "https://$site:$port/readyz" >/dev/null 2>&1 \
-  || problems+=("trang web hoặc database không trả lời")
+answers() { curl -fsS --max-time 15 --resolve "$1:$port:127.0.0.1" "https://$1:$port/readyz" >/dev/null 2>&1; }
+answers "$(env_value SITE_ADDRESS)" || problems+=("trang web hoặc database không trả lời")
+answers "$(env_value OPS_ADDRESS)" || problems+=("trang quản trị nội bộ không trả lời")
 
 # Buộc PostgreSQL đóng một đoạn WAL rồi chờ thấy nó trong kho: chứng minh dữ liệu mới nhất thật sự đã ra ngoài máy.
 timeout 120 docker compose exec -T -u postgres pgsql pgbackrest --stanza=vietedu --archive-timeout=60 --log-level-console=off --log-level-stderr=off check >/dev/null 2>&1 \

@@ -16,7 +16,7 @@ Hệ thống chạy trên một máy chủ ở Việt Nam bằng Docker Compose.
 | --- | --- |
 | Máy chủ | Ubuntu 24.04, 4 vCPU, 8 GB RAM, ổ SSD từ 60 GB, một địa chỉ IPv4, cổng 80 và 443 mở |
 | Kho sao lưu | Kho chuẩn S3 ở **nhà cung cấp khác** với máy chủ, có versioning và Object Lock |
-| Tên miền | Ứng dụng: `app-edu.viettechno.com`. Trang quản trị nội bộ: `admin-edu.viettechno.com` (đề xuất). Mỗi tên một bản ghi A trỏ về IP máy chủ. Nếu DNS ở Cloudflare thì chọn **DNS only**: bật proxy sẽ đưa dữ liệu qua máy chủ nước ngoài và làm sai giới hạn số lần thử theo IP |
+| Tên miền | Ứng dụng: `app-edu.viettechno.com`. Trang quản trị nội bộ: `admin-edu.viettechno.com`. Mỗi tên một bản ghi A trỏ về IP máy chủ. Nếu DNS ở Cloudflare thì chọn **DNS only**: bật proxy sẽ đưa dữ liệu qua máy chủ nước ngoài và làm sai giới hạn số lần thử theo IP |
 | Email | Tên miền gửi `edu.viettechno.com` đã xác minh trong Mailjet và cặp khóa riêng, xem README |
 | Cảnh báo | Một địa chỉ nhận tín hiệu kiểu Healthchecks, báo về email hoặc Telegram của nhóm |
 | Nơi cất khóa | Kho mật khẩu của nhóm, ít nhất hai người mở được, nằm ngoài cả hai nhà cung cấp |
@@ -58,9 +58,10 @@ Hỏi cả hai hãng trước khi ký: dữ liệu và bản sao nằm ở thàn
    Script cài Docker, tường lửa, tự vá bảo mật, tắt đăng nhập SSH bằng mật khẩu và hẹn giờ sao lưu. Mở một cửa sổ SSH mới để thử trước khi đóng cửa sổ cũ.
 3. **Đăng nhập kho image.** `docker login ghcr.io` bằng token GitHub chỉ có quyền `read:packages`.
 4. **Điền cấu hình.** `cd deploy && make init`, rồi điền các chỗ `<điền>` trong `.env`.
-5. **Cất `.env`** vào kho mật khẩu của nhóm. Mất `BACKUP_CIPHER_PASS` là mất mọi bản sao lưu, không ai lấy lại được.
+5. **Cất `.env`** vào kho mật khẩu của nhóm. Mất `BACKUP_CIPHER_PASS` là mất mọi bản sao lưu, không ai lấy lại được. Mất `STAFF_TOTP_KEY` thì mọi nhân viên phải thiết lập lại mã hai lớp.
 6. **Chạy.** `make deploy`, rồi `make health` phải báo `✓ Ổn`. Chứng chỉ HTTPS được cấp trong khoảng một phút đầu, khi tên miền đã trỏ đúng.
-7. **Diễn tập ngay.** `make restore-drill`, trước khi nhập dữ liệu thật.
+7. **Tạo quản trị viên đầu tiên** của trang quản trị nội bộ: `make create-admin EMAIL=… NAME='…'`, rồi mở link được in ra để đặt mật khẩu và mã hai lớp. Link dùng một lần trong 3 ngày, chỉ gửi cho đúng người đó.
+8. **Diễn tập ngay.** `make restore-drill`, trước khi nhập dữ liệu thật.
 
 ## Cập nhật phiên bản
 
@@ -88,11 +89,12 @@ Dữ liệu cá nhân đã xóa khỏi ứng dụng vẫn còn trong bản sao l
 
 ## Theo dõi
 
-Mỗi 5 phút, máy chủ tự kiểm tra trang web, database, đường gửi sao lưu, tuổi bản sao lưu, dung lượng đĩa và kết quả lần diễn tập gần nhất. Ổn thì gửi tín hiệu tới `HEARTBEAT_URL`, có lỗi thì gửi tên lỗi, không kèm dữ liệu của trung tâm. Đặt dịch vụ nhận tín hiệu báo động khi quá 10 phút không thấy gì: đó là cách biết máy chủ đã chết.
+Mỗi 5 phút, máy chủ tự kiểm tra trang web, trang quản trị nội bộ, database, đường gửi sao lưu, tuổi bản sao lưu, dung lượng đĩa và kết quả lần diễn tập gần nhất. Ổn thì gửi tín hiệu tới `HEARTBEAT_URL`, có lỗi thì gửi tên lỗi, không kèm dữ liệu của trung tâm. Đặt dịch vụ nhận tín hiệu báo động khi quá 10 phút không thấy gì: đó là cách biết máy chủ đã chết.
 
 | Lỗi | Việc cần làm |
 | --- | --- |
 | Trang web hoặc database không trả lời | `make ps`, `make logs SERVICE=backend`, rồi `make deploy` |
+| Trang quản trị nội bộ không trả lời | `make logs SERVICE=ops`. Các trung tâm không bị ảnh hưởng |
 | Nhật ký không tới được kho sao lưu | Kiểm tra kho và khóa S3. Trang web vẫn chạy. Khi hàng chờ vượt 10 GB, hệ thống bỏ bớt nhật ký để không đầy đĩa: sửa xong phải chạy `make backup TYPE=full` |
 | 26 giờ chưa có bản sao lưu mới | `journalctl -u vietedu-backup`, rồi `make backup TYPE=full` |
 | Đĩa đã dùng trên 85% | `docker image prune -a`, rồi xem dữ liệu cũ còn giữ sau lần khôi phục |
@@ -125,7 +127,7 @@ Dùng máy mới như trên, đổi khóa S3, rồi đọc kho như lúc chưa b
 make restore REPO_TIME='2027-01-20 14:05:00+07'
 ```
 
-Hệ thống sao lưu tiếp vào một thư mục mới và để nguyên chỗ cũ, nên phải cất lại `.env`. Sau đó đổi các mật khẩu và khóa còn lại trong `.env` rồi `make deploy`. Riêng `BACKUP_CIPHER_PASS` chỉ đổi cùng lúc với một `BACKUP_S3_PATH` mới, vì khóa mới không mở được bản sao lưu cũ; vẫn phải cất khóa cũ.
+Hệ thống sao lưu tiếp vào một thư mục mới và để nguyên chỗ cũ, nên phải cất lại `.env`. Sau đó đổi các mật khẩu và khóa còn lại trong `.env` rồi `make deploy`. Đừng đổi `STAFF_TOTP_KEY` nếu chưa sẵn sàng để mọi nhân viên thiết lập lại mã hai lớp. Riêng `BACKUP_CIPHER_PASS` chỉ đổi cùng lúc với một `BACKUP_S3_PATH` mới, vì khóa mới không mở được bản sao lưu cũ; vẫn phải cất khóa cũ.
 
 ### Sau khi khôi phục
 
