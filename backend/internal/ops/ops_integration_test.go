@@ -519,6 +519,9 @@ func TestGroupsTakeEffectAtOnce(t *testing.T) {
 	admin.must(http.StatusOK, http.MethodPut, member, nil)
 	admin.must(http.StatusOK, http.MethodPut, member, nil)
 	assert.Equal(t, 1, a.logged("group.add_member"), "doing it again changes nothing")
+
+	added := items(admin.get("/v1/audit-logs")["entries"])[0]
+	assert.Equal(t, list{supportGroup, "mai"}, list{added["subject_name"], added["object_name"]})
 	assert.Equal(t, list{"organization.view", "support.view_finance", "support.view_learning"}, mai.get("/v1/me")["permissions"])
 	mai.get("/v1/organizations")
 

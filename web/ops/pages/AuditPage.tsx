@@ -14,7 +14,13 @@ const screens: Record<string, string> = {
 }
 
 /** What happened, after the name of who did it. */
-function describe({ action, subject_name: subject, organization_name: place, details }: AuditEntry): string {
+function describe({
+  action,
+  subject_name: subject,
+  object_name: object,
+  organization_name: place,
+  details,
+}: AuditEntry): string {
   const text = (key: string) => String(details[key] ?? '')
   const part = scopeNames[text('scope') as keyof typeof scopeNames]?.toLowerCase()
   switch (action) {
@@ -37,13 +43,13 @@ function describe({ action, subject_name: subject, organization_name: place, det
     case 'group.create':
       return `tạo nhóm ${subject}`
     case 'group.add_member':
-      return `thêm người vào nhóm ${subject}`
+      return `thêm ${object} vào nhóm ${subject}`
     case 'group.remove_member':
-      return `bỏ người khỏi nhóm ${subject}`
+      return `bỏ ${object} khỏi nhóm ${subject}`
     case 'group.add_role':
-      return `thêm vai trò cho nhóm ${subject}`
+      return `thêm vai trò ${object} cho nhóm ${subject}`
     case 'group.remove_role':
-      return `bỏ vai trò của nhóm ${subject}`
+      return `bỏ vai trò ${object} của nhóm ${subject}`
     case 'organization.suspend':
       return `tạm khóa ${place}`
     case 'organization.reopen':

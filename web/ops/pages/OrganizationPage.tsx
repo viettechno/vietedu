@@ -26,7 +26,7 @@ export function OrganizationPage() {
   return (
     <Page title={name}>
       <p className="text-slate-600">
-        {kindNames[kind]}, tạo ngày {showMoment(created_at)}
+        {kindNames[kind]}, tạo lúc {showMoment(created_at)}
       </p>
       {suspended_at && (
         <p className="rounded-lg bg-red-50 p-3 font-medium text-red-800">
@@ -111,7 +111,7 @@ function Suspension({
           ? 'Mở lại thì nhân viên và phụ huynh dùng được ngay. Dữ liệu vẫn còn nguyên.'
           : 'Nhân viên và phụ huynh của nơi này sẽ không vào được cho tới khi mở lại. Dữ liệu vẫn còn nguyên.'}
       </p>
-      {change.isSuccess && !open && <Notice>{suspended ? 'Đã tạm khóa.' : 'Đã mở lại.'}</Notice>}
+      {change.isSuccess && !suspended && !open && <Notice>Đã mở lại.</Notice>}
       {open ? (
         <Card>
           <form className="space-y-4" onSubmit={onSubmit((value) => change.mutate(value('reason')))}>

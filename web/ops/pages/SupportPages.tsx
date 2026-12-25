@@ -317,7 +317,7 @@ export function SupportStudentPage() {
                       Phát hành {showDate(one.issued_on)}, {dueText(one.due_on).toLowerCase()}
                     </span>
                   </span>
-                  <span className="text-right">
+                  <span className="shrink-0 text-right">
                     {money(one.amount)}
                     <span className="block text-sm text-slate-600">
                       {one.owed > 0 ? `còn ${money(one.owed)}` : 'đã đủ'}

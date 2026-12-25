@@ -40,14 +40,16 @@ func record(ctx context.Context, tx pgx.Tx, e entry) error {
 }
 
 type auditLine struct {
-	ID               uuid.UUID      `json:"id"`
-	At               time.Time      `json:"at"`
-	StaffName        string         `json:"staff_name"`
-	Action           string         `json:"action"`
-	OrganizationID   *uuid.UUID     `json:"organization_id"`
-	OrganizationName string         `json:"organization_name"`
-	SubjectName      string         `json:"subject_name"`
-	Details          map[string]any `json:"details"`
+	ID               uuid.UUID  `json:"id"`
+	At               time.Time  `json:"at"`
+	StaffName        string     `json:"staff_name"`
+	Action           string     `json:"action"`
+	OrganizationID   *uuid.UUID `json:"organization_id"`
+	OrganizationName string     `json:"organization_name"`
+	SubjectName      string     `json:"subject_name"`
+	// ObjectName is who or which role was put into the group or taken out.
+	ObjectName string         `json:"object_name"`
+	Details    map[string]any `json:"details"`
 }
 
 type auditList struct {
@@ -83,6 +85,8 @@ func listAudit(ctx context.Context, tx pgx.Tx, before, organization *uuid.UUID) 
 		SELECT l.id, l.created_at, coalesce(u.display_name, ''), l.action, l.organization_id, '',
 			coalesce(CASE l.entity_type WHEN 'staff' THEN (SELECT display_name FROM ops.staff_users WHERE id = l.entity_id)
 				WHEN 'group' THEN (SELECT name FROM ops.groups WHERE id = l.entity_id) END, ''),
+			coalesce((SELECT display_name FROM ops.staff_users WHERE id = (l.details->>'staff_id')::uuid),
+				(SELECT name FROM ops.roles WHERE id = (l.details->>'role_id')::uuid), ''),
 			coalesce(l.details, '{}')
 		FROM ops.audit_logs l LEFT JOIN ops.staff_users u ON u.id = l.staff_id
 		WHERE ($1::uuid IS NULL OR l.id < $1) AND ($2::uuid IS NULL OR l.organization_id = $2)

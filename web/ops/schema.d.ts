@@ -783,6 +783,8 @@ export interface components {
             organization_name: string;
             /** @description Tên nhân viên hoặc nhóm bị thay đổi */
             subject_name: string;
+            /** @description Tên người hoặc vai trò được thêm vào nhóm hay bỏ khỏi nhóm */
+            object_name: string;
             details: {
                 [key: string]: unknown;
             };

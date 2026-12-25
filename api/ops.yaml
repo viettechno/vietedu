@@ -16,22 +16,22 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/LoginRequest" }
+            schema: { $ref: '#/components/schemas/LoginRequest' }
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Me" }
-        "400": { $ref: "#/components/responses/E400" }
-        "401": { $ref: "#/components/responses/E401" }
-        "429": { $ref: "#/components/responses/E429" }
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '429': { $ref: '#/components/responses/E429' }
   /v1/auth/logout:
     post:
       operationId: logout
       summary: Đăng xuất thiết bị này
       responses:
-        "204":
+        '204':
           description: Đã xong
   /v1/setup/lookup:
     post:
@@ -41,16 +41,16 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/SetupToken" }
+            schema: { $ref: '#/components/schemas/SetupToken' }
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SetupPreview" }
-        "400": { $ref: "#/components/responses/E400" }
-        "404": { $ref: "#/components/responses/E404" }
-        "429": { $ref: "#/components/responses/E429" }
+              schema: { $ref: '#/components/schemas/SetupPreview' }
+        '400': { $ref: '#/components/responses/E400' }
+        '404': { $ref: '#/components/responses/E404' }
+        '429': { $ref: '#/components/responses/E429' }
   /v1/setup:
     post:
       operationId: finishSetup
@@ -59,39 +59,39 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/SetupRequest" }
+            schema: { $ref: '#/components/schemas/SetupRequest' }
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Me" }
-        "400": { $ref: "#/components/responses/E400" }
-        "404": { $ref: "#/components/responses/E404" }
-        "429": { $ref: "#/components/responses/E429" }
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: '#/components/responses/E400' }
+        '404': { $ref: '#/components/responses/E404' }
+        '429': { $ref: '#/components/responses/E429' }
   /v1/me:
     get:
       operationId: getMe
       summary: Người đang đăng nhập, quyền và các lượt hỗ trợ đang mở của họ
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Me" }
-        "401": { $ref: "#/components/responses/E401" }
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/E401' }
   /v1/staff:
     get:
       operationId: listStaff
       summary: Nhân viên nội bộ
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/StaffList" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
+              schema: { $ref: '#/components/schemas/StaffList' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
     post:
       operationId: createStaff
       summary: Thêm nhân viên và tạo link thiết lập. Kèm nhóm thì cần cả quyền group.manage
@@ -99,26 +99,21 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/CreateStaffRequest" }
+            schema: { $ref: '#/components/schemas/CreateStaffRequest' }
       responses:
-        "201":
+        '201':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/CreatedStaff" }
-        "400": { $ref: "#/components/responses/E400" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
-        "409": { $ref: "#/components/responses/E409" }
+              schema: { $ref: '#/components/schemas/CreatedStaff' }
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
   /v1/staff/{staffId}:
     parameters:
-      - {
-          name: staffId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
+      - { name: staffId, in: path, required: true, schema: { type: string, format: uuid } }
     patch:
       operationId: updateStaff
       summary: Khóa hoặc mở khóa tài khoản. Khóa thì mất quyền ngay ở yêu cầu kế tiếp
@@ -126,51 +121,46 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/UpdateStaffRequest" }
+            schema: { $ref: '#/components/schemas/UpdateStaffRequest' }
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/StaffMember" }
-        "400": { $ref: "#/components/responses/E400" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
-        "409": { $ref: "#/components/responses/E409" }
+              schema: { $ref: '#/components/schemas/StaffMember' }
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
   /v1/staff/{staffId}/setup-link:
     parameters:
-      - {
-          name: staffId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
+      - { name: staffId, in: path, required: true, schema: { type: string, format: uuid } }
     post:
       operationId: createSetupLink
       summary: Tạo link mới để đặt lại mật khẩu và mã hai lớp. Link cũ hết dùng được
       responses:
-        "201":
+        '201':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SetupLink" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
-        "409": { $ref: "#/components/responses/E409" }
+              schema: { $ref: '#/components/schemas/SetupLink' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
   /v1/groups:
     get:
       operationId: listGroups
       summary: Nhóm và vai trò
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/GroupList" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
+              schema: { $ref: '#/components/schemas/GroupList' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
     post:
       operationId: createGroup
       summary: Tạo nhóm chưa có vai trò
@@ -178,143 +168,108 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/CreateGroupRequest" }
+            schema: { $ref: '#/components/schemas/CreateGroupRequest' }
       responses:
-        "201":
+        '201':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/GroupList" }
-        "400": { $ref: "#/components/responses/E400" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "409": { $ref: "#/components/responses/E409" }
+              schema: { $ref: '#/components/schemas/GroupList' }
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '409': { $ref: '#/components/responses/E409' }
   /v1/groups/{groupId}/members/{staffId}:
     parameters:
-      - {
-          name: groupId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
-      - {
-          name: staffId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
+      - { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: staffId, in: path, required: true, schema: { type: string, format: uuid } }
     put:
       operationId: addGroupMember
       summary: Thêm người vào nhóm
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/GroupList" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
+              schema: { $ref: '#/components/schemas/GroupList' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
     delete:
       operationId: removeGroupMember
       summary: Bỏ người khỏi nhóm
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/GroupList" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
-        "409": { $ref: "#/components/responses/E409" }
+              schema: { $ref: '#/components/schemas/GroupList' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
   /v1/groups/{groupId}/roles/{roleId}:
     parameters:
-      - {
-          name: groupId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
-      - {
-          name: roleId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
+      - { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: roleId, in: path, required: true, schema: { type: string, format: uuid } }
     put:
       operationId: addGroupRole
       summary: Gán vai trò cho nhóm
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/GroupList" }
-        "400": { $ref: "#/components/responses/E400" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
+              schema: { $ref: '#/components/schemas/GroupList' }
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
     delete:
       operationId: removeGroupRole
       summary: Gỡ vai trò khỏi nhóm
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/GroupList" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
-        "409": { $ref: "#/components/responses/E409" }
+              schema: { $ref: '#/components/schemas/GroupList' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
   /v1/organizations:
     get:
       operationId: listOrganizations
       summary: Tìm trung tâm và giáo viên theo tên, không phân biệt dấu
       parameters:
-        - {
-            name: q,
-            in: query,
-            schema: { type: string },
-            description: "Một phần của tên",
-          }
+        - { name: q, in: query, schema: { type: string }, description: 'Một phần của tên' }
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/OrganizationList" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
+              schema: { $ref: '#/components/schemas/OrganizationList' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
   /v1/organizations/{organizationId}:
     parameters:
-      - {
-          name: organizationId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       operationId: getOrganization
       summary: Một trung tâm, không gồm dữ liệu học sinh
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Organization" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
+              schema: { $ref: '#/components/schemas/Organization' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
   /v1/organizations/{organizationId}/suspension:
     parameters:
-      - {
-          name: organizationId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
     put:
       operationId: setSuspension
       summary: Tạm khóa hoặc mở lại. Khóa thì nhân viên và phụ huynh của trung tâm bị chặn ngay ở yêu cầu kế tiếp
@@ -322,26 +277,21 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/SuspensionRequest" }
+            schema: { $ref: '#/components/schemas/SuspensionRequest' }
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Organization" }
-        "400": { $ref: "#/components/responses/E400" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
-        "409": { $ref: "#/components/responses/E409" }
+              schema: { $ref: '#/components/schemas/Organization' }
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
   /v1/organizations/{organizationId}/support-accesses:
     parameters:
-      - {
-          name: organizationId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
     post:
       operationId: openSupportAccess
       summary: Mở lượt xem dữ liệu trong 60 phút, chỉ đọc. Lượt cùng loại đang mở được đóng lại
@@ -349,236 +299,181 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/OpenAccessRequest" }
+            schema: { $ref: '#/components/schemas/OpenAccessRequest' }
       responses:
-        "201":
+        '201':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SupportAccess" }
-        "400": { $ref: "#/components/responses/E400" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
+              schema: { $ref: '#/components/schemas/SupportAccess' }
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
   /v1/support-accesses/{accessId}:
     parameters:
-      - {
-          name: accessId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
+      - { name: accessId, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       operationId: getSupportAccess
       summary: Lượt hỗ trợ đang mở của chính mình
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SupportAccess" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
+              schema: { $ref: '#/components/schemas/SupportAccess' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
   /v1/support-accesses/{accessId}/close:
     parameters:
-      - {
-          name: accessId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
+      - { name: accessId, in: path, required: true, schema: { type: string, format: uuid } }
     post:
       operationId: closeSupportAccess
       summary: Đóng lượt hỗ trợ trước hạn
       responses:
-        "204":
+        '204':
           description: Đã xong
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
   /v1/support-accesses/{accessId}/classes:
     parameters:
-      - {
-          name: accessId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
+      - { name: accessId, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       operationId: listSupportClasses
       summary: Các lớp, cần lượt LEARNING
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SupportClassList" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
+              schema: { $ref: '#/components/schemas/SupportClassList' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
   /v1/support-accesses/{accessId}/classes/{classId}:
     parameters:
-      - {
-          name: accessId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
-      - {
-          name: classId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
+      - { name: accessId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: classId, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       operationId: getSupportClass
       summary: Một lớp với học sinh và các buổi từ 60 ngày trước đến 30 ngày sau. Chỉ có buổi mà trung tâm đã mở lịch tới
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SupportClassDetail" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
+              schema: { $ref: '#/components/schemas/SupportClassDetail' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
   /v1/support-accesses/{accessId}/sessions/{sessionId}:
     parameters:
-      - {
-          name: accessId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
-      - {
-          name: sessionId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
+      - { name: accessId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       operationId: getSupportSession
       summary: Điểm danh của một buổi
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SupportSheet" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
+              schema: { $ref: '#/components/schemas/SupportSheet' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
   /v1/support-accesses/{accessId}/students:
     parameters:
-      - {
-          name: accessId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
+      - { name: accessId, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       operationId: listSupportStudents
       summary: Học sinh và số còn nợ, cần lượt FINANCE
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SupportStudentList" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
+              schema: { $ref: '#/components/schemas/SupportStudentList' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
   /v1/support-accesses/{accessId}/students/{studentId}:
     parameters:
-      - {
-          name: accessId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
-      - {
-          name: studentId,
-          in: path,
-          required: true,
-          schema: { type: string, format: uuid },
-        }
+      - { name: accessId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       operationId: getSupportStudent
       summary: Khoản phải thu, phiếu và thanh toán của một học sinh
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SupportTuition" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
-        "404": { $ref: "#/components/responses/E404" }
+              schema: { $ref: '#/components/schemas/SupportTuition' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
   /v1/audit-logs:
     get:
       operationId: listAuditLogs
       summary: Nhật ký nội bộ, mới nhất trước
       parameters:
-        - {
-            name: before,
-            in: query,
-            schema: { type: string, format: uuid },
-            description: "next của trang trước",
-          }
+        - { name: before, in: query, schema: { type: string, format: uuid }, description: 'next của trang trước' }
         - {
             name: organization_id,
             in: query,
             schema: { type: string, format: uuid },
-            description: "Chỉ các dòng của một trung tâm",
+            description: 'Chỉ các dòng của một trung tâm',
           }
       responses:
-        "200":
+        '200':
           description: Kết quả
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AuditList" }
-        "400": { $ref: "#/components/responses/E400" }
-        "401": { $ref: "#/components/responses/E401" }
-        "403": { $ref: "#/components/responses/E403" }
+              schema: { $ref: '#/components/schemas/AuditList' }
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
 components:
   responses:
     E400:
       description: Dữ liệu gửi lên không hợp lệ
       content:
         application/json:
-          schema: { $ref: "#/components/schemas/Error" }
+          schema: { $ref: '#/components/schemas/Error' }
     E401:
       description: Chưa đăng nhập, hoặc sai thông tin đăng nhập
       content:
         application/json:
-          schema: { $ref: "#/components/schemas/Error" }
+          schema: { $ref: '#/components/schemas/Error' }
     E403:
       description: Không có quyền, hoặc lượt hỗ trợ đã đóng
       content:
         application/json:
-          schema: { $ref: "#/components/schemas/Error" }
+          schema: { $ref: '#/components/schemas/Error' }
     E404:
       description: Không tìm thấy, hoặc link không còn dùng được
       content:
         application/json:
-          schema: { $ref: "#/components/schemas/Error" }
+          schema: { $ref: '#/components/schemas/Error' }
     E409:
       description: Trái với trạng thái hiện tại
       content:
         application/json:
-          schema: { $ref: "#/components/schemas/Error" }
+          schema: { $ref: '#/components/schemas/Error' }
     E429:
       description: Thử quá nhiều lần
       content:
         application/json:
-          schema: { $ref: "#/components/schemas/Error" }
+          schema: { $ref: '#/components/schemas/Error' }
   schemas:
     Error:
       type: object
       required: [code]
       properties:
-        code: { $ref: "#/components/schemas/ErrorCode" }
+        code: { $ref: '#/components/schemas/ErrorCode' }
         field: { type: string }
     ErrorCode:
       type: string
@@ -656,7 +551,7 @@ components:
       properties:
         email: { type: string }
         password: { type: string }
-        code: { type: string, description: "Mã 6 số của app xác thực" }
+        code: { type: string, description: 'Mã 6 số của app xác thực' }
     SetupToken:
       type: object
       required: [token]
@@ -668,8 +563,7 @@ components:
       properties:
         email: { type: string }
         display_name: { type: string }
-        secret:
-          { type: string, description: "Để nhập tay khi không quét được mã QR" }
+        secret: { type: string, description: 'Để nhập tay khi không quét được mã QR' }
         qr_png: { type: string, contentEncoding: base64 }
     SetupRequest:
       type: object
@@ -689,11 +583,9 @@ components:
       type: object
       required: [staff, permissions, accesses]
       properties:
-        staff: { $ref: "#/components/schemas/Staff" }
-        permissions:
-          { type: array, items: { $ref: "#/components/schemas/Permission" } }
-        accesses:
-          { type: array, items: { $ref: "#/components/schemas/SupportAccess" } }
+        staff: { $ref: '#/components/schemas/Staff' }
+        permissions: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+        accesses: { type: array, items: { $ref: '#/components/schemas/SupportAccess' } }
     StaffMember:
       type: object
       required: [id, email, display_name, status, group_ids, editable, is_self]
@@ -701,7 +593,7 @@ components:
         id: { type: string, format: uuid }
         email: { type: string }
         display_name: { type: string }
-        status: { $ref: "#/components/schemas/StaffStatus" }
+        status: { $ref: '#/components/schemas/StaffStatus' }
         group_ids: { type: array, items: { type: string, format: uuid } }
         editable: { type: boolean }
         is_self: { type: boolean }
@@ -709,18 +601,17 @@ components:
       type: object
       required: [staff]
       properties:
-        staff:
-          { type: array, items: { $ref: "#/components/schemas/StaffMember" } }
+        staff: { type: array, items: { $ref: '#/components/schemas/StaffMember' } }
     SetupLink:
       type: object
       required: [link, expires_at]
       properties:
-        link: { type: string, description: "Chỉ hiện một lần" }
+        link: { type: string, description: 'Chỉ hiện một lần' }
         expires_at: { type: string, format: date-time }
     CreatedStaff:
       allOf:
-        - { $ref: "#/components/schemas/StaffMember" }
-        - { $ref: "#/components/schemas/SetupLink" }
+        - { $ref: '#/components/schemas/StaffMember' }
+        - { $ref: '#/components/schemas/SetupLink' }
     CreateStaffRequest:
       type: object
       required: [email, display_name, group_ids]
@@ -742,8 +633,7 @@ components:
         description: { type: string }
         role_ids: { type: array, items: { type: string, format: uuid } }
         member_ids: { type: array, items: { type: string, format: uuid } }
-        editable:
-          { type: boolean, description: "Mình có đủ mọi quyền của nhóm này" }
+        editable: { type: boolean, description: 'Mình có đủ mọi quyền của nhóm này' }
     Role:
       type: object
       required: [id, code, name, permissions, assignable]
@@ -751,15 +641,14 @@ components:
         id: { type: string, format: uuid }
         code: { type: string }
         name: { type: string }
-        permissions:
-          { type: array, items: { $ref: "#/components/schemas/Permission" } }
+        permissions: { type: array, items: { $ref: '#/components/schemas/Permission' } }
         assignable: { type: boolean }
     GroupList:
       type: object
       required: [groups, roles]
       properties:
-        groups: { type: array, items: { $ref: "#/components/schemas/Group" } }
-        roles: { type: array, items: { $ref: "#/components/schemas/Role" } }
+        groups: { type: array, items: { $ref: '#/components/schemas/Group' } }
+        roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
     CreateGroupRequest:
       type: object
       required: [name, description]
@@ -772,31 +661,22 @@ components:
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
-        kind: { $ref: "#/components/schemas/OrganizationKind" }
+        kind: { $ref: '#/components/schemas/OrganizationKind' }
         created_at: { type: string, format: date-time }
-        suspended_at: { type: [string, "null"], format: date-time }
+        suspended_at: { type: [string, 'null'], format: date-time }
     OrganizationList:
       type: object
       required: [organizations, total]
       properties:
-        organizations:
-          {
-            type: array,
-            items: { $ref: "#/components/schemas/OrganizationSummary" },
-          }
-        total:
-          { type: integer, description: "Tổng số khớp. Chỉ trả 50 dòng đầu" }
+        organizations: { type: array, items: { $ref: '#/components/schemas/OrganizationSummary' } }
+        total: { type: integer, description: 'Tổng số khớp. Chỉ trả 50 dòng đầu' }
     Organization:
       allOf:
-        - { $ref: "#/components/schemas/OrganizationSummary" }
+        - { $ref: '#/components/schemas/OrganizationSummary' }
         - type: object
           required: [accesses]
           properties:
-            accesses:
-              {
-                type: array,
-                items: { $ref: "#/components/schemas/SupportAccess" },
-              }
+            accesses: { type: array, items: { $ref: '#/components/schemas/SupportAccess' } }
     SuspensionRequest:
       type: object
       required: [suspended, reason]
@@ -807,25 +687,16 @@ components:
       type: object
       required: [scope, reason]
       properties:
-        scope: { $ref: "#/components/schemas/Scope" }
+        scope: { $ref: '#/components/schemas/Scope' }
         reason: { type: string, minLength: 10, maxLength: 500 }
     SupportAccess:
       type: object
-      required:
-        [
-          id,
-          organization_id,
-          organization_name,
-          scope,
-          reason,
-          opened_at,
-          expires_at,
-        ]
+      required: [id, organization_id, organization_name, scope, reason, opened_at, expires_at]
       properties:
         id: { type: string, format: uuid }
         organization_id: { type: string, format: uuid }
         organization_name: { type: string }
-        scope: { $ref: "#/components/schemas/Scope" }
+        scope: { $ref: '#/components/schemas/Scope' }
         reason: { type: string }
         opened_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
@@ -833,7 +704,7 @@ components:
       type: object
       required: [weekday, start_time, duration_minutes, valid_from, valid_to]
       properties:
-        weekday: { type: integer, description: "1 là thứ Hai" }
+        weekday: { type: integer, description: '1 là thứ Hai' }
         start_time: { type: string }
         duration_minutes: { type: integer }
         valid_from: { type: string }
@@ -848,43 +719,29 @@ components:
         course: { type: string }
         status: { type: string, enum: [ACTIVE, ENDED] }
         students: { type: integer }
-        schedule:
-          { type: array, items: { $ref: "#/components/schemas/SupportSlot" } }
+        schedule: { type: array, items: { $ref: '#/components/schemas/SupportSlot' } }
     SupportClassList:
       type: object
       required: [classes]
       properties:
-        classes:
-          { type: array, items: { $ref: "#/components/schemas/SupportClass" } }
+        classes: { type: array, items: { $ref: '#/components/schemas/SupportClass' } }
     SupportSession:
       type: object
-      required:
-        [id, date, start_time, duration_minutes, status, cancel_reason, marked]
+      required: [id, date, start_time, duration_minutes, status, cancel_reason, marked]
       properties:
         id: { type: string, format: uuid }
         date: { type: string }
         start_time: { type: string }
         duration_minutes: { type: integer }
-        status: { $ref: "#/components/schemas/SessionStatus" }
+        status: { $ref: '#/components/schemas/SessionStatus' }
         cancel_reason: { type: string }
-        marked: { type: integer, description: "Số em đã điểm danh" }
+        marked: { type: integer, description: 'Số em đã điểm danh' }
     SupportEnrollment:
       type: object
-      required:
-        [
-          id,
-          status,
-          starts_on,
-          ends_on,
-          paused_from,
-          paused_to,
-          student_id,
-          code,
-          full_name,
-        ]
+      required: [id, status, starts_on, ends_on, paused_from, paused_to, student_id, code, full_name]
       properties:
         id: { type: string, format: uuid }
-        status: { $ref: "#/components/schemas/EnrollmentStatus" }
+        status: { $ref: '#/components/schemas/EnrollmentStatus' }
         starts_on: { type: string }
         ends_on: { type: string }
         paused_from: { type: string }
@@ -894,20 +751,12 @@ components:
         full_name: { type: string }
     SupportClassDetail:
       allOf:
-        - { $ref: "#/components/schemas/SupportClass" }
+        - { $ref: '#/components/schemas/SupportClass' }
         - type: object
           required: [enrollments, sessions]
           properties:
-            enrollments:
-              {
-                type: array,
-                items: { $ref: "#/components/schemas/SupportEnrollment" },
-              }
-            sessions:
-              {
-                type: array,
-                items: { $ref: "#/components/schemas/SupportSession" },
-              }
+            enrollments: { type: array, items: { $ref: '#/components/schemas/SupportEnrollment' } }
+            sessions: { type: array, items: { $ref: '#/components/schemas/SupportSession' } }
     SupportAttendance:
       type: object
       required: [student_id, code, full_name, status, makeup]
@@ -915,24 +764,19 @@ components:
         student_id: { type: string, format: uuid }
         code: { type: string }
         full_name: { type: string }
-        status: { $ref: "#/components/schemas/AttendanceStatus" }
-        makeup: { type: boolean, description: "Đến học bù" }
+        status: { $ref: '#/components/schemas/AttendanceStatus' }
+        makeup: { type: boolean, description: 'Đến học bù' }
     SupportSheet:
       type: object
       required: [session, class_id, class_name, students]
       properties:
-        session: { $ref: "#/components/schemas/SupportSession" }
+        session: { $ref: '#/components/schemas/SupportSession' }
         class_id: { type: string, format: uuid }
         class_name: { type: string }
-        students:
-          {
-            type: array,
-            items: { $ref: "#/components/schemas/SupportAttendance" },
-          }
+        students: { type: array, items: { $ref: '#/components/schemas/SupportAttendance' } }
     SupportStudent:
       type: object
-      required:
-        [student_id, code, full_name, archived, owed, overdue, credit, due_on]
+      required: [student_id, code, full_name, archived, owed, overdue, credit, due_on]
       properties:
         student_id: { type: string, format: uuid }
         code: { type: string }
@@ -946,11 +790,7 @@ components:
       type: object
       required: [students]
       properties:
-        students:
-          {
-            type: array,
-            items: { $ref: "#/components/schemas/SupportStudent" },
-          }
+        students: { type: array, items: { $ref: '#/components/schemas/SupportStudent' } }
     Calculation:
       type: object
       required:
@@ -975,49 +815,27 @@ components:
         ]
       description: Đầu vào và kết quả của phép tính, để giải thích số tiền. Trường không dùng cho kiểu tính đó là 0
       properties:
-        method: { $ref: "#/components/schemas/TuitionMethod" }
-        price:
-          {
-            type: integer,
-            description: "Phí một tháng, đơn giá một buổi, hoặc phí cả khóa",
-          }
+        method: { $ref: '#/components/schemas/TuitionMethod' }
+        price: { type: integer, description: 'Phí một tháng, đơn giá một buổi, hoặc phí cả khóa' }
         discount_percent: { type: integer }
         discount_amount: { type: integer }
-        from:
-          {
-            type: string,
-            description: "Ngày đầu kỳ của khoản theo tháng, rỗng ở kiểu khác",
-          }
+        from: { type: string, description: 'Ngày đầu kỳ của khoản theo tháng, rỗng ở kiểu khác' }
         to: { type: string, description: Ngày cuối kỳ }
-        lessons:
-          {
-            type: integer,
-            description: "Số buổi của lớp trong kỳ, gồm cả buổi trung tâm hủy đang chờ học bù",
-          }
+        lessons: { type: integer, description: 'Số buổi của lớp trong kỳ, gồm cả buổi trung tâm hủy đang chờ học bù' }
         attends: { type: integer, description: Số buổi tính cho em trong kỳ }
-        excused:
-          { type: integer, description: Số buổi vắng có phép không học bù }
-        reduces_excused:
-          { type: boolean, description: Vắng có phép được giảm tiền }
+        excused: { type: integer, description: Số buổi vắng có phép không học bù }
+        reduces_excused: { type: boolean, description: Vắng có phép được giảm tiền }
         sessions: { type: integer, description: Số buổi của gói hoặc của khóa }
-        missed:
-          {
-            type: integer,
-            description: Số buổi của khóa đã học trước khi em vào. Các buổi này không tính tiền,
-          }
+        missed: { type: integer, description: Số buổi của khóa đã học trước khi em vào. Các buổi này không tính tiền }
         reserved:
-          {
-            type: integer,
-            description: Số buổi bảo lưu từ lớp trước của cùng khóa. Các buổi này không tính tiền,
-          }
-        on_leaving: { $ref: "#/components/schemas/OnLeaving" }
-        installment:
-          { type: integer, description: "Đợt thứ mấy của khóa, từ 1" }
+          { type: integer, description: Số buổi bảo lưu từ lớp trước của cùng khóa. Các buổi này không tính tiền }
+        on_leaving: { $ref: '#/components/schemas/OnLeaving' }
+        installment: { type: integer, description: 'Đợt thứ mấy của khóa, từ 1' }
         installments: { type: integer }
         amount: { type: integer }
     OnLeaving:
       type: string
-      enum: ["", NONE, REFUND, RESERVE]
+      enum: ['', NONE, REFUND, RESERVE]
       description: >
         COURSE: xử lý phần chưa học khi em nghỉ giữa khóa. NONE là không trả lại (mặc định), REFUND là trả lại tiền,
         RESERVE là bảo lưu số buổi để học tiếp ở lớp cùng khóa.
@@ -1030,41 +848,19 @@ components:
         at: { type: string, format: date-time }
     SupportCharge:
       type: object
-      required:
-        [
-          id,
-          month,
-          calculation,
-          original,
-          cost,
-          paid,
-          owed,
-          due_on,
-          overdue,
-          adjustments,
-          sessions_left,
-        ]
+      required: [id, month, calculation, original, cost, paid, owed, due_on, overdue, adjustments, sessions_left]
       properties:
         id: { type: string, format: uuid }
         month: { type: string }
-        calculation: { $ref: "#/components/schemas/Calculation" }
+        calculation: { $ref: '#/components/schemas/Calculation' }
         original: { type: integer, format: int64 }
         cost: { type: integer, format: int64 }
         paid: { type: integer, format: int64 }
         owed: { type: integer, format: int64 }
         due_on: { type: string }
         overdue: { type: boolean }
-        adjustments:
-          {
-            type: array,
-            items: { $ref: "#/components/schemas/SupportAdjustment" },
-          }
-        sessions_left:
-          {
-            type: [integer, "null"],
-            format: int64,
-            description: "Số buổi còn lại, chỉ có với gói buổi",
-          }
+        adjustments: { type: array, items: { $ref: '#/components/schemas/SupportAdjustment' } }
+        sessions_left: { type: [integer, 'null'], format: int64, description: 'Số buổi còn lại, chỉ có với gói buổi' }
     SupportStatement:
       type: object
       required: [id, ref_code, issued_on, due_on, amount, owed]
@@ -1077,82 +873,41 @@ components:
         owed: { type: integer, format: int64 }
     SupportPayment:
       type: object
-      required:
-        [
-          id,
-          amount,
-          method,
-          status,
-          received_on,
-          ref_code,
-          recorded_at,
-          closed_reason,
-        ]
+      required: [id, amount, method, status, received_on, ref_code, recorded_at, closed_reason]
       properties:
         id: { type: string, format: uuid }
         amount: { type: integer, format: int64 }
-        method: { $ref: "#/components/schemas/PaymentMethod" }
-        status: { $ref: "#/components/schemas/PaymentStatus" }
+        method: { $ref: '#/components/schemas/PaymentMethod' }
+        status: { $ref: '#/components/schemas/PaymentStatus' }
         received_on: { type: string }
         ref_code: { type: string }
         recorded_at: { type: string, format: date-time }
         closed_reason: { type: string }
     SupportTuition:
       allOf:
-        - { $ref: "#/components/schemas/SupportStudent" }
+        - { $ref: '#/components/schemas/SupportStudent' }
         - type: object
           required: [charges, statements, payments]
           properties:
-            charges:
-              {
-                type: array,
-                items: { $ref: "#/components/schemas/SupportCharge" },
-              }
-            statements:
-              {
-                type: array,
-                items: { $ref: "#/components/schemas/SupportStatement" },
-              }
-            payments:
-              {
-                type: array,
-                items: { $ref: "#/components/schemas/SupportPayment" },
-              }
+            charges: { type: array, items: { $ref: '#/components/schemas/SupportCharge' } }
+            statements: { type: array, items: { $ref: '#/components/schemas/SupportStatement' } }
+            payments: { type: array, items: { $ref: '#/components/schemas/SupportPayment' } }
     AuditEntry:
       type: object
-      required:
-        [
-          id,
-          at,
-          staff_name,
-          action,
-          organization_id,
-          organization_name,
-          subject_name,
-          details,
-        ]
+      required: [id, at, staff_name, action, organization_id, organization_name, subject_name, object_name, details]
       properties:
         id: { type: string, format: uuid }
         at: { type: string, format: date-time }
-        staff_name:
-          {
-            type: string,
-            description: "Rỗng khi chưa đăng nhập hoặc chạy bằng lệnh trên máy chủ",
-          }
+        staff_name: { type: string, description: 'Rỗng khi chưa đăng nhập hoặc chạy bằng lệnh trên máy chủ' }
         action: { type: string }
-        organization_id: { type: [string, "null"], format: uuid }
+        organization_id: { type: [string, 'null'], format: uuid }
         organization_name: { type: string }
-        subject_name:
-          { type: string, description: "Tên nhân viên hoặc nhóm bị thay đổi" }
+        subject_name: { type: string, description: 'Tên nhân viên hoặc nhóm bị thay đổi' }
+        object_name: { type: string, description: 'Tên người hoặc vai trò được thêm vào nhóm hay bỏ khỏi nhóm' }
         details: { type: object, additionalProperties: true }
     AuditList:
       type: object
       required: [entries, next]
       properties:
-        entries:
-          { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
-        next:
-          {
-            type: string,
-            description: "before của trang sau, rỗng ở trang cuối",
-          }
+        entries: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
+        next: { type: string, description: 'before của trang sau, rỗng ở trang cuối' }

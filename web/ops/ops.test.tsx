@@ -277,6 +277,7 @@ test('the log reads as sentences and loads older pages', async () => {
     organization_id: 'c1',
     organization_name: 'Trung tâm Hoa Mai',
     subject_name: '',
+    object_name: '',
   }
   serve({
     'GET /v1/me': [[200, me(all)]],
