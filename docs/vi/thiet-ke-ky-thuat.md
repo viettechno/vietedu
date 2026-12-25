@@ -211,7 +211,7 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
   - Không tính là nợ: vắng không phép (vẫn xếp bù được từ màn hình điểm danh), gói buổi (vắng thì không trừ buổi), buổi có phép mà cách tính học phí tháng đã giảm tiền (tháng đã phát hành thì theo phiếu, không theo cách tính mới), em đã nghỉ hoặc chuyển khỏi lớp mà chưa vào lại, em đã lưu trữ. Kế toán từ chối giảm tiền cho một buổi có phép thì buổi đó lại tính là nợ. `learning` hỏi `finance` qua `learning.Billing.Settled`.
   - Lớp có buổi thêm lẻ thì mỗi buổi thêm thay cho một buổi đã hủy, cũ nhất trước, miễn buổi thêm không sớm hơn buổi hủy quá 31 ngày. Hủy chính buổi thêm lẻ thì không tính thêm nợ, giống cách đếm buổi của kỳ học phí.
   - Lượt bù tự bị bỏ mà em vẫn còn thiếu buổi đó thì dòng ở buổi bù giữ `attendance_records.dropped_makeup_for` (migration `000010_dropped_makeups`). Trang chính của nơi dạy và lịch học hiện số lượt bị bỏ; danh sách nêu lý do và luôn có em đó, kể cả vắng không phép hay học theo gói, vì phụ huynh đang chờ buổi ấy. Thông báo mất khi xếp lượt khác hoặc khi có người bấm “Đã báo phụ huynh”. Em đã nghỉ lớp nhưng vẫn giữ lượt bù thì cũng được báo. Nhân viên tự bấm bỏ lượt bù thì không có thông báo. Hệ thống không tự nhắn phụ huynh.
-- **Chưa có:** đổi người dạy thay của một buổi, điểm danh ngoại tuyến, báo có phép trước ngày học.
+- **Chưa có:** điểm danh ngoại tuyến, báo có phép trước ngày học.
 
 ### Học phí và công nợ
 
