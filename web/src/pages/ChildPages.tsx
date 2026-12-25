@@ -10,7 +10,7 @@ import {
   type ChildTuition,
 } from '../api/client'
 import { addDays, isDate, mondayOf, showTime, weekdayNames, weekdayOf } from '../lib/dates'
-import { describePayment, paymentStatusNames } from '../lib/payments'
+import { describePayment, describeRefund, paymentStatusNames } from '../lib/payments'
 import { showDate, today } from '../lib/students'
 import { describeSessionsLeft, dueText, money } from '../lib/tuition'
 import { Card, Loading, LoadError, Page, TextLink } from '../ui'
@@ -175,7 +175,7 @@ export function ChildTuitionPage() {
   // Nor next to an error.
   if (tuition.isError) return <LoadError error={tuition.error} retry={() => void tuition.refetch()} />
 
-  const { owed, overdue, credit, pending, account, statements, packages, payments } = tuition.data
+  const { owed, overdue, credit, pending, account, statements, packages, payments, refunds } = tuition.data
   return (
     <>
       <section className="space-y-1">
@@ -235,6 +235,23 @@ export function ChildTuitionPage() {
           ))}
         </ul>
       </section>
+      {refunds.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Tiền trung tâm đã hoàn</h2>
+          <ul className="space-y-3">
+            {refunds.map((refund) => (
+              <li key={refund.id}>
+                <Card>
+                  <div>
+                    <p className="font-semibold">{money(refund.amount)}</p>
+                    <p className="text-sm text-slate-600">{describeRefund(refund)}</p>
+                  </div>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   )
 }

@@ -45,6 +45,13 @@ type childPayment struct {
 	RefCode    string    `json:"ref_code"`
 }
 
+type childRefund struct {
+	ID         uuid.UUID `json:"id"`
+	Amount     int64     `json:"amount"`
+	Method     string    `json:"method"`
+	RefundedOn string    `json:"refunded_on"`
+}
+
 type childTuition struct {
 	Owed       int64            `json:"owed"`
 	Overdue    int64            `json:"overdue"`
@@ -54,6 +61,7 @@ type childTuition struct {
 	Statements []childStatement `json:"statements"`
 	Packages   []childPackage   `json:"packages"`
 	Payments   []childPayment   `json:"payments"`
+	Refunds    []childRefund    `json:"refunds"`
 }
 
 func (s *Service) handleGetChild(w http.ResponseWriter, r *http.Request) error {
@@ -143,7 +151,23 @@ func (s *Service) readChild(ctx context.Context, tx pgx.Tx, orgID, studentID uui
 		}
 	}
 
-	return view, nil
+	view.Refunds, err = readChildRefunds(ctx, tx, orgID, studentID)
+
+	return view, err
+}
+
+func readChildRefunds(ctx context.Context, tx pgx.Tx, orgID, studentID uuid.UUID) ([]childRefund, error) {
+	refunds, err := readRefunds(ctx, tx, orgID, studentID)
+	views := []childRefund{}
+
+	for _, one := range refunds {
+		// One that was undone never reached the parent.
+		if !one.Reversed {
+			views = append(views, childRefund{one.ID, one.Amount, one.Method, one.RefundedOn})
+		}
+	}
+
+	return views, err
 }
 
 func childStatementOf(of openStatement, account *bankAccount) (childStatement, error) {

@@ -331,6 +331,10 @@ export const decidePayment = (id: string, paymentId: string, body: Body<'decideP
   send<Payment>('POST', `${organization(id)}/payments/${paymentId}/decision`, body)
 export const getStudentPayments = (id: string, studentId: string, signal?: AbortSignal) =>
   send<StudentPayments>('GET', `${student(id, studentId)}/payments`, undefined, signal)
+export const refundCredit = (id: string, studentId: string, body: Body<'refundCredit'>) =>
+  send<StudentPayments>('POST', `${student(id, studentId)}/refunds`, body)
+export const reverseRefund = (id: string, refundId: string, body: Body<'reverseRefund'>) =>
+  send<StudentPayments>('POST', `${organization(id)}/refunds/${refundId}/reversal`, body)
 export const spendCredit = (id: string, studentId: string, body: Body<'useCredit'>) =>
   send<StudentPayments>('POST', `${student(id, studentId)}/credit-use`, body)
 

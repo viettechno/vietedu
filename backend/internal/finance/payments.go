@@ -542,6 +542,7 @@ type studentPayments struct {
 	Revision   string          `json:"revision"`
 	Statements []openStatement `json:"statements"`
 	Payments   []paymentView   `json:"payments"`
+	Refunds    []refundView    `json:"refunds"`
 }
 
 func (s *Service) readStudentPayments(ctx context.Context, tx pgx.Tx, member identity.Member, id uuid.UUID) (studentPayments, error) {
@@ -568,7 +569,11 @@ func (s *Service) readStudentPayments(ctx context.Context, tx pgx.Tx, member ide
 		return view, err
 	}
 
-	view.Payments, err = readPayments(ctx, tx, member, paymentFilter{student: &id})
+	if view.Payments, err = readPayments(ctx, tx, member, paymentFilter{student: &id}); err != nil {
+		return view, err
+	}
+
+	view.Refunds, err = readRefunds(ctx, tx, member.OrganizationID, id)
 
 	return view, err
 }

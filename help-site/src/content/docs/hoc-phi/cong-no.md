@@ -49,4 +49,4 @@ Số tiền ban đầu, người điều chỉnh và lý do luôn được giữ
 
 Khi giảm nhiều hơn số em còn nợ, phần đã đóng dư ra được ghi thành số dư của em. Em đóng dư cũng vậy.
 
-Số dư không tự trừ vào khoản mới, bạn [bấm nút để dùng](/hoc-phi/ghi-tien/#dùng-số-dư). Phần mềm chưa ghi được việc hoàn tiền mặt.
+Số dư không tự trừ vào khoản mới, bạn [bấm nút để dùng](/hoc-phi/ghi-tien/#dùng-số-dư). Bạn cũng có thể [hoàn số dư cho phụ huynh](/hoc-phi/ghi-tien/#hoàn-tiền-cho-phụ-huynh).

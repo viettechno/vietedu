@@ -56,6 +56,7 @@ const messages: Record<ErrorCode, string> = {
     'Đã phát hành học phí theo cách cũ nên không đổi được. Hãy mở lớp mới với cách tính mới rồi chuyển các em sang.',
   invalid_amount: 'Số tiền chưa đúng, hoặc nằm ngoài khoảng cho phép.',
   installments_mismatch: 'Các đợt đóng phải theo thứ tự ngày và cộng lại đúng bằng phí cả khóa.',
+  credit_refunded: 'Một phần tiền này đã hoàn cho phụ huynh. Nếu lần hoàn tiền đó ghi nhầm thì hủy nó trước.',
   tuition_changed: 'Số liệu vừa có thay đổi và đã được tải lại. Kiểm tra lại rồi làm tiếp nhé.',
   invalid_account_number: 'Số tài khoản gồm 4 đến 19 chữ số hoặc chữ cái không dấu.',
   not_missed: 'Có em không còn vắng buổi gốc nên không cần học bù. Xem lại điểm danh của buổi đó nhé.',

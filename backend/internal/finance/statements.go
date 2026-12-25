@@ -24,7 +24,7 @@ import (
 type standing struct {
 	balances
 
-	payments int64 // recorded, whatever became of them
+	payments int64 // recorded, whatever became of them, and refunds
 	pending  int64 // the amount that nobody has confirmed yet
 }
 
@@ -45,8 +45,12 @@ func (s *Service) readStandings(ctx context.Context, tx pgx.Tx, orgID uuid.UUID,
 	}
 
 	rows, err := tx.Query(ctx, `
-		SELECT student_id, count(*), coalesce(sum(amount) FILTER (WHERE status = 'PENDING'), 0)::bigint
-		FROM finance.payments WHERE organization_id = $1 AND ($2::uuid IS NULL OR student_id = $2) GROUP BY 1`, orgID, student)
+		SELECT student_id, count(*), coalesce(sum(pending), 0)::bigint
+		FROM (
+			SELECT student_id, CASE WHEN status = 'PENDING' THEN amount ELSE 0 END AS pending FROM finance.payments WHERE organization_id = $1
+			UNION ALL
+			SELECT student_id, 0 FROM finance.refunds WHERE organization_id = $1) m
+		WHERE $2::uuid IS NULL OR student_id = $2 GROUP BY 1`, orgID, student)
 	if err != nil {
 		return nil, fmt.Errorf("count payments: %w", err)
 	}

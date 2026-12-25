@@ -1,5 +1,11 @@
 import { useState } from 'react'
-import { decidePayment, type OpenStatement, type Payment, type PaymentDecision } from '../api/client'
+import {
+  decidePayment,
+  type OpenStatement,
+  type Payment,
+  type PaymentDecision,
+  type PaymentMethod,
+} from '../api/client'
 import { onSubmit } from '../lib/forms'
 import { dayOf, describePayment, paymentMethodNames, paymentStatusNames, useCanConfirm } from '../lib/payments'
 import { today } from '../lib/students'
@@ -32,17 +38,23 @@ export function StatementSummary({ statement }: { statement: OpenStatement }) {
   )
 }
 
+export function MethodSelect({ initial = 'BANK_TRANSFER' }: { initial?: PaymentMethod }) {
+  return (
+    <Select label="Hình thức" id="method" name="method" defaultValue={initial}>
+      {Object.entries(paymentMethodNames).map(([method, name]) => (
+        <option key={method} value={method}>
+          {name}
+        </option>
+      ))}
+    </Select>
+  )
+}
+
 /** How and when the money came. */
 export function ReceivedFields({ error }: { error: Error | null }) {
   return (
     <>
-      <Select label="Hình thức" id="method" name="method" defaultValue="BANK_TRANSFER">
-        {Object.entries(paymentMethodNames).map(([method, name]) => (
-          <option key={method} value={method}>
-            {name}
-          </option>
-        ))}
-      </Select>
+      <MethodSelect />
       <Field
         label="Ngày nhận tiền"
         name="received_on"
@@ -107,7 +119,13 @@ export function PaymentCard({ payment, named = false }: { payment: Payment; name
             <Button type="submit" look="danger" busy={decide.isPending}>
               {pending ? 'Bỏ khoản này' : 'Hủy xác nhận'}
             </Button>
-            <Button look="plain" onClick={() => setAsked(null)}>
+            <Button
+              look="plain"
+              onClick={() => {
+                setAsked(null)
+                decide.reset()
+              }}
+            >
               Để nguyên
             </Button>
           </div>

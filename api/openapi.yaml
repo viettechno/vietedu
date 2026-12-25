@@ -1438,6 +1438,59 @@ paths:
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
         "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/students/{studentId}/refunds:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: refundCredit
+      summary: Ghi tiền đã trả lại cho phụ huynh, lấy từ số dư của học sinh
+      description: |
+        Chỉ hoàn được từ số dư. Quá số dư thì trả invalid_amount. Số liệu đã khác bản đang xem thì trả tuition_changed,
+        nên bấm hai lần không ghi hai lần.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefundRequest" }
+      responses:
+        "200":
+          description: Sau khi hoàn
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentPayments" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/refunds/{refundId}/reversal:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: refundId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: reverseRefund
+      summary: Hủy một lần hoàn tiền ghi nhầm. Số tiền trở lại số dư
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        "200":
+          description: Sau khi hủy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentPayments" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
   /v1/organizations/{organizationId}/sessions/{sessionId}/attendance/{studentId}/makeup:
     parameters:
       - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1747,6 +1800,7 @@ components:
         - invalid_amount
         - installments_mismatch
         - tuition_changed
+        - credit_refunded
         - invalid_account_number
         - not_missed
         - already_made_up
@@ -3100,13 +3154,36 @@ components:
       allOf:
         - $ref: "#/components/schemas/StudentName"
         - type: object
-          required: [owed, credit, revision, statements, payments]
+          required: [owed, credit, revision, statements, payments, refunds]
           properties:
             owed: { type: integer, description: "Tổng còn nợ, gồm cả khoản chưa đến hạn" }
             credit: { type: integer }
             revision: { type: string }
             statements: { type: array, items: { $ref: "#/components/schemas/OpenStatement" } }
             payments: { type: array, items: { $ref: "#/components/schemas/Payment" } }
+            refunds: { type: array, items: { $ref: "#/components/schemas/Refund" }, description: Mới nhất trước }
+    Refund:
+      type: object
+      required: [id, amount, method, refunded_on, reason, refunded_by, reversed, reversed_by, reversed_reason]
+      properties:
+        id: { type: string, format: uuid }
+        amount: { type: integer }
+        method: { $ref: "#/components/schemas/PaymentMethod" }
+        refunded_on: { $ref: "#/components/schemas/Date" }
+        reason: { type: string }
+        refunded_by: { type: string }
+        reversed: { type: boolean, description: "Đã hủy vì ghi nhầm, tiền đã trở lại số dư" }
+        reversed_by: { type: string }
+        reversed_reason: { type: string }
+    RefundRequest:
+      type: object
+      required: [amount, method, refunded_on, reason, revision]
+      properties:
+        amount: { type: integer, minimum: 1, description: Không quá số dư }
+        method: { $ref: "#/components/schemas/PaymentMethod" }
+        refunded_on: { $ref: "#/components/schemas/Date" }
+        reason: { type: string, minLength: 1, maxLength: 200 }
+        revision: { type: string }
     UseCreditRequest:
       type: object
       required: [revision]
@@ -3143,7 +3220,7 @@ components:
     ChildTuition:
       type: object
       description: Học phí như phụ huynh thấy. Không có lý do điều chỉnh, tên nhân viên hay ghi chú của trung tâm
-      required: [owed, overdue, credit, pending, account, statements, packages, payments]
+      required: [owed, overdue, credit, pending, account, statements, packages, payments, refunds]
       properties:
         owed: { type: integer, description: Tổng còn phải đóng của các phiếu bên dưới }
         overdue: { type: integer }
@@ -3161,3 +3238,14 @@ components:
               class_name: { type: string }
               sessions_left: { type: integer, description: Số âm là đã học vượt gói }
         payments: { type: array, items: { $ref: "#/components/schemas/ChildPayment" }, description: "Mới nhất trước, không gồm khoản trung tâm ghi nhầm rồi bỏ" }
+        refunds:
+          type: array
+          description: Tiền trung tâm đã trả lại, mới nhất trước, không gồm lần ghi nhầm
+          items:
+            type: object
+            required: [id, amount, method, refunded_on]
+            properties:
+              id: { type: string, format: uuid }
+              amount: { type: integer }
+              method: { $ref: "#/components/schemas/PaymentMethod" }
+              refunded_on: { $ref: "#/components/schemas/Date" }

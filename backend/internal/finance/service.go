@@ -23,6 +23,7 @@ var (
 	errPolicyName     = &httpapi.Error{Status: http.StatusConflict, Code: "policy_name_taken", Field: "name"}
 	errPolicyInUse    = &httpapi.Error{Status: http.StatusConflict, Code: "policy_in_use", Field: "policy_id"}
 	errChanged        = &httpapi.Error{Status: http.StatusConflict, Code: "tuition_changed"}
+	errRefunded       = &httpapi.Error{Status: http.StatusConflict, Code: "credit_refunded"}
 	errConsentRefused = &httpapi.Error{Status: http.StatusConflict, Code: "consent_refused"}
 )
 
@@ -88,6 +89,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST "+org+"/payments/{paymentId}/decision", s.handleDecidePayment)
 	handle("GET "+org+"/students/{studentId}/payments", s.handleGetPayments)
 	handle("POST "+org+"/students/{studentId}/credit-use", s.handleUseCredit)
+	handle("POST "+org+"/students/{studentId}/refunds", s.handleRefund)
+	handle("POST "+org+"/refunds/{refundId}/reversal", s.handleReverseRefund)
 	handle("GET "+org+"/children/{studentId}/tuition", s.handleGetChild)
 }
 
