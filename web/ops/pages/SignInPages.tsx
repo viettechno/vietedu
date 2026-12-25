@@ -31,7 +31,7 @@ export function LoginPage() {
 
   return (
     <Page title="Đăng nhập nội bộ">
-      <p>Trang này chỉ dành cho nhân viên VietEdu.</p>
+      <p>Trang này chỉ dành cho nhân viên Viettechno.</p>
       <form
         className="space-y-4"
         onSubmit={onSubmit((value) =>

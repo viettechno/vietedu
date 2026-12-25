@@ -26,7 +26,7 @@ const (
 	// A phone's clock may be one period off either way.
 	totpDrift = 1
 
-	totpIssuer = "VietEdu noi bo"
+	totpIssuer = "Viettechno Edu noi bo"
 	qrScale    = 6
 )
 

@@ -56,7 +56,7 @@ function Header() {
     <header className="bg-slate-800 pt-[env(safe-area-inset-top)] text-white">
       <div className="flex items-center justify-between px-4">
         <Link to="/" className="inline-flex min-h-14 items-center text-lg font-semibold">
-          VietEdu nội bộ
+          Viettechno Edu nội bộ
         </Link>
         {me.data && (
           <button

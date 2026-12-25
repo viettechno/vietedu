@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: VietEdu Internal Admin API
+  title: Viettechno Edu Internal Admin API
   version: 0.1.0
   description: >
     API của trang quản trị nội bộ, chỉ dành cho nhân viên VietClass. Chạy thành tiến trình riêng (`server ops`), địa chỉ riêng
