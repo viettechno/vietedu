@@ -107,8 +107,16 @@ func TestSubstituteAndClassTeachers(t *testing.T) {
 
 	lessons = p.sessions(1, 2, "")
 	assert.Equal(t, []string{"moi"}, taughtBy(lessons[0]))
-	assert.Equal(t, []string{"thay"}, taughtBy(lessons[1]))
+	assert.ElementsMatch(t, []string{"thay", "moi"}, taughtBy(lessons[1]), "the new one comes in for who left")
 	assert.Empty(t, former.sessions(1, 2, ""))
+
+	// The substitute takes over the class: they are its teacher now.
+	p.must(http.StatusOK, http.MethodPut, p.sessionTeachers(lessons[1]), teachers(third))
+	p.must(http.StatusOK, http.MethodPatch, p.classPath(class), teachers(third))
+	assert.Equal(t, false, items(p.sessions(2, 2, "")[0]["teachers"])[0]["substitute"])
+	p.must(http.StatusOK, http.MethodPatch, p.classPath(class), teachers(second))
+	assert.Equal(t, []string{"moi"}, taughtBy(p.sessions(2, 2, "")[0]), "it follows the class")
+	p.must(http.StatusOK, http.MethodPut, p.sessionTeachers(lessons[1]), teachers(third))
 
 	// Moved, a lesson is for the class to teach again.
 	p.must(http.StatusOK, http.MethodPatch, fmt.Sprintf("%s/sessions/%v", p.org, lessons[1]["id"]),
@@ -138,9 +146,47 @@ func TestWhoSetsSubstitutes(t *testing.T) {
 	stranger.refused(http.StatusNotFound, "not_found", "", http.MethodPut, path, teachers(elsewhere))
 	stranger.refused(http.StatusNotFound, "not_found", "", http.MethodPut, stranger.sessionTeachers(lessons[0]), teachers(elsewhere))
 	p.refused(http.StatusBadRequest, "invalid_request", "teachers", http.MethodPut, path, teachers(elsewhere))
-	p.refused(http.StatusBadRequest, "required", "teachers", http.MethodPut, path, object{"teachers": list{}})
 	receptionist.must(http.StatusOK, http.MethodPut, path, teachers(usual))
 
 	p.must(http.StatusOK, http.MethodPost, fmt.Sprintf("%s/sessions/%v/cancel", p.org, lessons[1]["id"]), object{"reason": "Nghỉ"})
 	p.refused(http.StatusConflict, "conflict", "", http.MethodPut, p.sessionTeachers(lessons[1]), teachers(usual))
+}
+
+// A mistake can be undone, whatever became of the lesson or the class.
+func TestTakingASubstituteBack(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	substitute, other := p.hire("thay", "TEACHER")
+	_, usual := p.hire("co", "TEACHER")
+	an := p.add(newStudent("An", "0911111111"))
+	class := p.class("6A", ahead())
+	p.enroll(class, date(-1), an)
+
+	// The class has no teacher, so nobody to choose again.
+	lessons := p.sessions(-1, 2, "")
+	p.must(http.StatusOK, http.MethodPut, p.sessionTeachers(lessons[1]), teachers(other))
+	require.Len(t, substitute.sessions(-1, 2, ""), 1)
+	assert.Empty(t, taughtBy(p.must(http.StatusOK, http.MethodPut, p.sessionTeachers(lessons[1]), object{"teachers": list{}})))
+	assert.Empty(t, substitute.sessions(-1, 2, ""))
+
+	// Canceled, a lesson no longer opens its students.
+	p.must(http.StatusOK, http.MethodPut, p.sessionTeachers(lessons[1]), teachers(other))
+	substitute.sheet(lessons[1])
+	p.must(http.StatusOK, http.MethodPost, fmt.Sprintf("%s/sessions/%v/cancel", p.org, lessons[1]["id"]), object{"reason": "Nghỉ"})
+	substitute.refused(http.StatusNotFound, "not_found", "", http.MethodGet, p.attendance(lessons[1]), nil)
+
+	// Who had the class then can be let in to mark a past lesson.
+	p.must(http.StatusOK, http.MethodPatch, p.classPath(class), teachers(other))
+	p.must(http.StatusOK, http.MethodPut, p.sessionTeachers(lessons[0]), teachers(other))
+	p.must(http.StatusOK, http.MethodPatch, p.classPath(class), teachers(usual))
+	substitute.refused(http.StatusNotFound, "not_found", "", http.MethodGet, p.attendance(lessons[0]), nil)
+	p.must(http.StatusOK, http.MethodPut, p.sessionTeachers(lessons[0]), teachers(other))
+	substitute.must(http.StatusOK, http.MethodPost, p.attendance(lessons[0]), marking("", mark(an, "PRESENT", 0)))
+
+	// The class is over, and what was taught can still be corrected.
+	p.must(http.StatusOK, http.MethodPost, p.classPath(class)+"/end", object{"on": date(0)})
+	p.must(http.StatusOK, http.MethodPut, p.sessionTeachers(lessons[0]), object{"teachers": list{}})
+	assert.Equal(t, []string{"co"}, taughtBy(p.sessions(-1, -1, "")[0]))
 }

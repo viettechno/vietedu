@@ -94,7 +94,7 @@ type sessionTeachersInput struct {
 }
 
 // handleSetSessionTeachers changes who teaches one lesson, or who taught it. The
-// class keeps its teachers.
+// class keeps its teachers. An empty list stands for those of the class.
 func (s *Service) handleSetSessionTeachers(w http.ResponseWriter, r *http.Request) error {
 	id, err := pathID(r, "sessionId")
 	if err != nil {
@@ -104,10 +104,6 @@ func (s *Service) handleSetSessionTeachers(w http.ResponseWriter, r *http.Reques
 	request, err := httpapi.ReadJSON[sessionTeachersInput](w, r)
 	if err != nil {
 		return err
-	}
-
-	if len(request.Teachers) == 0 {
-		return httpapi.ErrRequired.On(fieldTeachers)
 	}
 
 	if err := checkTeachers(request.Teachers); err != nil {
@@ -132,10 +128,6 @@ func (s *Service) handleSetSessionTeachers(w http.ResponseWriter, r *http.Reques
 			return httpapi.ErrConflict
 		}
 
-		if err := checkActive(ctx, tx, orgID, found.classID); err != nil {
-			return err
-		}
-
 		if err := s.setSessionTeachers(ctx, tx, orgID, found, request.Teachers); err != nil {
 			return err
 		}
@@ -158,10 +150,13 @@ func (s *Service) setSessionTeachers(ctx context.Context, tx pgx.Tx, orgID uuid.
 		return err
 	}
 
-	ofClass, err := readTeacherRows(ctx, tx, `SELECT membership_id, role, false FROM learning.class_teachers
-		WHERE organization_id = $1 AND class_id = $2`, orgID, of.classID)
+	ofClass, err := readTeachersOf(ctx, tx, orgID, of.classID)
 	if err != nil {
 		return err
+	}
+
+	if len(teachers) == 0 {
+		teachers = inputsOf(ofClass)
 	}
 
 	before, err := readTeacherRows(ctx, tx, `DELETE FROM learning.session_teachers
@@ -200,15 +195,8 @@ func withSubstitutes(teachers []teacherInput, ofClass, before []sessionTeacher, 
 		is := func(other sessionTeacher) bool { return other.MembershipID == teacher.MembershipID }
 		after[i] = sessionTeacher{teacherInput: teacher, Substitute: !slices.ContainsFunc(ofClass, is)}
 
-		if at := slices.IndexFunc(before, is); at >= 0 {
-			// They may have taught the class then, and have left it since.
-			after[i].Substitute = after[i].Substitute && before[at].Substitute
-
-			continue
-		}
-
 		// As in setTeachers: who no longer works here can stay, but cannot be added.
-		if after[i].Substitute && !slices.ContainsFunc(colleagues, func(c identity.Colleague) bool {
+		if after[i].Substitute && !slices.ContainsFunc(before, is) && !slices.ContainsFunc(colleagues, func(c identity.Colleague) bool {
 			return c.Active && c.MembershipID == teacher.MembershipID
 		}) {
 			return nil, httpapi.ErrInvalidRequest.On(fieldTeachers)
@@ -216,6 +204,11 @@ func withSubstitutes(teachers []teacherInput, ofClass, before []sessionTeacher, 
 	}
 
 	return after, nil
+}
+
+func readTeachersOf(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID) ([]sessionTeacher, error) {
+	return readTeacherRows(ctx, tx, `SELECT membership_id, role, false FROM learning.class_teachers
+		WHERE organization_id = $1 AND class_id = $2`, orgID, classID)
 }
 
 func readTeacherRows(ctx context.Context, tx pgx.Tx, sql string, args ...any) ([]sessionTeacher, error) {
@@ -263,26 +256,108 @@ func sameTeachers(a []teacherInput, b []sessionTeacher) bool {
 	return len(a) == len(b) && !slices.ContainsFunc(b, func(t sessionTeacher) bool { return !slices.Contains(a, t.teacherInput) })
 }
 
-// forgetFormerTeachers takes who no longer teaches a class out of its coming
-// lessons that have teachers of their own because of a substitute.
-func forgetFormerTeachers(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, now time.Time) error {
-	if _, err := tx.Exec(ctx, `
-		DELETE FROM learning.session_teachers x USING learning.class_sessions s
-		WHERE x.organization_id = $1 AND NOT x.substitute AND s.organization_id = x.organization_id AND s.id = x.session_id
-		  AND s.class_id = $2 AND s.status = 'SCHEDULED' AND s.starts_at > $3
-		  AND NOT EXISTS (SELECT FROM learning.class_teachers t
-			WHERE t.organization_id = s.organization_id AND t.class_id = s.class_id AND t.membership_id = x.membership_id)`,
-		orgID, classID, now); err != nil {
-		return fmt.Errorf("forget former teachers: %w", err)
+// followClass returns who teaches a coming lesson with teachers of its own, once
+// the class has after instead of before as its teachers.
+func followClass(lesson, before, after []sessionTeacher) []sessionTeacher {
+	in := func(list []sessionTeacher, one sessionTeacher) bool {
+		return slices.ContainsFunc(list, func(t sessionTeacher) bool { return t.MembershipID == one.MembershipID })
+	}
+
+	var (
+		next       []sessionTeacher
+		lost, kept bool
+	)
+
+	for _, teacher := range lesson {
+		switch {
+		case in(after, teacher):
+			kept = kept || !teacher.Substitute
+			teacher.Substitute = false
+		case !teacher.Substitute:
+			lost = true
+
+			continue
+		}
+
+		next = append(next, teacher)
+	}
+
+	// Someone new takes the place of who left. When that person was replaced in this
+	// lesson anyway, the substitute has it.
+	left := slices.ContainsFunc(before, func(t sessionTeacher) bool { return !in(after, t) })
+	if !lost && (left || !kept) {
+		return next
+	}
+
+	hasMain := slices.ContainsFunc(next, func(t sessionTeacher) bool { return t.Role == mainTeacher })
+
+	for _, teacher := range after {
+		if in(before, teacher) || in(next, teacher) {
+			continue
+		}
+
+		if hasMain {
+			teacher.Role = assistantTeacher
+		}
+
+		next = append(next, teacher)
+	}
+
+	return next
+}
+
+// reviseSessionTeachers applies a change of the teachers of a class, who were
+// before, to its coming lessons that have teachers of their own.
+func reviseSessionTeachers(ctx context.Context, tx pgx.Tx, orgID, classID uuid.UUID, before []sessionTeacher, now time.Time) error {
+	after, err := readTeachersOf(ctx, tx, orgID, classID)
+	if err != nil {
+		return err
+	}
+
+	rows, err := tx.Query(ctx, `
+		SELECT s.id, s.class_id, s.status, s.starts_at, s.ends_at FROM learning.class_sessions s
+		WHERE s.organization_id = $1 AND s.class_id = $2 AND s.status = 'SCHEDULED' AND s.starts_at > $3
+		  AND EXISTS (SELECT FROM learning.session_teachers t WHERE t.organization_id = s.organization_id AND t.session_id = s.id)`,
+		orgID, classID, now)
+	if err != nil {
+		return fmt.Errorf("list lessons with teachers: %w", err)
+	}
+
+	lessons, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (taughtSession, error) {
+		var one taughtSession
+
+		return one, row.Scan(&one.id, &one.classID, &one.status, &one.starts, &one.ends)
+	})
+	if err != nil {
+		return fmt.Errorf("list lessons with teachers: %w", err)
+	}
+
+	for _, lesson := range lessons {
+		own, err := readTeacherRows(ctx, tx, `DELETE FROM learning.session_teachers
+			WHERE organization_id = $1 AND session_id = $2 RETURNING membership_id, role, substitute`, orgID, lesson.id)
+		if err != nil {
+			return err
+		}
+
+		next := followClass(own, before, after)
+		if sameTeachers(inputsOf(next), after) {
+			continue
+		}
+
+		if err := insertSessionTeachers(ctx, tx, orgID, lesson, next); err != nil {
+			return err
+		}
 	}
 
 	return nil
 }
 
 // findSession returns a session of a class the member may see, or one that they
-// teach, in their class or as a substitute, if all is false.
+// teach, in their class or as a substitute, if all is false. A canceled lesson has
+// no substitute any more.
 func findSession(ctx context.Context, tx pgx.Tx, member identity.Member, id uuid.UUID, all bool) (taughtSession, error) {
-	return findSessionWhere(ctx, tx, member, id, all, teachesSession)
+	return findSessionWhere(ctx, tx, member, id, all,
+		`(`+teachesClass+` OR s.status <> 'CANCELLED' AND `+teachesSession+`)`)
 }
 
 // findOwnSession is findSession without the lessons that the member only teaches

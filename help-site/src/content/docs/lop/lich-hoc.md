@@ -37,7 +37,7 @@ Khi giáo viên bận, bạn xếp người khác dạy thay riêng buổi đó,
 
 Người dạy thay thấy buổi này trong lịch của mình, xem được danh sách học sinh và điểm danh, nhưng không mở được trang lớp và không thấy liên hệ của phụ huynh. Buổi được tính cho người dạy thay.
 
-Buổi đã điểm danh vẫn đổi được, ví dụ khi quên ghi người dạy thay. Muốn bỏ dạy thay, chọn lại giáo viên của lớp. Nếu bạn dời buổi, người dạy của lớp dạy lại buổi đó.
+Buổi đã điểm danh vẫn đổi được, ví dụ khi quên ghi người dạy thay. Muốn bỏ dạy thay, bấm **Bỏ người thứ 1** rồi **Lưu**, buổi đó về lại người dạy của lớp. Nếu bạn dời buổi hoặc đổi lịch hằng tuần làm buổi đổi giờ, hãy xếp lại người dạy thay.
 
 ## Cho nghỉ nhiều ngày, ví dụ nghỉ Tết
 

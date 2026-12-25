@@ -1936,6 +1936,7 @@ export interface components {
             reason: string;
         };
         SessionTeachersRequest: {
+            /** @description Rỗng: người dạy của lớp */
             teachers: components["schemas"]["TeacherInput"][];
         };
         SessionTeacher: {

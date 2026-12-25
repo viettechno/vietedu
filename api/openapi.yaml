@@ -2348,7 +2348,7 @@ components:
       type: object
       required: [teachers]
       properties:
-        teachers: { type: array, minItems: 1, maxItems: 10, items: { $ref: "#/components/schemas/TeacherInput" } }
+        teachers: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/TeacherInput" }, description: "Rỗng: người dạy của lớp" }
     SessionTeacher:
       type: object
       required: [membership_id, display_name, role, substitute]

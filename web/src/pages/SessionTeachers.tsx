@@ -80,7 +80,7 @@ function TeachersForm({ session, options, close }: { session: Session; options: 
           {other.class_name} cùng ngày. Bạn vẫn lưu được.
         </Notice>
       ))}
-      {chosen.length === 0 && <p>Chọn ít nhất một người dạy.</p>}
+      {chosen.length === 0 && <p>Không chọn ai thì buổi này do người dạy của lớp dạy.</p>}
       <ErrorNote error={save.error} />
       <SaveButtons busy={save.isPending} close={close} back="Quay lại" />
     </form>
