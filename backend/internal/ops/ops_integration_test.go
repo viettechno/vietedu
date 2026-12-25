@@ -132,6 +132,7 @@ type browser struct {
 	url    string
 
 	id, email, secret string // of a member of staff
+	setupCode         string // the code that finished the setup
 }
 
 func (a *app) browser(url string) *browser {
@@ -226,8 +227,9 @@ func (a *app) setUp(link any) *browser {
 	b := a.browser(a.url)
 	shown := b.must(http.StatusOK, http.MethodPost, "/v1/setup/lookup", object{"token": tokenOf(link)})
 	b.secret, b.email = text(shown["secret"]), text(shown["email"])
+	b.setupCode = a.code(b.secret)
 	me := b.must(http.StatusOK, http.MethodPost, "/v1/setup",
-		object{"token": tokenOf(link), "password": password, "code": a.code(b.secret)})
+		object{"token": tokenOf(link), "password": password, "code": b.setupCode})
 	b.id = text(me["staff"].(object)["id"]) //nolint:forcetypeassert,errcheck // A test may panic.
 
 	return b
@@ -331,7 +333,7 @@ func TestSignIn(t *testing.T) {
 		assert.JSONEq(t, `{"code":"wrong_credentials"}`, string(answer))
 	}
 
-	wrong(password, a.code(admin.secret))
+	wrong(password, admin.setupCode)
 	a.later(30 * time.Second)
 	wrong(password, "")
 	wrong(password, "000000x")

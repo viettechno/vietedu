@@ -390,3 +390,36 @@ test('cancels the lessons of a holiday for the classes that were chosen', async 
     { session_ids: ['b1'], reason: 'Nghỉ Tết' },
   ])
 })
+
+test('a class that a colleague just ended drops out of the holiday', async () => {
+  const van = { ...toan, id: 'k2', name: 'Văn 6A' }
+  const tet = { ...buoi, date: '2027-02-04', planned_date: '2027-02-04' }
+  const other = { ...tet, id: 'b3', class_id: 'k2', class_name: 'Văn 6A' }
+  const calls = serve({
+    ...signedIn,
+    [`GET ${api}/classes`]: [
+      [200, { classes: [toan, van] }],
+      [200, { classes: [toan] }],
+    ],
+    [`GET ${api}/sessions?from=2027-02-01&to=2027-02-14`]: [[200, { sessions: [tet, other] }]],
+    [`POST ${api}/session-cancellations`]: [
+      [409, { code: 'class_ended' }],
+      [200, { canceled: 1 }],
+    ],
+  })
+  open('/noi-day/c1/lich/nghi')
+  await screen.findByLabelText('Nghỉ từ ngày')
+  type('Nghỉ từ ngày', '2027-02-01')
+  type('Đến hết ngày', '2027-02-14')
+  await screen.findByRole('checkbox', { name: 'Văn 6A, 1 buổi' })
+  type('Lý do nghỉ', 'Nghỉ Tết')
+  press('Tiếp tục với 2 buổi')
+  press('Hủy 2 buổi')
+  fireEvent.click(await screen.findByRole('button', { name: 'Tiếp tục với 1 buổi' }))
+  press('Hủy 1 buổi')
+  expect(await screen.findByText('Đã hủy 1 buổi.')).toBeInTheDocument()
+  expect(bodies(calls, 'POST')).toEqual([
+    { session_ids: ['b1', 'b3'], reason: 'Nghỉ Tết' },
+    { session_ids: ['b1'], reason: 'Nghỉ Tết' },
+  ])
+})
