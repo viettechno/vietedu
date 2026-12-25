@@ -60,7 +60,10 @@ sed -i -e 's/^SITE_ADDRESS=.*/SITE_ADDRESS=localhost/' -e "s/^BACKUP_S3_ENDPOINT
   -e 's/^BACKUP_S3_REGION=.*/BACKUP_S3_REGION=vn-test/' -e 's/^BACKUP_S3_BUCKET=.*/BACKUP_S3_BUCKET=backup/' \
   -e 's/^BACKUP_S3_KEY=.*/BACKUP_S3_KEY=test-key/' -e 's/^BACKUP_S3_SECRET=.*/BACKUP_S3_SECRET=test-secret/' .env
 TAG=v0.0.1-2-gabc1234 make -s deploy >/dev/null 2>&1 && fail "deploy phải từ chối bản không phải phát hành"
-make -s deploy
+sed -i 's/^BACKUP_S3_SECRET=.*/BACKUP_S3_SECRET=go-nham/' .env
+make -s deploy >"$work/out" 2>&1 && fail "deploy phải dừng khi khóa S3 sai"
+sed -i 's/^BACKUP_S3_SECRET=.*/BACKUP_S3_SECRET=test-secret/' .env
+make -s deploy # sửa .env rồi chạy lại là được
 cp .env "$work/env-da-cat"
 
 # localhost dùng chứng chỉ Caddy tự ký.
@@ -81,7 +84,8 @@ make -s health
 
 step "Cập nhật phiên bản, có dữ liệu mới sau bản sao lưu"
 TAG=v0.0.2 make -s deploy
-equal "Phiên bản lưu trong .env" v0.0.2 "$(sed -n 's/^TAG=//p' .env)"
+equal "Phiên bản lưu trong .env" v0.0.2 "$(sed -n 's/^LAST_GOOD_TAG=//p' .env)"
+equal "Phiên bản các tác vụ hẹn giờ dùng" v0.0.2 "$(sed -n 's/^TAG=//p' .env)"
 export TAG=v0.0.2
 equal "Tạo tài khoản thứ hai, chỉ có trong WAL" 201 "$(register hai)"
 sleep 2; before_mistake="$(now)"; sleep 2
@@ -94,6 +98,12 @@ TIME="$before_mistake" make -s restore
 equal "Tài khoản đầu trở lại" 200 "$(login mot)"
 equal "Tài khoản thứ hai trở lại" 200 "$(login hai)"
 make -s health
+
+step "Khôi phục hỏng giữa chừng thì trả lại dữ liệu cũ"
+TIME='2099-01-01 00:00:00+07' make -s restore >"$work/out" 2>&1 && fail "không thể khôi phục tới tương lai"
+grep -q 'đã trả về chỗ cũ' "$work/out" || { cat "$work/out"; fail "phải trả dữ liệu cũ về"; }
+make -s deploy
+equal "Dữ liệu cũ còn nguyên" 200 "$(login hai)"
 
 step "Diễn tập khôi phục, hệ thống vẫn chạy"
 make -s restore-drill
@@ -117,6 +127,7 @@ make -s health
 step "Kẻ xấu dùng khóa của máy chủ để xóa kho"
 sleep 2; before_wipe="$(now)"; sleep 2
 aws s3 rm --recursive --only-show-errors s3://backup/
+sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 32)/" .env
 docker compose down -v >/dev/null 2>&1
 make -s restore >/dev/null 2>&1 && fail "kho đã bị xóa thì khôi phục thường phải lỗi"
 REPO_TIME="$before_wipe" make -s restore
@@ -130,5 +141,8 @@ docker stop $s3 >/dev/null
 make -s health >"$work/out" 2>&1 && fail "health phải báo lỗi"
 grep -q 'kho sao lưu' "$work/out" || fail "health phải nói rõ là kho sao lưu"
 equal "Trang web vẫn chạy khi kho hỏng" 200 "$(login ba)"
+make -s restore >"$work/out" 2>&1 && fail "restore phải dừng khi không đọc được kho"
+grep -q 'Chưa thay đổi gì' "$work/out" || fail "restore phải dừng trước khi tắt hệ thống"
+equal "Khôi phục hỏng không làm sập hệ thống" 200 "$(login ba)"
 
 echo; echo "✓ Đạt mọi bước sau $((SECONDS - start)) giây"

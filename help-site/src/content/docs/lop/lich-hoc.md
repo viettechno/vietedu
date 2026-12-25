@@ -28,6 +28,15 @@ Buổi đã hủy không lấy lại được, chỉ thêm được buổi khác
 
 Buổi đã điểm danh thì không dời hay hủy được nữa. Nếu điểm danh nhầm buổi, hãy bỏ hết điểm danh của buổi đó trước.
 
+## Cho nghỉ nhiều ngày, ví dụ nghỉ Tết
+
+1. Trong lịch học, bấm **Cho nghỉ nhiều ngày**.
+2. Chọn **Nghỉ từ ngày** và **Đến hết ngày**, tối đa 42 ngày một lần.
+3. Bỏ chọn lớp nào vẫn học. Bấm **Xem các buổi** để kiểm tra từng lớp.
+4. Ghi **Lý do nghỉ**, bấm nút **Tiếp tục**, xem lại số buổi rồi bấm **Hủy**.
+
+Kết quả giống như hủy từng buổi: không lấy lại được, học phí không giảm, và các em được tính là còn nợ buổi bù. Buổi đã điểm danh thì giữ nguyên. Phụ huynh có tài khoản thấy buổi nghỉ trong lịch của con, nhưng hệ thống không tự nhắn, nên bạn vẫn cần báo qua Zalo.
+
 ## Thêm một buổi lẻ
 
 Mở lớp, bấm **Thêm buổi lẻ**, chọn ngày giờ rồi bấm **Lưu**. Dùng cho buổi ôn thi hoặc buổi bù cho cả lớp.

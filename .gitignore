@@ -1,4 +1,5 @@
 .env
+/deploy/.drill-failed
 out/
 .DS_Store
 .idea/

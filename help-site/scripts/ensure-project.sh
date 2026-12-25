@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Creates the Pages project when it is missing and prints its address.
+# Usage: ensure-project.sh <project> [file holding the site address]
 # Needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
 set -euo pipefail
 
 project=$1
+settings=${2:-help-site/src/product.mjs}
 api="${CLOUDFLARE_API:-https://api.cloudflare.com/client/v4}/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
 body=$(mktemp)
 trap 'rm -f "$body"' EXIT
@@ -27,5 +29,5 @@ fi
 host=$(jq -er '.result.subdomain' "$body")
 echo "Địa chỉ của project: https://$host"
 if [ "$host" != "$project.pages.dev" ]; then
-  echo "::warning::Địa chỉ là https://$host, sửa site trong help-site/src/product.mjs cho đúng."
+  echo "::warning::Địa chỉ là https://$host, sửa site trong $settings cho đúng."
 fi

@@ -69,7 +69,7 @@ Hỏi cả hai hãng trước khi ký: dữ liệu và bản sao nằm ở thàn
 
 Lệnh này sao lưu trước, chạy migration, rồi thay ứng dụng. Trang web gián đoạn vài giây. Nếu `.env.example` có cài đặt mới, lệnh dừng và nói tên cài đặt còn thiếu.
 
-**Quay lại bản cũ:** `git checkout v1.2.2 && make deploy`. Database giữ nguyên ở phiên bản mới, nên migration phải luôn chạy được với bản ứng dụng ngay trước đó. Khi migration làm hỏng dữ liệu, dùng `make restore TIME=…` về lúc trước khi cập nhật.
+**Quay lại bản cũ:** `git checkout v1.2.2 && make deploy`. Database giữ nguyên ở phiên bản mới, nên migration phải luôn chạy được với bản ứng dụng ngay trước đó. Khi bản mới làm hỏng dữ liệu, checkout bản cũ **trước**, rồi mới `make restore TIME=…` về lúc trước khi cập nhật; nếu không, migration hỏng sẽ chạy lại.
 
 ## Sao lưu
 
@@ -77,7 +77,7 @@ Lệnh này sao lưu trước, chạy migration, rồi thay ứng dụng. Trang 
 | --- | --- |
 | Mất tối đa | Khoảng 1 phút dữ liệu: PostgreSQL gửi nhật ký thay đổi ít nhất mỗi phút khi có ghi |
 | Lịch | 2 giờ sáng mỗi ngày; Chủ nhật bản đầy đủ, ngày khác phần thay đổi |
-| Giữ | 4 bản đầy đủ, quay về được bất kỳ lúc nào trong khoảng 4 tuần gần nhất |
+| Giữ | Quay về được bất kỳ lúc nào trong 28 ngày gần nhất |
 | Mã hóa | AES-256 trên máy chủ trước khi gửi, nhà cung cấp kho không đọc được |
 | Chống xóa | Object Lock: người chiếm được máy chủ cũng không xóa hẳn được bản cũ trong thời gian giữ |
 | Không nằm trong bản sao lưu | `.env` (nhóm tự cất) và chứng chỉ HTTPS (tự xin lại) |
@@ -88,7 +88,7 @@ Dữ liệu cá nhân đã xóa khỏi ứng dụng vẫn còn trong bản sao l
 
 ## Theo dõi
 
-Mỗi 5 phút, máy chủ tự kiểm tra trang web, database, đường gửi sao lưu, tuổi bản sao lưu, dung lượng đĩa và kết quả các tác vụ hẹn giờ. Ổn thì gửi tín hiệu tới `HEARTBEAT_URL`, có lỗi thì gửi tên lỗi, không kèm dữ liệu của trung tâm. Đặt dịch vụ nhận tín hiệu báo động khi quá 10 phút không thấy gì: đó là cách biết máy chủ đã chết.
+Mỗi 5 phút, máy chủ tự kiểm tra trang web, database, đường gửi sao lưu, tuổi bản sao lưu, dung lượng đĩa và kết quả lần diễn tập gần nhất. Ổn thì gửi tín hiệu tới `HEARTBEAT_URL`, có lỗi thì gửi tên lỗi, không kèm dữ liệu của trung tâm. Đặt dịch vụ nhận tín hiệu báo động khi quá 10 phút không thấy gì: đó là cách biết máy chủ đã chết.
 
 | Lỗi | Việc cần làm |
 | --- | --- |
@@ -96,11 +96,11 @@ Mỗi 5 phút, máy chủ tự kiểm tra trang web, database, đường gửi s
 | Nhật ký không tới được kho sao lưu | Kiểm tra kho và khóa S3. Trang web vẫn chạy. Khi hàng chờ vượt 10 GB, hệ thống bỏ bớt nhật ký để không đầy đĩa: sửa xong phải chạy `make backup TYPE=full` |
 | 26 giờ chưa có bản sao lưu mới | `journalctl -u vietedu-backup`, rồi `make backup TYPE=full` |
 | Đĩa đã dùng trên 85% | `docker image prune -a`, rồi xem dữ liệu cũ còn giữ sau lần khôi phục |
-| Tác vụ `vietedu-restore-drill` lỗi | `make restore-drill` và đọc lỗi: bản sao lưu có thể không dùng được |
+| Lần diễn tập khôi phục gần nhất bị lỗi | `make restore-drill` và đọc lỗi: bản sao lưu có thể không dùng được. Đạt thì cảnh báo tự hết |
 
 ## Khôi phục
 
-Trước tiên ghi lại giờ xảy ra sự cố. `make restore` hỏi xác nhận, đổi tên dữ liệu cũ thay vì xóa, rồi tự chạy lại hệ thống.
+Trước tiên ghi lại giờ xảy ra sự cố. `make restore` kiểm tra kho trước, hỏi xác nhận, đổi tên dữ liệu cũ thay vì xóa, rồi tự chạy lại hệ thống.
 
 ### Xóa nhầm hoặc dữ liệu hỏng
 
@@ -125,7 +125,7 @@ Dùng máy mới như trên, đổi khóa S3, rồi đọc kho như lúc chưa b
 make restore REPO_TIME='2027-01-20 14:05:00+07'
 ```
 
-Hệ thống sao lưu tiếp vào một thư mục mới và để nguyên chỗ cũ, nên phải cất lại `.env`. Sau đó đổi mọi mật khẩu và khóa còn lại trong `.env`.
+Hệ thống sao lưu tiếp vào một thư mục mới và để nguyên chỗ cũ, nên phải cất lại `.env`. Sau đó đổi các mật khẩu và khóa còn lại trong `.env` rồi `make deploy`. Riêng `BACKUP_CIPHER_PASS` chỉ đổi cùng lúc với một `BACKUP_S3_PATH` mới, vì khóa mới không mở được bản sao lưu cũ; vẫn phải cất khóa cũ.
 
 ### Sau khi khôi phục
 

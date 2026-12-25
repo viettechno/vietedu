@@ -35,11 +35,15 @@ systemctl reload-or-restart ssh
 
 mapfile -t ports < <(sshd -T | awk '$1 == "port" { print $2 }' | sort -u)
 [[ ${#ports[@]} -gt 0 ]] || die "Không đọc được cổng SSH, chưa bật tường lửa."
+# Bỏ luật SSH của lần chạy trước, để đổi SSH_ALLOW_FROM có tác dụng.
+ufw show added | sed -n "s/^ufw \(.*\) comment 'vietedu-ssh'$/\1/p" | while read -r -a rule; do
+  ufw --force delete "${rule[@]}"
+done
 for port in "${ports[@]}"; do
   if [[ -n "${SSH_ALLOW_FROM:-}" ]]; then
-    ufw allow from "$SSH_ALLOW_FROM" to any port "$port" proto tcp
+    ufw allow from "$SSH_ALLOW_FROM" to any port "$port" proto tcp comment vietedu-ssh
   else
-    ufw limit "$port/tcp"
+    ufw limit "$port/tcp" comment vietedu-ssh
   fi
 done
 ufw allow 80/tcp

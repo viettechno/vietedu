@@ -23,9 +23,7 @@ last="$(timeout 60 docker compose exec -T -u postgres pgsql pgbackrest --stanza=
 used="$(df --output=pcent "$(docker info -f '{{.DockerRootDir}}' 2>/dev/null || echo /)" 2>/dev/null | tail -n 1 | tr -dc 0-9)"
 (( ${used:-100} < 85 )) || problems+=("đĩa đã dùng ${used:-?}%")
 
-for unit in vietedu-backup vietedu-restore-drill; do
-  ! systemctl is-failed --quiet "$unit.service" 2>/dev/null || problems+=("tác vụ $unit lỗi ở lần chạy gần nhất")
-done
+[[ ! -e .drill-failed ]] || problems+=("lần diễn tập khôi phục gần nhất bị lỗi")
 
 url="$(env_value HEARTBEAT_URL)"
 if [[ ${#problems[@]} -eq 0 ]]; then

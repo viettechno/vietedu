@@ -31,6 +31,7 @@ Backend cần `PUBLIC_URL` để tạo link. Khi `MAIL_PROVIDER` để trống, 
 | `make test-web`, `make lint-web` | Kiểm thử và kiểm tra code web |
 | `make run-docs` | Xem trang tài liệu ở http://localhost:4321 |
 | `make run-help` | Xem trang hướng dẫn sử dụng ở http://localhost:4321 |
+| `make run-landing` | Xem trang giới thiệu ở http://localhost:4321 |
 | `make lint` | golangci-lint đúng phiên bản của CI, tự cài vào `./bin` ở lần đầu |
 | `make smoke` | Build image và chạy thử cả hệ thống trên database trống, không đụng dữ liệu dev |
 | `make test-deploy` | Chạy thử cài máy chủ, cập nhật, sao lưu và khôi phục với kho S3 giả, khoảng 3 phút |
@@ -58,9 +59,8 @@ deploy/                   chạy trên máy chủ thật, sao lưu và khôi ph�
 docs/vi/                  tài liệu thiết kế
 docs-site/                trang web nội bộ hiển thị docs/vi, xem docs-site/README.md
 help-site/                trang web hướng dẫn sử dụng, công khai, xem help-site/README.md
+landing-site/             trang giới thiệu sản phẩm, chưa đăng, xem landing-site/README.md
 ```
-
-Trang giới thiệu (Astro) chưa có.
 
 ## Database
 

@@ -32,6 +32,15 @@ save_env() {
   mv "$next" .env
 }
 
+# Mật khẩu chủ schema trong database theo đúng .env, kể cả sau khi đổi mật khẩu hay khôi phục bản sao lưu cũ.
+sync_owner_password() {
+  # Biến trong nháy đơn là của container.
+  # shellcheck disable=SC2016
+  docker compose exec -T -u postgres pgsql bash -c \
+    'psql -q -U vietedu_owner -d vietedu -v ON_ERROR_STOP=1 -v password="$POSTGRES_PASSWORD"' \
+    <<<"ALTER ROLE vietedu_owner PASSWORD :'password'"
+}
+
 # Chờ PostgreSQL phát lại xong nhật ký sau khi khôi phục.
 wait_recovered() {
   local state

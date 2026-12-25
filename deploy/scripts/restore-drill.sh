@@ -10,7 +10,14 @@ require_env
 
 export COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.yml}:docker-compose.drill.yml"
 export COMPOSE_PROJECT_NAME=vietedu-drill PG_ARCHIVE_MODE=off PG_SHARED_BUFFERS=256MB
-trap 'docker compose down -v --remove-orphans >/dev/null 2>&1' EXIT
+# health-check.sh báo động cho tới khi có một lần diễn tập đạt.
+finish() {
+  local status=$?
+  docker compose down -v --remove-orphans >/dev/null 2>&1 || true
+  if [[ $status -eq 0 ]]; then rm -f .drill-failed; else touch .drill-failed; fi
+  exit $status
+}
+trap finish EXIT
 docker compose down -v --remove-orphans >/dev/null 2>&1
 
 start=$SECONDS

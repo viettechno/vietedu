@@ -1,0 +1,12 @@
+---
+import Page from '../layouts/Page.astro'
+import { product } from '../product.mjs'
+---
+
+<Page title={`Không tìm thấy trang | ${product.name}`} description="Trang này không có hoặc đã đổi địa chỉ.">
+  <section class="lost wrap">
+    <h1>Không tìm thấy trang này</h1>
+    <p>Địa chỉ có thể đã đổi hoặc gõ nhầm.</p>
+    <p><a class="button" href="/">Về trang đầu</a></p>
+  </section>
+</Page>

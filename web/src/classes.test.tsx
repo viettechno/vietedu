@@ -299,3 +299,49 @@ test('teachers can look at a class but not change it', async () => {
     expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
   }
 })
+
+test('cancels the lessons of a holiday for the classes that were chosen', async () => {
+  const van = { ...toan, id: 'k2', name: 'Văn 6A' }
+  const tet = { ...buoi, date: '2027-02-04', planned_date: '2027-02-04' }
+  const canceled = { ...tet, status: 'CANCELLED' as const, cancel_reason: 'Nghỉ Tết' }
+  const other = { ...tet, id: 'b3', class_id: 'k2', class_name: 'Văn 6A' }
+  const calls = serve({
+    ...signedIn,
+    [`GET ${api}/classes`]: [[200, { classes: [toan, van] }]],
+    [`GET ${api}/sessions?from=2027-02-01&to=2027-02-14`]: [
+      [200, { sessions: [tet, { ...tet, id: 'b2' }, other] }],
+      [200, { sessions: [tet, other, { ...tet, id: 'b4', status: 'COMPLETED' }] }],
+      [200, { sessions: [canceled, other] }],
+    ],
+    [`POST ${api}/session-cancellations`]: [
+      [409, { code: 'sessions_changed' }],
+      [200, { canceled: 1 }],
+    ],
+  })
+  open('/noi-day/c1/lich/nghi')
+  await screen.findByLabelText('Nghỉ từ ngày')
+  type('Nghỉ từ ngày', '2027-02-01')
+  type('Đến hết ngày', '2027-01-31')
+  expect(screen.getByRole('alert')).toHaveTextContent('Ngày cuối phải sau ngày đầu.')
+  type('Đến hết ngày', '2027-02-14')
+
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Văn 6A, 1 buổi' }))
+  type('Lý do nghỉ', 'Nghỉ Tết')
+  press('Tiếp tục với 2 buổi')
+  expect(bodies(calls, 'POST')).toEqual([])
+  expect(screen.getByRole('alert')).toHaveTextContent('Hủy 2 buổi của 1 lớp, từ 01/02/2027 đến 14/02/2027?')
+
+  // Someone marked one of them meanwhile: look again before canceling the rest.
+  press('Hủy 2 buổi')
+  expect(await screen.findByText(/Lịch học vừa có thay đổi/)).toBeInTheDocument()
+  expect(await screen.findByText(/^1 buổi trong những ngày này đã điểm danh/)).toBeInTheDocument()
+  press('Tiếp tục với 1 buổi')
+  press('Hủy 1 buổi')
+  expect(await screen.findByText('Đã hủy 1 buổi.')).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('checkbox', { name: /Toán 6A/ })).not.toBeInTheDocument())
+  expect(screen.getByRole('checkbox', { name: 'Văn 6A, 1 buổi' })).not.toBeChecked()
+  expect(bodies(calls, 'POST')).toEqual([
+    { session_ids: ['b1', 'b2'], reason: 'Nghỉ Tết' },
+    { session_ids: ['b1'], reason: 'Nghỉ Tết' },
+  ])
+})

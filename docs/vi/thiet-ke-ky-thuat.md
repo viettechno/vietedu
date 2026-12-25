@@ -178,13 +178,14 @@ Schema nháp của phần này chạy sau `000001_initial_schema.up.sql` và đ�
 - **Buổi học được sinh khi có người xem lịch**, tới ngày cuối của khoảng đang xem, nên không cần tác vụ nền. `classes.generated_to` ghi đã sinh tới đâu. Phần code khác cần các buổi của một khoảng thời gian, ví dụ chốt kỳ, phải gọi `extendSessions` trước khi đếm. Buổi nào còn thiếu do hàm thuần `missingLessons` quyết định. Mọi thay đổi về lớp, lịch và ghi danh của một trung tâm lần lượt chờ một khóa chung (`lockTeaching`).
 - **Đổi lịch** áp dụng từ một ngày. Buổi của lịch cũ từ ngày đó bị bỏ, trừ buổi đã dời, đã hủy, thêm lẻ hoặc đã điểm danh. Giờ học không đổi thì giữ nguyên mã buổi. Mỗi buổi đã dời, đã hủy hoặc đã điểm danh của lịch cũ thay cho một buổi của lịch mới trong cùng ngày gốc, là buổi gần giờ nhất, nên lịch mới không sinh lại buổi đó, và không sinh buổi chồng giờ với buổi khác của lớp; buổi kia được dời hoặc hủy thì buổi theo lịch hiện ra. Buổi hôm nay đã bắt đầu thì không bị bỏ. Database không cho ứng dụng xóa buổi đã hủy hoặc đã dạy.
 - **Dời và hủy** chỉ làm được với buổi SCHEDULED. Hủy thì không lấy lại được, chỉ thêm buổi khác. Một lớp không có hai buổi chồng giờ khi dời hoặc thêm lẻ; trùng giờ giữa các lớp của một giáo viên chưa được cảnh báo.
+- **Cho nghỉ nhiều ngày** (`POST /session-cancellations`, màn hình “Cho nghỉ nhiều ngày”): chọn khoảng ngày và các lớp nghỉ, rồi hủy một lần, tối đa 1000 buổi. Web gửi mã các buổi người dùng đang thấy, nên buổi mới phát sinh không bị hủy lây; có buổi vừa được điểm danh hoặc hủy thì server trả `sessions_changed` và không hủy buổi nào. Kết quả giống hủy từng buổi: các em còn nợ buổi bù, học phí không giảm. Buổi thêm lẻ đang che một buổi theo lịch thì sau khi hủy buổi theo lịch hiện ra, và màn hình đưa vào danh sách để hủy tiếp.
 - **Người dạy** hiện gắn với lớp. Khi buổi được điểm danh, người dạy được chép vào `session_teachers`, đây cũng là chỗ để đổi người dạy thay.
 - **Ghi danh:** trạng thái đổi ngay khi bấm, còn ngày quyết định buổi nào được tính. Học sinh thuộc một buổi ngày `d` khi `starts_on <= d`, không trong khoảng tạm nghỉ, và ghi danh đang ACTIVE, SUSPENDED, hoặc đã COMPLETED, WITHDRAWN với `ends_on >= d`. COMPLETED hoặc WITHDRAWN mà không có `ends_on` là chưa học buổi nào.
 - **Chuyển lớp** kết thúc ghi danh cũ vào ngày hôm trước và mở ghi danh mới; lớp mới cần duyệt thì ghi danh mới là PENDING. Học phí riêng của ghi danh cũ không tự chuyển theo.
 - **Kết thúc lớp** không mở lại được: ghi danh thành COMPLETED, ghi danh chờ duyệt bị từ chối, các buổi sau ngày cuối bị bỏ.
 - **Học sinh còn ở trong lớp** (kể cả đã báo nghỉ nhưng ngày học cuối còn ở phía trước) thì chưa chuyển sang “đã ngừng” được, phải cho nghỉ lớp trước.
 - **Đồng ý của phụ huynh** chỉ hiện nhãn cảnh báo trong lớp, không chặn ghi danh. Từ chối hoặc rút đồng ý thì ngừng điểm danh mới (CON-04).
-- **Chưa có:** nhập lớp từ Excel, hủy nhiều buổi cùng lúc (nghỉ Tết), màn hình đặt mặc định chờ duyệt cho cả tổ chức.
+- **Chưa có:** nhập lớp từ Excel, màn hình đặt mặc định chờ duyệt cho cả tổ chức.
 
 ### Điểm danh
 
