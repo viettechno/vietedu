@@ -106,6 +106,7 @@ test('a receptionist records, and leaves confirming to others', async () => {
     revision: 'r1',
     statements: [statement()],
     payments: [payment({ id: 'm0', amount: 10_000 })],
+    refunds: [],
   }
   const after = { ...before, revision: 'r2', payments: [payment({ mine: true }), ...before.payments] }
   const calls = serve({
@@ -155,6 +156,7 @@ test('confirms, takes back and uses credit', async () => {
     revision: 'r1',
     statements: [],
     payments: [payment(), payment({ id: 'm2', status: 'CONFIRMED', amount: 200_000 })],
+    refunds: [],
   }
   const calls = serve({
     ...accountant,
@@ -185,6 +187,7 @@ test('dropping a payment does not turn into reversing one that was confirmed mea
     revision: 'r1',
     statements: [],
     payments: [one],
+    refunds: [],
   })
   const calls = serve({
     ...accountant,
@@ -296,4 +299,53 @@ test('sets where the money goes', async () => {
     account_number: '0011002233',
     account_holder: 'Nguyễn Thị Hoa',
   })
+})
+
+test('hands credit back, and undoes one entered by mistake', async () => {
+  const of: StudentPayments = {
+    ...an,
+    owed: 0,
+    credit: 300_000,
+    revision: 'r1',
+    statements: [],
+    payments: [],
+    refunds: [
+      {
+        id: 'f1',
+        amount: 100_000,
+        method: 'CASH',
+        refunded_on: '2026-12-20',
+        reason: 'Đóng dư',
+        refunded_by: 'Lan',
+        reversed: false,
+        reversed_by: '',
+        reversed_reason: '',
+      },
+    ],
+  }
+  const calls = serve({
+    ...signedInWith('payment.record', 'payment.confirm', 'payment.refund'),
+    [`GET ${api}/students/s1/payments`]: [[200, of]],
+    [`POST ${api}/refunds/f1/reversal`]: [[200, of]],
+    [`POST ${api}/students/s1/refunds`]: [[200, of]],
+  })
+  open('/noi-day/c1/hoc-sinh/s1/thu-tien')
+  fireEvent.click(await screen.findByRole('button', { name: /^Hủy lần hoàn 100.000đ/ }))
+  type('Lý do', 'Chưa trả')
+  press('Hủy hoàn tiền')
+  await waitFor(() => expect(sent(calls)).toHaveLength(1))
+  await waitFor(() => expect(screen.queryByLabelText('Lý do')).not.toBeInTheDocument())
+
+  press('Hoàn tiền')
+  type('Số tiền hoàn', '250000')
+  type('Lý do', 'Em nghỉ học')
+  press('Đã trả tiền')
+  await waitFor(() => expect(sent(calls)).toHaveLength(2))
+  expect(sent(calls)).toEqual([
+    [`POST ${api}/refunds/f1/reversal`, { reason: 'Chưa trả' }],
+    [
+      `POST ${api}/students/s1/refunds`,
+      { amount: 250_000, method: 'CASH', refunded_on: '2026-12-24', reason: 'Em nghỉ học', revision: 'r1' },
+    ],
+  ])
 })

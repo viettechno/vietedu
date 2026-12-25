@@ -257,7 +257,8 @@ Module `finance` (tài khoản nhận tiền, thanh toán) và `notify` (soạn 
 - **Khoản chờ xác nhận** không làm giảm nợ (PAY-02). Mọi khoản tiền, kể cả từ API ngân hàng sau này, đi qua một hàm `payment.confirm`.
 - **Hủy xác nhận** (PAY-07) thêm dòng đảo cho từng phân bổ, lấy lại phần dư đã vào số dư, và nếu số dư đó đã trả khoản khác thì mở lại khoản đó, mới nhất trước. Nếu khoản thu đã được giảm tiền sau khi đóng, phần giảm từng vào số dư chuyển thành dòng điều chỉnh.
 - **Số dư** không tự trừ. Màn hình của em có nút dùng số dư để trả các khoản còn nợ.
-- **Chưa có:** hoàn tiền mặt, nhập sao kê, gửi tin tự động.
+- **Hoàn tiền** (migration `000013_refunds`, `payment.refund`: chủ, kế toán, quản trị được ủy quyền) chỉ lấy từ số dư, không quá số dư. Muốn hoàn phần đã trừ vào một khoản thu thì giảm khoản đó hoặc kết thúc gói, khóa trước, phần đã đóng sẽ vào số dư. Mỗi lần hoàn là một dòng `finance.refunds` và một dòng trừ trong sổ số dư; ghi nhầm thì thêm hai dòng đảo. Khoản đóng mà số dư của nó đã hoàn cho phụ huynh thì không hủy xác nhận được (`credit_refunded`) cho tới khi hủy lần hoàn tiền. Phụ huynh thấy ngày, số tiền và hình thức hoàn, không thấy lý do hay tên nhân viên.
+- **Chưa có:** nhập sao kê, gửi tin tự động.
 
 ### Tài khoản phụ huynh
 

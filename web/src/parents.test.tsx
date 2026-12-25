@@ -138,6 +138,7 @@ const tuition: ChildTuition = {
     },
   ],
   packages: [{ class_name: 'Văn', sessions_left: 3 }],
+  refunds: [{ id: 'f1', amount: 70_000, method: 'CASH', refunded_on: '2026-12-22' }],
   payments: [
     { id: 't1', amount: 200_000, method: 'CASH', status: 'PENDING', received_on: '2027-02-01', ref_code: 'HP123' },
   ],
@@ -151,6 +152,7 @@ test('tuition shows what to pay and how', async () => {
   expect(screen.getByAltText('Mã VietQR chuyển 500.000đ, nội dung HP123')).toBeInTheDocument()
   expect(screen.getByText(/đang chờ xác nhận/)).toBeInTheDocument()
   expect(screen.getByText('Còn 3 buổi')).toBeInTheDocument()
+  expect(screen.getByText('Tiền mặt, hoàn ngày 22/12/2026')).toBeInTheDocument()
 })
 
 test('access that was taken away explains itself', async () => {

@@ -34,6 +34,7 @@ type creditEntry struct {
 	delta   int64
 	kind    string
 	payment *uuid.UUID
+	refund  *uuid.UUID
 	charge  *uuid.UUID // with a reason: this changes what the charge costs
 	reason  string
 }
@@ -43,9 +44,9 @@ func insertCredit(ctx context.Context, tx pgx.Tx, member identity.Member, entry 
 
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO finance.student_credit_entries (organization_id, student_id, delta, kind, payment_id, receivable_id, reason, source_key,
-			created_by, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, nullif($7, ''), 'pay:' || uuidv7(), $8, clock_timestamp()) RETURNING id`,
-		member.OrganizationID, entry.student, entry.delta, entry.kind, entry.payment, entry.charge, entry.reason, member.UserID).
+			created_by, refund_id, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, nullif($7, ''), 'pay:' || uuidv7(), $8, $9, clock_timestamp()) RETURNING id`,
+		member.OrganizationID, entry.student, entry.delta, entry.kind, entry.payment, entry.charge, entry.reason, member.UserID, entry.refund).
 		Scan(&id); err != nil {
 		return id, fmt.Errorf("insert credit: %w", err)
 	}
@@ -173,7 +174,8 @@ func useCredit(ctx context.Context, tx pgx.Tx, member identity.Member, student u
 
 // reverse takes back a confirmed payment, and whatever it led to: what it paid
 // is owed again (PAY-07), and credit that came from it is gone, also if that has
-// paid for something else since.
+// paid for something else since. What was handed back to the parent is not taken
+// back with it: that refund has to be undone first.
 func (p payment) reverse(ctx context.Context, tx pgx.Tx, member identity.Member, reason string) error {
 	if err := p.close(ctx, tx, member, statusReversed, reason); err != nil {
 		return err
@@ -205,7 +207,20 @@ func (p payment) reverse(ctx context.Context, tx pgx.Tx, member identity.Member,
 		}
 	}
 
-	return coverCredit(ctx, tx, member, p.studentID, reason)
+	if err := coverCredit(ctx, tx, member, p.studentID, reason); err != nil {
+		return err
+	}
+
+	credit, err := readCredit(ctx, tx, member.OrganizationID, p.studentID)
+	if err != nil {
+		return err
+	}
+
+	if credit < 0 {
+		return errRefunded // The parent has the rest of this money.
+	}
+
+	return nil
 }
 
 const creditReverse = "REVERSE"

@@ -1,4 +1,4 @@
-import type { Payment, PaymentMethod, PaymentStatus } from '../api/client'
+import type { Payment, PaymentMethod, PaymentStatus, StudentPayments } from '../api/client'
 import { useOrganization } from './organization'
 import { showDate, today } from './students'
 
@@ -21,8 +21,17 @@ export const describePayment = ({
 }: Pick<Payment, 'method' | 'received_on' | 'ref_code'>) =>
   `${paymentMethodNames[method]}, nhận ngày ${showDate(received_on)}${ref_code && `, phiếu ${ref_code}`}`
 
+export const describeRefund = ({
+  method,
+  refunded_on,
+}: Pick<StudentPayments['refunds'][number], 'method' | 'refunded_on'>) =>
+  `${paymentMethodNames[method]}, hoàn ngày ${showDate(refunded_on)}`
+
 /** Whether what someone records counts at once, or waits for a colleague. */
 export const useCanConfirm = () => useOrganization().permissions.includes('payment.confirm')
+
+/** Whether someone may record money handed back. */
+export const useCanRefund = () => useOrganization().permissions.includes('payment.refund')
 
 /** A moment as its day in Vietnam. */
 export const dayOf = (time: string) =>

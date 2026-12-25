@@ -9,9 +9,10 @@ import {
 } from '../api/client'
 import { onSubmit } from '../lib/forms'
 import { useOrganization } from '../lib/organization'
-import { useCanConfirm } from '../lib/payments'
+import { useCanConfirm, useCanRefund } from '../lib/payments'
 import { money, readMoney, useTuition, useTuitionChange } from '../lib/tuition'
 import { Button, Card, ErrorNote, LinkButton, Loading, LoadError, Page, Select, TextLink } from '../ui'
+import { RefundCard, RefundForm } from './Refunds'
 import { PaymentCard, ReceivedFields, StatementSummary } from '../ui/payments'
 import { MoneyField } from '../ui/tuition'
 
@@ -19,6 +20,8 @@ export function StudentPaymentsPage() {
   const { organization_id: id } = useOrganization()
   const { studentId = '' } = useParams()
   const [recording, setRecording] = useState(false)
+  const [refunding, setRefunding] = useState(false)
+  const canRefund = useCanRefund()
   const query = useTuition(['student-payments', studentId], (org, signal) => getStudentPayments(org, studentId, signal))
   const back = <TextLink to={`/noi-day/${id}/thu-tien`}>Thu tiền và nhắc phí</TextLink>
 
@@ -38,8 +41,15 @@ export function StudentPaymentsPage() {
       <Card>
         <p className="text-xl font-bold">{of.owed > 0 ? `Còn nợ ${money(of.owed)}` : 'Không còn nợ'}</p>
         {of.credit > 0 && <Credit of={of} />}
+        {canRefund && of.credit > 0 && !recording && !refunding && (
+          <Button look="plain" onClick={() => setRefunding(true)}>
+            Hoàn tiền
+          </Button>
+        )}
       </Card>
-      {recording ? (
+      {refunding ? (
+        <RefundForm of={of} close={() => setRefunding(false)} />
+      ) : recording ? (
         <Record of={of} close={() => setRecording(false)} />
       ) : (
         <Button className="w-full" onClick={() => setRecording(true)}>
@@ -78,6 +88,18 @@ export function StudentPaymentsPage() {
           ))}
         </ul>
       </section>
+      {of.refunds.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Tiền đã hoàn</h2>
+          <ul className="space-y-3">
+            {of.refunds.map((refund) => (
+              <li key={refund.id}>
+                <RefundCard refund={refund} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {back}
     </Page>
   )

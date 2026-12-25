@@ -44,3 +44,16 @@ Khoản đã bỏ hoặc đã hủy vẫn còn trong danh sách, kèm người l
 ## Dùng số dư
 
 Em có [số dư](/hoc-phi/cong-no/#số-dư-là-gì) mà vẫn còn nợ thì trang thu tiền của em có nút trừ số dư vào khoản còn nợ. Chủ hoặc kế toán bấm nút đó. Phần mềm không tự trừ.
+
+## Hoàn tiền cho phụ huynh
+
+Dành cho chủ và kế toán. Tiền hoàn lấy từ số dư của em. Nếu em chưa có số dư, hãy [giảm khoản học phí đã đóng](/hoc-phi/cong-no/#điều-chỉnh-một-khoản) trước, phần đóng dư sẽ vào số dư.
+
+1. Trả tiền cho phụ huynh, rồi mở trang thu tiền của em.
+2. Bấm **Hoàn tiền**.
+3. Kiểm tra **Số tiền hoàn**, chọn **Hình thức** và **Ngày hoàn tiền**, ghi **Lý do**.
+4. Bấm **Đã trả tiền**.
+
+Lần hoàn nằm ở **Tiền đã hoàn**, và phụ huynh cũng thấy ngày, số tiền, hình thức. Nếu ghi nhầm, bấm **Ghi nhầm** ở lần hoàn đó và ghi lý do: số tiền trở lại số dư.
+
+Khoản đóng mà tiền đã hoàn cho phụ huynh thì không hủy xác nhận được, trừ khi bạn hủy lần hoàn tiền trước.
