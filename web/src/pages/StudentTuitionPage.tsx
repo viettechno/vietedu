@@ -6,6 +6,7 @@ import { useOrganization } from '../lib/organization'
 import { showDate } from '../lib/students'
 import {
   chargeName,
+  chargeOf,
   describeSessionsLeft,
   dueText,
   explain,
@@ -142,7 +143,8 @@ function ChargeCard({ charge, edit }: { charge: Charge; edit: () => void }) {
           <span>{money(charge.cost)}</span>
         </p>
         <p className="text-sm break-words text-slate-600">
-          {charge.class_name}: {explain(charge.calculation)}
+          {charge.class_name && `${charge.class_name}: `}
+          {explain(charge.calculation)}
         </p>
       </div>
       <p className={charge.overdue ? 'font-medium text-red-700' : ''}>
@@ -168,7 +170,7 @@ function ChargeCard({ charge, edit }: { charge: Charge; edit: () => void }) {
           </ul>
         </More>
       )}
-      <Button look="plain" aria-label={`Điều chỉnh ${chargeName(charge)}, ${charge.class_name}`} onClick={edit}>
+      <Button look="plain" aria-label={`Điều chỉnh ${chargeName(charge)}, ${chargeOf(charge)}`} onClick={edit}>
         Điều chỉnh
       </Button>
     </Card>
@@ -184,7 +186,7 @@ function Adjust({ charge, close }: { charge: Charge; close: () => void }) {
   return (
     <Page title={`Điều chỉnh ${chargeName(charge).toLowerCase()}`}>
       <p>
-        {charge.class_name}, hiện là {money(charge.cost)}.
+        {chargeOf(charge)}, hiện là {money(charge.cost)}.
       </p>
       <form
         className="space-y-4"

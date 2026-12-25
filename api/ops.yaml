@@ -812,11 +812,17 @@ components:
           on_leaving,
           installment,
           installments,
+          note,
           amount,
         ]
       description: Đầu vào và kết quả của phép tính, để giải thích số tiền. Trường không dùng cho kiểu tính đó là 0
       properties:
-        method: { $ref: '#/components/schemas/TuitionMethod' }
+        method:
+          {
+            type: string,
+            enum: [MONTHLY, PACKAGE, COURSE, OPENING],
+            description: Như TuitionMethod. OPENING là nợ cũ nhập khi trung tâm chuyển sang,
+          }
         price: { type: integer, description: 'Phí một tháng, đơn giá một buổi, hoặc phí cả khóa' }
         discount_percent: { type: integer }
         discount_amount: { type: integer }
@@ -833,6 +839,7 @@ components:
         on_leaving: { $ref: '#/components/schemas/OnLeaving' }
         installment: { type: integer, description: 'Đợt thứ mấy của khóa, từ 1' }
         installments: { type: integer }
+        note: { type: string, description: 'Nợ cũ là của khoản gì, có thể rỗng' }
         amount: { type: integer }
     OnLeaving:
       type: string

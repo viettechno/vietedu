@@ -39,6 +39,7 @@ const calculation = (extra: Partial<Calculation> = {}): Calculation => ({
   on_leaving: '',
   installment: 0,
   installments: 0,
+  note: '',
   amount: 800_000,
   ...extra,
 })
@@ -341,7 +342,6 @@ test('charges a class from the day it opened, and one student less', async () =>
 test('shows what a student owes and lowers a charge', async () => {
   const charge: Charge = {
     id: 'h1',
-    enrollment_id: 'e1',
     class_name: 'Toán 6A',
     month: '2026-11',
     calculation: calculation(),
@@ -464,4 +464,47 @@ test('keeps the lessons that a student who left did not have', async () => {
   press('Bảo lưu')
   expect(await screen.findByText('Còn 14 buổi của Toán 6A')).toBeInTheDocument()
   expect(sent(calls)).toEqual([[`POST ${api}/enrollments/e1/settlement`, { amount: 1_750_000, leaving: 'RESERVE' }]])
+})
+
+test('enters what students owed before, once for each', async () => {
+  const debt = { ...an, charge_id: 'n1', note: 'tháng 11', cost: 700_000, owed: 200_000, due_on: '2026-11-30' }
+  const found = (student: typeof an | typeof chi, id: string) => ({
+    ...student,
+    id,
+    birth_date: '',
+    archived: false,
+    guardians: [],
+  })
+  const calls = serve({
+    ...signedIn,
+    [`GET ${api}/opening-debts`]: [
+      [200, { debts: [debt] }],
+      [200, { debts: [debt, { ...debt, ...binh, charge_id: 'n2', note: '', cost: 50_000, owed: 50_000 }] }],
+    ],
+    [`GET ${api}/students?page=1&q=n`]: [
+      [200, { total: 3, students: [found(an, 's1'), found({ ...binh, consent: 'GRANTED' }, 's2'), found(chi, 's3')] }],
+    ],
+    [`POST ${api}/opening-debts`]: [
+      [400, { code: 'invalid_amount', field: 's2' }],
+      [201, { debts: [] }],
+    ],
+  })
+  open('/noi-day/c1/hoc-phi/no-cu')
+  expect(await screen.findByText(/700\.000đ, tháng 11/)).toBeInTheDocument()
+  expect(screen.getByText('Còn phải đóng 200.000đ.')).toBeInTheDocument()
+
+  type('Tìm học sinh', 'n')
+  fireEvent.click(await screen.findByRole('button', { name: 'Thêm Trần Bình, HS0002' }))
+  expect(screen.queryByRole('button', { name: /Thêm Lê Chi/ })).not.toBeInTheDocument()
+  type('Số tiền Trần Bình còn nợ', '0')
+  press('Lưu nợ cũ của 1 em')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Số tiền chưa đúng')
+  type('Số tiền Trần Bình còn nợ', '50000')
+  type('Hạn đóng', '2026-12-31')
+  press('Lưu nợ cũ của 1 em')
+  expect(await screen.findByText('Đã nhập nợ cũ.')).toBeInTheDocument()
+  expect(await screen.findByText('Đã nhập (2)')).toBeInTheDocument()
+  expect(sent(calls).slice(1)).toEqual([
+    [`POST ${api}/opening-debts`, { due_on: '2026-12-31', debts: [{ student_id: 's2', amount: 50_000, note: '' }] }],
+  ])
 })

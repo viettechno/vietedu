@@ -3,7 +3,7 @@ import { decidePayment, type OpenStatement, type Payment, type PaymentDecision }
 import { onSubmit } from '../lib/forms'
 import { dayOf, describePayment, paymentMethodNames, paymentStatusNames, useCanConfirm } from '../lib/payments'
 import { today } from '../lib/students'
-import { chargeName, dueText, money, useTuitionChange } from '../lib/tuition'
+import { chargeName, chargeOf, dueText, money, useTuitionChange } from '../lib/tuition'
 import { Button, Card, ErrorNote, Field, Select } from '.'
 import { StudentLine } from './tuition'
 
@@ -21,7 +21,7 @@ export function StatementSummary({ statement }: { statement: OpenStatement }) {
       <ul className="text-sm break-words text-slate-600">
         {statement.charges.map((charge, at) => (
           <li key={at}>
-            {chargeName(charge)}, {charge.class_name}: {money(charge.owed)}
+            {chargeName(charge)}, {chargeOf(charge)}: {money(charge.owed)}
           </li>
         ))}
       </ul>

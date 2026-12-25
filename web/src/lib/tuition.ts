@@ -96,14 +96,21 @@ export function explain(of: Calculation) {
         of.reserved && `dùng ${of.reserved} buổi bảo lưu`,
         describeDiscount(of),
       ])
+    case 'OPENING':
+      return of.note || 'Từ trước khi dùng phần mềm'
   }
 }
 
 export function chargeName({ month, calculation: of }: Pick<Charge, 'month' | 'calculation'>) {
   if (month) return `Học phí ${showMonth(month)}`
+  if (of.method === 'OPENING') return 'Nợ cũ'
   if (of.method === 'PACKAGE') return `Gói ${of.sessions} buổi`
   return of.installments > 1 ? `Học phí khóa, đợt ${of.installment}/${of.installments}` : 'Học phí khóa'
 }
+
+/** What a charge is for: the class, or the note of an old debt. */
+export const chargeOf = ({ class_name, calculation: of }: Pick<Charge, 'class_name' | 'calculation'>) =>
+  of.method === 'OPENING' ? explain(of) : class_name
 
 export const describeSessionsLeft = (left: number) => (left < 0 ? `Học vượt gói ${-left} buổi` : `Còn ${left} buổi`)
 

@@ -17,6 +17,7 @@ import { HomePage } from './pages/HomePage'
 import { NewClassPage } from './pages/NewClassPage'
 import { NewOrganizationPage } from './pages/NewOrganizationPage'
 import { OrganizationLayout, OrganizationPage } from './pages/OrganizationPage'
+import { OpeningDebtsPage } from './pages/OpeningDebtsPage'
 import { OwedMakeupsPage } from './pages/OwedMakeupsPage'
 import { PaymentAccountPage } from './pages/PaymentAccountPage'
 import { PoliciesPage } from './pages/PoliciesPage'
@@ -71,6 +72,7 @@ export function App() {
               <Route path="lich/:sessionId/diem-danh" element={<AttendancePage />} />
               <Route path="hoc-phi" element={<TuitionPage />} />
               <Route path="hoc-phi/cach-tinh" element={<PoliciesPage />} />
+              <Route path="hoc-phi/no-cu" element={<OpeningDebtsPage />} />
               <Route path="hoc-phi/cong-no" element={<DebtsPage />} />
               <Route path="hoc-phi/thang/:month" element={<TuitionMonthPage />} />
               <Route path="lop/:classId/hoc-phi" element={<ClassTuitionPage />} />

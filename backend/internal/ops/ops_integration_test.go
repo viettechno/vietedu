@@ -809,6 +809,36 @@ func (b *browser) open(c center, scope string) string {
 		object{"scope": scope, "reason": reason})["id"])
 }
 
+// Support staff see a debt from before the center used VietClass, and what it is for.
+func TestSupportSeesOpeningDebt(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	one := a.center("Sao Mai")
+	one.owner.must(http.StatusCreated, http.MethodPost, one.path+"/opening-debts", object{
+		"due_on": time.Now().UTC().Format(time.DateOnly), "debts": list{object{"student_id": one.an, "amount": 300_000, "note": "Tiền sách"}},
+	})
+
+	admin := a.admin()
+	money := admin.open(one, "FINANCE")
+
+	assert.EqualValues(t, 800_000, items(admin.get(money + "/students")["students"])[0]["owed"])
+
+	for _, charge := range items(admin.get(money + "/students/" + one.an)["charges"]) {
+		of, ok := charge["calculation"].(object)
+		require.True(t, ok)
+
+		if of["method"] == "OPENING" {
+			assert.Equal(t, "Tiền sách", of["note"])
+			assert.EqualValues(t, 300_000, charge["owed"])
+
+			return
+		}
+	}
+
+	t.Error("no opening debt")
+}
+
 // ADM-01 and ADM-02: data only through one's own open access, each look logged.
 func TestSupportAccess(t *testing.T) {
 	t.Parallel()

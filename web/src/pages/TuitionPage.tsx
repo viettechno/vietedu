@@ -35,6 +35,9 @@ export function TuitionPage() {
         <LinkButton to="cong-no" look="plain" className="w-full">
           Công nợ
         </LinkButton>
+        <LinkButton to="no-cu" look="plain" className="w-full">
+          Nhập nợ cũ
+        </LinkButton>
         <LinkButton to="cach-tinh" look="plain" className="w-full">
           Cách tính học phí
         </LinkButton>

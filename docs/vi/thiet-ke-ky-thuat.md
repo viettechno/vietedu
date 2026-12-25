@@ -179,7 +179,7 @@ Schema của phần này nằm ở migration 2 và 11.
 - **Từ chối hoặc rút đồng ý** (CON-04, Akagi chốt ngày 24/12/2026): hệ thống ngừng tạo điểm danh và phiếu học phí mới cho em đó. Khoản và phiếu đã phát hành vẫn còn và vẫn điều chỉnh được. Code đọc câu trả lời gần nhất qua `consentOf`; cột `processing_stopped_at` không dùng.
 - **Nhập Excel** gồm hai lần gửi cùng một file: xem trước, rồi nhập. Server không giữ file hay nội dung xem trước, nên không có bản sao dữ liệu cá nhân bị bỏ quên. Lần nhập đọc và kiểm tra lại từ đầu, bỏ qua dòng lỗi và dòng có thể trùng mà người dùng không chọn. Sau khi nhập chỉ lưu dạng băm của file và dòng nào thành học sinh nào.
 - **Giới hạn file:** `.xlsx`, 2 MB, 1000 học sinh, 16 MB sau khi giải nén. Hai file được đọc cùng lúc.
-- **Chưa có:** xuất và xóa hoặc ẩn danh hồ sơ một học sinh (PRD mục 9.2); nhập lớp, số dư và số buổi đầu kỳ.
+- **Chưa có:** xuất và xóa hoặc ẩn danh hồ sơ một học sinh (PRD mục 9.2); nhập lớp và số buổi đầu kỳ.
 
 ### Lớp, lịch học và ghi danh
 
@@ -242,7 +242,8 @@ Module `finance`, migration `000007_tuition`. Công thức ở PRD mục 6.4; c�
 - **Bảo lưu:** sổ `course_reserve_entries` giữ số buổi, chỉ thêm dòng, không giữ tiền và không có hạn. Buổi bảo lưu tự trừ khi tính học phí một lớp cùng khóa (`classes.course_id`), hoặc trừ ngay vào lớp cùng khóa mà em đang học đã bị tính đủ. Khi ghi danh lại mà lớp còn nhiều buổi hơn số bảo lưu, hệ thống không tự thu phần chênh: khoản đó nằm trong danh sách việc để kế toán xem, vì có thể ngày bắt đầu chưa đúng. Em vào lớp đã học đủ số buổi của khóa cũng chờ kế toán xem như vậy. Nghỉ lần nữa thì buổi bảo lưu coi như dùng trước, phần chưa dùng quay lại sổ. Buổi bảo lưu đi theo khóa hiện nay của lớp đã nghỉ, nên đặt lại tên khóa cho lớp thì buổi bảo lưu theo khóa mới. Lớp bỏ trống tên khóa thì khóa là tên môn, nên trung tâm có nhiều khóa cùng môn cần đặt tên khóa; giao diện ghi rõ tên khóa trước khi bảo lưu.
 - **Giảm giá** đặt sau khi ghi danh không áp dụng cho gói đầu hoặc học phí khóa đã tạo lúc ghi danh; kế toán giảm khoản đó bằng điều chỉnh có lý do.
 - **Giảm và trả lại tiền:** trừ vào phần còn nợ trước bằng dòng điều chỉnh, phần đã đóng thì vào số dư (`student_credit_entries`), trỏ về khoản cũ và có lý do. Không sửa thanh toán đã có.
-- **Chưa có:** nhập nợ và số buổi đầu kỳ; cảnh báo chưa đóng tiền ở màn hình điểm danh; chuyển buổi còn lại sang lớp khác.
+- **Nợ cũ** (`/opening-debts`, màn hình “Nhập nợ cũ”): số tiền em còn nợ từ trước khi dùng phần mềm. Mỗi em một khoản `kind = 'OPENING'`, không gắn ghi danh, `source_key = opening:<student>` nên nhập lại cùng danh sách không ghi hai lần. Khoản này có phiếu thu ngay nên nhắc phí, QR, thu tiền, công nợ và trang phụ huynh dùng chung đường với khoản khác; phiếu tháng sau gộp vào như mọi nợ cũ đến hạn. Ghi chú nằm trong `calculation.note` và phụ huynh thấy. Sửa bằng điều chỉnh có lý do. Phụ huynh đã từ chối hoặc rút đồng ý thì không nhập được (CON-04).
+- **Chưa có:** nhập số buổi còn lại của gói đang học dở; cảnh báo chưa đóng tiền ở màn hình điểm danh; chuyển buổi còn lại sang lớp khác.
 
 ### Thu tiền và nhắc phí
 
