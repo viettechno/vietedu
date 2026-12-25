@@ -11,7 +11,7 @@ Lấy theo `vietgara-backend` và `vietgara-infra`, xem ngày 24/12/2026.
 | Phần | Phiên bản | Khai báo ở |
 | --- | --- | --- |
 | Go | 1.27.5 | `backend/go.mod`, `backend/Dockerfile` |
-| PostgreSQL | 19.0 | `docker-compose.yml`, `pgtest.Image` (có kiểm thử so hai nơi) |
+| PostgreSQL | 19.0 | `docker-compose.yml`, `deploy/pgsql/Dockerfile`, `pgtest.Image` (có kiểm thử so hai nơi) |
 | pgx | 5.13.0 | `backend/go.mod` |
 | golang-migrate | 4.20.1 | `backend/go.mod` |
 | testcontainers-go | 0.45.0 | `backend/go.mod` |
@@ -25,6 +25,7 @@ Lấy theo `vietgara-backend` và `vietgara-infra`, xem ngày 24/12/2026.
 | excelize (đọc và tạo file Excel) | 2.11.1 | `backend/go.mod` |
 | rsc.io/qr (tạo ảnh mã QR) | 0.2.0 | `backend/go.mod` |
 | Mailpit (hộp thư giả ở máy dev) | 1.35.1 | `docker-compose.yml` |
+| pgBackRest (sao lưu) | từ 2.60.2 | `deploy/pgsql/Dockerfile` |
 | golangci-lint | 2.15.0 | `make/install.mk` |
 
 ## Chưa dùng

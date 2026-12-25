@@ -1,0 +1,10 @@
+[Unit]
+Description=VietEdu: sao lưu mỗi đêm
+Wants=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+User=@USER@
+ExecStart=@DIR@/scripts/backup.sh scheduled
+TimeoutStartSec=4h

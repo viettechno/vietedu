@@ -1,0 +1,10 @@
+[Unit]
+Description=VietEdu: kiểm tra mỗi 5 phút
+Wants=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+User=@USER@
+ExecStart=@DIR@/scripts/health-check.sh
+TimeoutStartSec=5min

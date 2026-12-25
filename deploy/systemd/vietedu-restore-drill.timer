@@ -1,0 +1,8 @@
+[Unit]
+Description=VietEdu: diễn tập khôi phục mỗi tháng
+
+[Timer]
+OnCalendar=*-*-02 03:30:00 Asia/Ho_Chi_Minh
+
+[Install]
+WantedBy=timers.target

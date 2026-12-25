@@ -11,6 +11,7 @@ include make/landing-site.mk
 include make/docker.mk
 include make/migrate.mk
 include make/build.mk
+include make/deploy.mk
 
 .PHONY: help run run-ops check
 
@@ -38,4 +39,5 @@ check: ## Mọi kiểm tra mà CI chạy (cần Docker, Go và Node)
 	@$(MAKE) --no-print-directory lint-help build-help
 	@$(MAKE) --no-print-directory lint-landing build-landing
 	@$(MAKE) --no-print-directory smoke
+	@$(MAKE) --no-print-directory lint-deploy test-deploy
 	@echo "✓ Đạt mọi kiểm tra của CI"

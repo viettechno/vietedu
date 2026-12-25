@@ -1,0 +1,10 @@
+# Thêm vào docker-compose.yml khi diễn tập khôi phục (scripts/restore-drill.sh). Bản sao này không được ghi vào
+# kho sao lưu và không được gửi email.
+services:
+  pgsql:
+    restart: "no"
+    mem_limit: 1g
+  backend:
+    restart: "no"
+    environment:
+      MAIL_PROVIDER: ""
