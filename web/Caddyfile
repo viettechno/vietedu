@@ -13,7 +13,8 @@
 	}
 }
 
-:80 {
+# Tham số: thư mục file tĩnh, địa chỉ server nhận API.
+(site) {
 	encode zstd gzip
 
 	header {
@@ -24,12 +25,12 @@
 
 	@api path /v1/* /readyz
 	handle @api {
-		reverse_proxy {$BACKEND_ADDR:backend:8080}
+		reverse_proxy {args[1]}
 	}
 
 	# Tên file có mã băm nên cache được lâu; file thiếu phải trả 404 không được cache, không trả index.html.
 	handle /assets/* {
-		root * /srv
+		root * {args[0]}
 		@exists file
 		@missing not file
 		header @missing Cache-Control no-store
@@ -38,9 +39,19 @@
 	}
 
 	handle {
-		root * /srv
+		root * {args[0]}
 		header Cache-Control no-cache
 		try_files {path} /index.html
 		file_server
 	}
+}
+
+:80 {
+	import site /srv {$BACKEND_ADDR:backend:8080}
+}
+
+# Trang quản trị nội bộ của VietClass. Trên máy chủ, đặt ở địa chỉ riêng.
+:81 {
+	import site /srv-ops {$OPS_ADDR:ops:8080}
+	header X-Robots-Tag "noindex, nofollow"
 }
