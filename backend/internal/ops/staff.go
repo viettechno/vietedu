@@ -184,7 +184,11 @@ func (s *Service) handleUpdateStaff(w http.ResponseWriter, r *http.Request) erro
 // support accesses of a locked one; setup links end here, so that an old one
 // does not work again after unlocking.
 func setDisabled(ctx context.Context, tx pgx.Tx, id uuid.UUID, disabled bool) error {
-	// Before the lock: someone who locks themselves may change nothing after it.
+	if err := lockStaff(ctx, tx, id); err != nil {
+		return err
+	}
+
+	// Before the change: someone who locks themselves may change nothing after it.
 	action := "staff.enable"
 	if disabled {
 		action = "staff.disable"
@@ -195,8 +199,8 @@ func setDisabled(ctx context.Context, tx pgx.Tx, id uuid.UUID, disabled bool) er
 	}
 
 	if disabled {
-		if _, err := tx.Exec(ctx, `UPDATE ops.staff_links SET ended_at = now() WHERE staff_id = $1 AND ended_at IS NULL`, id); err != nil {
-			return fmt.Errorf("end setup links: %w", err)
+		if err := endLinks(ctx, tx, id); err != nil {
+			return err
 		}
 	}
 

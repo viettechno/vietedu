@@ -210,6 +210,26 @@ test('an administrator suspends a place with a reason', async () => {
   expect(calls.at(-1)?.body).toEqual({ suspended: true, reason: 'Chủ trung tâm yêu cầu' })
 })
 
+test('a place that a colleague has suspended meanwhile is not reopened by trying again', async () => {
+  serve({
+    'GET /v1/me': [[200, me(all)]],
+    'GET /v1/organizations/c1': [
+      [200, place],
+      [200, { ...place, suspended_at: '2027-01-06T03:00:00Z' }],
+    ],
+    'PUT /v1/organizations/c1/suspension': [[409, { code: 'conflict' }]],
+  })
+  open('/trung-tam/c1')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Tạm khóa…' }))
+  type('Lý do', 'Chủ trung tâm yêu cầu')
+  press('Tạm khóa')
+
+  expect(await screen.findByRole('button', { name: 'Mở lại…' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Mở lại' })).toBeNull()
+  expect(screen.getByText(/Không đổi được ở trạng thái hiện tại/)).toBeInTheDocument()
+})
+
 test('a new member of staff gets a link that is shown once', async () => {
   const calls = serve({
     'GET /v1/me': [[200, me(all)]],

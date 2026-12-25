@@ -27,8 +27,10 @@ const (
 
 var (
 	errWrongCredentials = &httpapi.Error{Status: http.StatusUnauthorized, Code: "wrong_credentials"}
-	errWrongCode        = &httpapi.Error{Status: http.StatusBadRequest, Code: "wrong_code", Field: fieldCode}
-	errLinkInvalid      = &httpapi.Error{Status: http.StatusNotFound, Code: "link_invalid"}
+	// errCodeRefused is errWrongCredentials for the log: the password was right.
+	errCodeRefused = fmt.Errorf("two-step code: %w", errWrongCredentials)
+	errWrongCode   = &httpapi.Error{Status: http.StatusBadRequest, Code: "wrong_code", Field: fieldCode}
+	errLinkInvalid = &httpapi.Error{Status: http.StatusNotFound, Code: "link_invalid"}
 )
 
 // staffUser is a signed-in member of VietClass's staff.
@@ -92,9 +94,11 @@ func (s *Service) login(ctx context.Context, email, password, code, ip string) (
 
 	staffID, session, err := s.openSession(ctx, email, password, code)
 	if errors.Is(err, errWrongCredentials) {
-		if failed := s.recordFailure(ctx, staffID); failed != nil {
+		if failed := s.recordFailure(ctx, staffID, errors.Is(err, errCodeRefused)); failed != nil {
 			return uuid.Nil, "", failed
 		}
+
+		return uuid.Nil, "", errWrongCredentials
 	}
 
 	if err != nil {
@@ -102,6 +106,7 @@ func (s *Service) login(ctx context.Context, email, password, code, ip string) (
 	}
 
 	s.limits.login.Reset(key)
+	s.limits.wrongCode.Reset(staffID.String())
 
 	return staffID, session, nil
 }
@@ -128,7 +133,7 @@ func (s *Service) openSession(ctx context.Context, email, password, code string)
 		}
 
 		if tag.RowsAffected() == 0 {
-			return errWrongCredentials
+			return errCodeRefused
 		}
 
 		session, err = s.startSession(ctx, tx, known.staffID)
@@ -169,6 +174,11 @@ func (s *Service) checkCredentials(ctx context.Context, email, password, code st
 		return found, 0, errWrongCredentials
 	}
 
+	// The answer does not tell that this limit was reached: it would confirm the password.
+	if !s.limits.wrongCode.Allow(found.staffID.String()) {
+		return found, 0, errCodeRefused
+	}
+
 	secret, err := s.unseal(found.sealed, found.staffID)
 	if err != nil {
 		return found, 0, err
@@ -176,16 +186,17 @@ func (s *Service) checkCredentials(ctx context.Context, email, password, code st
 
 	step, ok := matchTOTP(secret, code, s.Now())
 	if !ok {
-		return found, 0, errWrongCredentials
+		return found, 0, errCodeRefused
 	}
 
 	return found, step, nil
 }
 
 // recordFailure logs a failed sign-in, for an unknown email too, so that the
-// time it takes does not tell which emails have an account.
-func (s *Service) recordFailure(ctx context.Context, staffID uuid.UUID) error {
-	e := entry{action: "staff.login_failed"}
+// time it takes does not tell which emails have an account. A right password with
+// a wrong code is worth a look: somebody else may know the password.
+func (s *Service) recordFailure(ctx context.Context, staffID uuid.UUID, passwordRight bool) error {
+	e := entry{action: "staff.login_failed", details: map[string]any{"password_right": passwordRight}}
 	if staffID != uuid.Nil {
 		e.entityType, e.entity = entityStaff, &staffID
 	}
@@ -289,12 +300,34 @@ func (s *Service) writeMe(w http.ResponseWriter, r *http.Request, staffID uuid.U
 	return nil
 }
 
+// lockStaff makes changes of one person's links and login wait for each other, so
+// that two links made at once do not both work. It comes before any other lock.
+func lockStaff(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `SELECT FROM ops.staff_users WHERE id = $1 FOR UPDATE`, id); err != nil {
+		return fmt.Errorf("lock staff: %w", err)
+	}
+
+	return nil
+}
+
+func endLinks(ctx context.Context, tx pgx.Tx, staffID uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `UPDATE ops.staff_links SET ended_at = now() WHERE staff_id = $1 AND ended_at IS NULL`,
+		staffID); err != nil {
+		return fmt.Errorf("end setup links: %w", err)
+	}
+
+	return nil
+}
+
 // newLink replaces the setup links of a member of staff with a new one, in a
 // transaction whose actor may manage them.
 func (s *Service) newLink(ctx context.Context, tx pgx.Tx, staffID uuid.UUID) (setupLink, error) {
-	if _, err := tx.Exec(ctx, `UPDATE ops.staff_links SET ended_at = now() WHERE staff_id = $1 AND ended_at IS NULL`,
-		staffID); err != nil {
-		return setupLink{}, fmt.Errorf("end setup links: %w", err)
+	if err := lockStaff(ctx, tx, staffID); err != nil {
+		return setupLink{}, err
+	}
+
+	if err := endLinks(ctx, tx, staffID); err != nil {
+		return setupLink{}, err
 	}
 
 	token, hash := identity.NewToken()
@@ -459,6 +492,10 @@ func (s *Service) finishSetup(ctx context.Context, found pendingSetup, token []b
 	var session string
 
 	err := s.DB.InStaff(ctx, found.staffID, func(tx pgx.Tx) error {
+		if err := lockStaff(ctx, tx, found.staffID); err != nil {
+			return err
+		}
+
 		// The secret too: if the link was opened again meanwhile, the code is for an old one.
 		tag, err := tx.Exec(ctx, `
 			UPDATE ops.staff_links SET ended_at = now()
@@ -469,6 +506,10 @@ func (s *Service) finishSetup(ctx context.Context, found pendingSetup, token []b
 
 		if tag.RowsAffected() == 0 {
 			return errLinkInvalid
+		}
+
+		if err := endLinks(ctx, tx, found.staffID); err != nil {
+			return err
 		}
 
 		// Whoever knew the old password, or holds the old phone, is out.

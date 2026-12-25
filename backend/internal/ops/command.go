@@ -50,7 +50,7 @@ func CreateAdmin(ctx context.Context, ownerURL, site, email, displayName string)
 			disabled bool
 		)
 
-		if err := tx.QueryRow(ctx, `SELECT id, disabled_at IS NOT NULL FROM ops.staff_users WHERE lower(email) = $1`, email).
+		if err := tx.QueryRow(ctx, `SELECT id, disabled_at IS NOT NULL FROM ops.staff_users WHERE lower(email) = $1 FOR UPDATE`, email).
 			Scan(&staffID, &disabled); err != nil {
 			return err
 		}
@@ -67,8 +67,7 @@ func CreateAdmin(ctx context.Context, ownerURL, site, email, displayName string)
 			return err
 		}
 
-		if _, err := tx.Exec(ctx, `UPDATE ops.staff_links SET ended_at = now() WHERE staff_id = $1 AND ended_at IS NULL`,
-			staffID); err != nil {
+		if err := endLinks(ctx, tx, staffID); err != nil {
 			return err
 		}
 

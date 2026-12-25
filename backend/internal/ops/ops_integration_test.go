@@ -363,6 +363,72 @@ func TestSignIn(t *testing.T) {
 	}
 }
 
+// Whoever has the password must not get to try all the codes, from however many addresses.
+func TestCodesCannotBeGuessed(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.admin()
+	a.later(time.Minute)
+
+	for range 10 {
+		status, _ := admin.login(password, "")
+		require.Equal(t, http.StatusUnauthorized, status)
+	}
+
+	// The limit per address would answer 429, and is over sooner.
+	a.later(16 * time.Minute)
+
+	status, answer := admin.login(password, a.code(admin.secret))
+	assert.Equal(t, http.StatusUnauthorized, status)
+	assert.JSONEq(t, `{"code":"wrong_credentials"}`, string(answer))
+
+	a.later(time.Hour)
+
+	status, _ = admin.login(password, a.code(admin.secret))
+	assert.Equal(t, http.StatusOK, status)
+
+	var noticed int
+
+	a.scan(&noticed, `SELECT count(*) FROM ops.audit_logs WHERE action = 'staff.login_failed' AND (details->>'password_right')::boolean`)
+	assert.Equal(t, 11, noticed)
+}
+
+func TestOneLinkWorks(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.admin()
+	mai := admin.invite("mai")
+	path := fmt.Sprintf("/v1/staff/%v/setup-link", mai["id"])
+
+	var group sync.WaitGroup
+
+	for range 5 {
+		group.Go(func() {
+			status, _ := admin.send(http.MethodPost, path, nil)
+			assert.Equal(t, http.StatusCreated, status)
+		})
+	}
+
+	group.Wait()
+
+	open := func() int {
+		var count int
+
+		a.scan(&count, `SELECT count(*) FROM ops.staff_links WHERE staff_id = $1 AND ended_at IS NULL`, mai["id"])
+
+		return count
+	}
+	assert.Equal(t, 1, open())
+
+	link := admin.must(http.StatusCreated, http.MethodPost, path, nil)["link"]
+
+	a.exec(`INSERT INTO ops.staff_links (token_hash, staff_id, expires_at) VALUES ('other', $1, now() + interval '1 day')`, mai["id"])
+	a.setUp(link)
+	assert.Zero(t, open(), "setting up ends every link")
+}
+
 // Of requests that send the same code at once, one gets in.
 func TestCodeWorksOnceConcurrently(t *testing.T) {
 	t.Parallel()

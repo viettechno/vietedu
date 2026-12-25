@@ -86,6 +86,7 @@ type Service struct {
 
 type limits struct {
 	login, loginByIP, loginByEmail *ratelimit.Limiter
+	wrongCode                      *ratelimit.Limiter // per account, with the right password
 	setup                          *ratelimit.Limiter // per IP
 }
 
@@ -110,7 +111,10 @@ func New(ctx context.Context, options Options) (*Service, error) {
 		// Reaching it locks the owner out too, so it only slows down guessing that
 		// is spread over many addresses. The two-step code stops what gets through.
 		loginByEmail: limit(200, 15*time.Minute),
-		setup:        limit(30, 15*time.Minute),
+		// Only someone with the password gets here, so strangers cannot use it to
+		// lock anyone out. At this pace, guessing a code takes years.
+		wrongCode: limit(10, time.Hour),
+		setup:     limit(30, 15*time.Minute),
 	}}
 
 	service.decoy, err = service.hasher.Hash(ctx, rand.Text())

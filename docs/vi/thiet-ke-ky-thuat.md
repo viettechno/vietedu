@@ -146,7 +146,7 @@ Schema của phần này nằm ở migration 2 và 11.
 **Trang quản trị nội bộ** có trong bản dùng thử, gồm tìm trung tâm, tạm khóa và mở lại, xem dữ liệu để hỗ trợ, nhân viên, nhóm và nhật ký. Các lựa chọn dưới đây do Claude đề xuất:
 
 - **Tách hẳn khỏi app của trung tâm.** Cùng chương trình nhưng chạy tiến trình riêng (`server ops`), địa chỉ riêng, cookie riêng và hợp đồng API riêng (`api/ops.yaml`). Server mà mọi người vào được không có đường nào tới bảng của nhân viên nội bộ, và ngược lại không dùng nhầm được tài khoản database của nhau.
-- **Bắt buộc mã hai lớp (TOTP).** Đăng nhập cần email, mật khẩu và mã 6 số cùng lúc. Sai phần nào cũng nhận một câu trả lời. Mỗi mã dùng một lần. Phiên đăng nhập kéo dài 12 giờ, không tự gia hạn.
+- **Bắt buộc mã hai lớp (TOTP).** Đăng nhập cần email, mật khẩu và mã 6 số cùng lúc. Sai phần nào cũng nhận một câu trả lời. Mỗi mã dùng một lần. Đúng mật khẩu mà sai mã 10 lần trong một giờ thì tài khoản phải chờ, và nhật ký ghi rõ có người biết mật khẩu. Phiên đăng nhập kéo dài 12 giờ, không tự gia hạn.
 - **Không gửi email.** Người thêm nhân viên nhận một link dùng trong 3 ngày và tự gửi. Quên mật khẩu hoặc mất điện thoại cũng xin link mới. Mỗi lần mở link sinh một mã hai lớp khác. Link hết dùng được khi người tạo không còn đủ quyền với tài khoản đó.
 - **Quản trị viên đầu tiên** được tạo bằng lệnh `server create-admin` trên máy chủ. Lệnh này cũng là đường quay lại khi quản trị viên duy nhất mất điện thoại.
 - **Bí mật của mã hai lớp** được mã hóa bằng AES-256-GCM với khóa `STAFF_TOTP_KEY`, gắn với từng tài khoản. Lộ bản sao lưu database thì chưa đủ để tạo mã.

@@ -12,7 +12,8 @@ import { showMoment } from '../time'
 export function OrganizationPage() {
   const { organizationId: id = '' } = useParams()
   const can = useCan()
-  const [suspending, setSuspending] = useState(false)
+  // What the open form is for. Someone else may do the same meanwhile, and then the form must close, not turn around.
+  const [wanted, setWanted] = useState<'suspend' | 'reopen' | null>(null)
   const organization = useQuery({
     queryKey: ['organization', id],
     queryFn: ({ signal }) => getOrganization(id, signal),
@@ -21,6 +22,7 @@ export function OrganizationPage() {
   if (organization.isPending) return <Loading />
   if (!organization.data) return <LoadError error={organization.error} retry={() => void organization.refetch()} />
 
+  const suspending = wanted === (organization.data.suspended_at ? 'reopen' : 'suspend')
   const { name, kind, created_at, suspended_at, accesses } = organization.data
 
   return (
@@ -37,7 +39,7 @@ export function OrganizationPage() {
       {/* One form at a time: both ask for a reason. */}
       {can('support.view_learning', 'support.view_finance') && !suspending && <OpenAccess id={id} />}
       {can('organization.suspend') && (
-        <Suspension organization={organization.data} open={suspending} setOpen={setSuspending} />
+        <Suspension organization={organization.data} open={suspending} setWanted={setWanted} />
       )}
       {can('audit.view') && <TextLink to={`/nhat-ky?noi=${id}`}>Nhật ký của nơi này</TextLink>}
     </Page>
@@ -84,11 +86,11 @@ function OpenAccess({ id }: { id: string }) {
 function Suspension({
   organization,
   open,
-  setOpen,
+  setWanted,
 }: {
   organization: Organization
   open: boolean
-  setOpen: (open: boolean) => void
+  setWanted: (wanted: 'suspend' | 'reopen' | null) => void
 }) {
   const client = useQueryClient()
   const suspended = organization.suspended_at !== null
@@ -97,7 +99,7 @@ function Suspension({
     onSuccess: (changed) => {
       client.setQueryData(['organization', organization.id], changed)
       void client.invalidateQueries({ queryKey: ['organizations'] })
-      setOpen(false)
+      setWanted(null)
     },
     // Someone else may have done it already.
     onError: () => void client.invalidateQueries({ queryKey: ['organization', organization.id] }),
@@ -112,6 +114,7 @@ function Suspension({
           : 'Nhân viên và phụ huynh của nơi này sẽ không vào được cho tới khi mở lại. Dữ liệu vẫn còn nguyên.'}
       </p>
       {change.isSuccess && !suspended && !open && <Notice>Đã mở lại.</Notice>}
+      {!open && <ErrorNote error={change.error} />}
       {open ? (
         <Card>
           <form className="space-y-4" onSubmit={onSubmit((value) => change.mutate(value('reason')))}>
@@ -121,7 +124,7 @@ function Suspension({
               <Button type="submit" look={suspended ? 'primary' : 'danger'} busy={change.isPending}>
                 {action}
               </Button>
-              <Button look="plain" onClick={() => setOpen(false)}>
+              <Button look="plain" onClick={() => setWanted(null)}>
                 Hủy
               </Button>
             </div>
@@ -132,7 +135,7 @@ function Suspension({
           look={suspended ? 'plain' : 'danger'}
           onClick={() => {
             change.reset()
-            setOpen(true)
+            setWanted(suspended ? 'reopen' : 'suspend')
           }}
         >
           {action}…

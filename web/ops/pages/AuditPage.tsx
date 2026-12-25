@@ -27,6 +27,7 @@ function describe({
     case 'staff.login':
       return 'đăng nhập'
     case 'staff.login_failed':
+      if (details.password_right) return `có người nhập đúng mật khẩu của ${subject} nhưng mã 6 số bị từ chối`
       return subject ? `có người đăng nhập sai vào tài khoản ${subject}` : 'có người đăng nhập bằng email không có'
     case 'staff.setup':
       return 'đặt mật khẩu và mã hai lớp'
