@@ -592,6 +592,8 @@ export interface components {
             opened_at: string;
             /** Format: date-time */
             expires_at: string;
+            /** @description Tính theo giờ máy chủ, vì đồng hồ của máy người xem có thể sai */
+            seconds_left: number;
         };
         SupportSlot: {
             /** @description 1 là thứ Hai */

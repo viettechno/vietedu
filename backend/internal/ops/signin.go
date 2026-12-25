@@ -27,8 +27,9 @@ const (
 
 var (
 	errWrongCredentials = &httpapi.Error{Status: http.StatusUnauthorized, Code: "wrong_credentials"}
-	// errCodeRefused is errWrongCredentials for the log: the password was right.
-	errCodeRefused = fmt.Errorf("two-step code: %w", errWrongCredentials)
+	// errCodeRefused is answered as errWrongCredentials; only the log tells that the
+	// password was right. It must not match errWrongCredentials.
+	errCodeRefused = errors.New("two-step code refused")
 	errWrongCode   = &httpapi.Error{Status: http.StatusBadRequest, Code: "wrong_code", Field: fieldCode}
 	errLinkInvalid = &httpapi.Error{Status: http.StatusNotFound, Code: "link_invalid"}
 )
@@ -93,8 +94,10 @@ func (s *Service) login(ctx context.Context, email, password, code, ip string) (
 	}
 
 	staffID, session, err := s.openSession(ctx, email, password, code)
-	if errors.Is(err, errWrongCredentials) {
-		if failed := s.recordFailure(ctx, staffID, errors.Is(err, errCodeRefused)); failed != nil {
+	codeRefused := errors.Is(err, errCodeRefused)
+
+	if codeRefused || errors.Is(err, errWrongCredentials) {
+		if failed := s.recordFailure(ctx, staffID, codeRefused); failed != nil {
 			return uuid.Nil, "", failed
 		}
 
@@ -301,9 +304,10 @@ func (s *Service) writeMe(w http.ResponseWriter, r *http.Request, staffID uuid.U
 }
 
 // lockStaff makes changes of one person's links and login wait for each other, so
-// that two links made at once do not both work. It comes before any other lock.
+// that two links made at once do not both work. NO KEY lets others log what this
+// person does meanwhile; otherwise two people changing each other would deadlock.
 func lockStaff(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
-	if _, err := tx.Exec(ctx, `SELECT FROM ops.staff_users WHERE id = $1 FOR UPDATE`, id); err != nil {
+	if _, err := tx.Exec(ctx, `SELECT FROM ops.staff_users WHERE id = $1 FOR NO KEY UPDATE`, id); err != nil {
 		return fmt.Errorf("lock staff: %w", err)
 	}
 
@@ -320,12 +324,8 @@ func endLinks(ctx context.Context, tx pgx.Tx, staffID uuid.UUID) error {
 }
 
 // newLink replaces the setup links of a member of staff with a new one, in a
-// transaction whose actor may manage them.
+// transaction whose actor may manage them, and which has locked an existing one.
 func (s *Service) newLink(ctx context.Context, tx pgx.Tx, staffID uuid.UUID) (setupLink, error) {
-	if err := lockStaff(ctx, tx, staffID); err != nil {
-		return setupLink{}, err
-	}
-
 	if err := endLinks(ctx, tx, staffID); err != nil {
 		return setupLink{}, err
 	}
@@ -358,6 +358,10 @@ type pendingSetup struct {
 	sealed             []byte
 }
 
+// mayStillSetUp holds for a setup link l whose creator could make it now.
+const mayStillSetUp = `(l.created_by IS NULL
+	OR (ops.has_permission(l.created_by, 'staff.manage') AND ops.covers_staff(l.created_by, l.staff_id)))`
+
 // findSetup returns errLinkInvalid for a link that was used or replaced, has
 // expired, or whose creator could not make it any more: whoever made a link for a
 // newcomer must not get into the account once it has more permissions than their own.
@@ -368,8 +372,7 @@ func (s *Service) findSetup(ctx context.Context, token string) (pendingSetup, er
 		return tx.QueryRow(ctx, `
 			SELECT u.id, u.email, u.display_name, l.totp_secret_encrypted
 			FROM ops.staff_links l JOIN ops.staff_users u ON u.id = l.staff_id
-			WHERE l.token_hash = $1 AND l.ended_at IS NULL AND l.expires_at > $2 AND u.disabled_at IS NULL
-			  AND (l.created_by IS NULL OR (ops.has_permission(l.created_by, 'staff.manage') AND ops.covers_staff(l.created_by, u.id)))`,
+			WHERE l.token_hash = $1 AND l.ended_at IS NULL AND l.expires_at > $2 AND u.disabled_at IS NULL AND `+mayStillSetUp,
 			identity.HashToken(token), s.Now()).Scan(&found.staffID, &found.email, &found.displayName, &found.sealed)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -485,6 +488,8 @@ func (s *Service) handleSetup(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
+	s.limits.wrongCode.Reset(found.staffID.String())
+
 	return s.writeMe(w, r, found.staffID, session)
 }
 
@@ -497,9 +502,10 @@ func (s *Service) finishSetup(ctx context.Context, found pendingSetup, token []b
 		}
 
 		// The secret too: if the link was opened again meanwhile, the code is for an old one.
+		// And hashing the password took a while, so its creator is checked again.
 		tag, err := tx.Exec(ctx, `
-			UPDATE ops.staff_links SET ended_at = now()
-			WHERE token_hash = $1 AND ended_at IS NULL AND totp_secret_encrypted = $2`, token, found.sealed)
+			UPDATE ops.staff_links l SET ended_at = now()
+			WHERE token_hash = $1 AND ended_at IS NULL AND totp_secret_encrypted = $2 AND `+mayStillSetUp, token, found.sealed)
 		if err != nil {
 			return fmt.Errorf("use setup link: %w", err)
 		}

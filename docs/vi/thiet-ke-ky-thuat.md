@@ -131,7 +131,7 @@ Năm vai trò có sẵn trong dữ liệu. Bản dùng thử chỉ dùng hai vai
 Database tự chặn các trường hợp sau, kể cả khi code có lỗi:
 
 - **Leo quyền:** không ai gán, gỡ hoặc đặt lại mật khẩu cho người có quyền cao hơn mình. Quyền từ nhiều nhóm cộng dồn, không có quyền “cấm”.
-- **Mất quản trị:** không gỡ hoặc khóa được quản trị hệ thống cuối cùng.
+- **Mất quản trị:** không gỡ hoặc khóa được quản trị hệ thống cuối cùng. Người còn chờ link thiết lập chưa vào được nên không tính.
 - **Xem dữ liệu trung tâm khi chưa mở phiên:** áp dụng cả với quản trị hệ thống. Hết 60 phút, đóng phiên hoặc khóa nhân viên thì mất quyền xem ngay ở truy vấn kế tiếp.
 - **Sửa dữ liệu trung tâm:** phiên hỗ trợ chỉ được đọc. Nhân viên VietClass không xác nhận tiền, hoàn tiền hay chốt kỳ thay trung tâm.
 

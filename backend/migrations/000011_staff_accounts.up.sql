@@ -32,3 +32,14 @@ CREATE POLICY edit ON ops.staff_links FOR UPDATE TO vietedu_ops USING (ended_at 
   staff_id = ops.current_staff()
   OR (ops.has_permission(ops.current_staff(), 'staff.manage') AND ops.covers_staff(ops.current_staff(), staff_id))))
   WITH CHECK (true);
+
+-- Người còn chờ link thiết lập chưa vào được, nên không tính là quản trị hệ thống cuối cùng.
+CREATE OR REPLACE FUNCTION ops.keep_one_superuser() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('ops.keep_one_superuser'));
+  IF NOT EXISTS (SELECT FROM ops.staff_users u WHERE ops.is_superuser(u.id) AND u.password_hash IS NOT NULL AND u.totp_confirmed_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'phải còn ít nhất một quản trị hệ thống đang hoạt động' USING ERRCODE = '23514';
+  END IF;
+  RETURN NULL;
+END $$;

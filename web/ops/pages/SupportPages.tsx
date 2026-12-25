@@ -25,14 +25,15 @@ import {
 import { scopeNames } from '../messages'
 import { Section } from '../ui'
 
-/** Minutes until a moment, counted anew every few seconds. */
-function useMinutesLeft(until: string | undefined) {
+/** Minutes left, counted anew every few seconds, of what the server said at a moment on this device's clock. */
+function useMinutesLeft(seconds: number | undefined, saidAt: number) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 5_000)
     return () => clearInterval(timer)
   }, [])
-  return until === undefined ? 0 : Math.ceil((Date.parse(until) - now) / 60_000)
+  // The clock is read less often than answers come in.
+  return seconds === undefined ? 0 : Math.ceil((seconds - Math.max(0, now - saidAt) / 1000) / 60)
 }
 
 /** Shows how long a look into an organization's data still lasts, and hides the data once it is over. */
@@ -41,7 +42,7 @@ export function SupportLayout() {
   const client = useQueryClient()
   const navigate = useNavigate()
   const access = useQuery({ queryKey: ['access', id], queryFn: ({ signal }) => getAccess(id, signal) })
-  const minutes = useMinutesLeft(access.data?.expires_at)
+  const minutes = useMinutesLeft(access.data?.seconds_left, access.dataUpdatedAt)
   const close = useMutation({
     mutationFn: () => closeAccess(id),
     onSuccess: async () => {

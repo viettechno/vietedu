@@ -7,6 +7,8 @@ RESET ROLE;
 INSERT INTO ops.staff_users(id,email,display_name,password_hash) VALUES
  ('00000000-0000-0000-0000-00000000ad01','ad@v','Admin','x'),('00000000-0000-0000-0000-000000005001','sp@v','Ho tro','x'),('00000000-0000-0000-0000-00000000ac01','kt@v','Ke toan','x');
 INSERT INTO ops.staff_users(id,email,display_name,password_hash) VALUES ('00000000-0000-0000-0000-000000001ead','tn@v','Truong nhom','x');
+-- Ai cũng đã thiết lập xong tài khoản: người chưa xong không tính là quản trị hệ thống cuối cùng.
+UPDATE ops.staff_users SET totp_confirmed_at=now();
 INSERT INTO ops.groups(name) VALUES ('Ke toan'),('Truong nhom'),('Trong');
 INSERT INTO ops.roles(code,name) VALUES ('LEAD','Truong nhom');
 INSERT INTO ops.role_permissions SELECT id,p FROM ops.roles, unnest(ARRAY['staff.manage','group.manage','role.manage','organization.view','support.view_learning','support.view_finance']) p WHERE code='LEAD';

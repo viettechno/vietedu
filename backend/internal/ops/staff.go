@@ -220,6 +220,11 @@ func (s *Service) handleNewLink(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	return answer(s, w, r, http.StatusCreated, []Permission{StaffManage}, func(ctx context.Context, tx pgx.Tx) (setupLink, error) {
+		// First, so that nobody can lock the account between the check and the link.
+		if err := lockStaff(ctx, tx, id); err != nil {
+			return setupLink{}, err
+		}
+
 		member, err := readEditable(ctx, tx, id)
 		if err != nil {
 			return setupLink{}, err

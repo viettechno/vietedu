@@ -32,13 +32,16 @@ type supportAccess struct {
 	Reason           string    `json:"reason"`
 	OpenedAt         time.Time `json:"opened_at"`
 	ExpiresAt        time.Time `json:"expires_at"`
+	SecondsLeft      int       `json:"seconds_left"`
 }
 
 // openAccesses lists the caller's own accesses that still work, those that end
 // first at the top.
 func openAccesses(ctx context.Context, tx pgx.Tx, organization *uuid.UUID) ([]supportAccess, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT id, organization_id, '', scope, reason, opened_at, expires_at FROM ops.support_access
+		SELECT id, organization_id, '', scope, reason, opened_at, expires_at,
+		       extract(epoch FROM expires_at - clock_timestamp())::int
+		FROM ops.support_access
 		WHERE staff_id = ops.current_staff() AND closed_at IS NULL AND expires_at > clock_timestamp()
 		  AND ($1::uuid IS NULL OR organization_id = $1) AND organization_id IN (SELECT ops.open_orgs(scope))
 		ORDER BY expires_at, id`, organization)
@@ -110,8 +113,9 @@ func (s *Service) handleOpenAccess(w http.ResponseWriter, r *http.Request) error
 
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO ops.support_access (id, staff_id, organization_id, scope, reason, expires_at)
-			VALUES ($1, ops.current_staff(), $2, $3, $4, now() + interval '60 minutes') RETURNING opened_at, expires_at`,
-			access.ID, organization, request.Scope, reason).Scan(&access.OpenedAt, &access.ExpiresAt); err != nil {
+			VALUES ($1, ops.current_staff(), $2, $3, $4, now() + interval '60 minutes')
+			RETURNING opened_at, expires_at, extract(epoch FROM expires_at - clock_timestamp())::int`,
+			access.ID, organization, request.Scope, reason).Scan(&access.OpenedAt, &access.ExpiresAt, &access.SecondsLeft); err != nil {
 			return supportAccess{}, fmt.Errorf("open support access: %w", err)
 		}
 

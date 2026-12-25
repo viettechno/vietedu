@@ -691,7 +691,7 @@ components:
         reason: { type: string, minLength: 10, maxLength: 500 }
     SupportAccess:
       type: object
-      required: [id, organization_id, organization_name, scope, reason, opened_at, expires_at]
+      required: [id, organization_id, organization_name, scope, reason, opened_at, expires_at, seconds_left]
       properties:
         id: { type: string, format: uuid }
         organization_id: { type: string, format: uuid }
@@ -700,6 +700,7 @@ components:
         reason: { type: string }
         opened_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
+        seconds_left: { type: integer, description: 'Tính theo giờ máy chủ, vì đồng hồ của máy người xem có thể sai' }
     SupportSlot:
       type: object
       required: [weekday, start_time, duration_minutes, valid_from, valid_to]

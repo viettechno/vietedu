@@ -388,10 +388,103 @@ func TestCodesCannotBeGuessed(t *testing.T) {
 	status, _ = admin.login(password, a.code(admin.secret))
 	assert.Equal(t, http.StatusOK, status)
 
-	var noticed int
+	noticed := func() []int {
+		var right, all int
 
-	a.scan(&noticed, `SELECT count(*) FROM ops.audit_logs WHERE action = 'staff.login_failed' AND (details->>'password_right')::boolean`)
-	assert.Equal(t, 11, noticed)
+		a.scan(&all, `SELECT count(*) FROM ops.audit_logs WHERE action = 'staff.login_failed'`)
+		a.scan(&right, `SELECT count(*) FROM ops.audit_logs WHERE action = 'staff.login_failed' AND (details->>'password_right')::boolean`)
+
+		return []int{right, all}
+	}
+	assert.Equal(t, []int{11, 11}, noticed())
+
+	// A wrong password and an unknown email are not the same news.
+	_, _ = admin.login("mat khau sai", a.code(admin.secret))
+	_, _ = a.browser(a.url).send(http.MethodPost, "/v1/auth/login",
+		object{"email": "la@example.test", "password": password, "code": "000000"})
+
+	assert.Equal(t, []int{11, 13}, noticed())
+}
+
+// A reset gives the account back at once, also after somebody has tried many codes.
+func TestResetEndsTheWaitForCodes(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.admin()
+	mai := admin.hire("mai")
+
+	for range 9 {
+		_, _ = mai.login(password, "")
+	}
+
+	a.later(16 * time.Minute)
+
+	for range 2 {
+		_, _ = mai.login(password, "")
+	}
+
+	mai = a.setUp(admin.must(http.StatusCreated, http.MethodPost, "/v1/staff/"+mai.id+"/setup-link", nil)["link"])
+
+	a.later(time.Minute)
+
+	status, _ := mai.login(password, a.code(mai.secret))
+	assert.Equal(t, http.StatusOK, status)
+}
+
+// during runs change while someone's row is locked and act waits for it.
+func (a *app) during(staff any, change string, act func()) {
+	a.t.Helper()
+
+	tx, err := a.pg.Owner(a.t).Begin(a.t.Context())
+	require.NoError(a.t, err)
+
+	_, err = tx.Exec(a.t.Context(), `SELECT FROM ops.staff_users WHERE id = $1 FOR UPDATE`, staff)
+	require.NoError(a.t, err)
+
+	var group sync.WaitGroup
+
+	group.Go(act)
+
+	require.Eventually(a.t, func() bool {
+		var waiting bool
+
+		a.scan(&waiting, `SELECT EXISTS (SELECT FROM pg_stat_activity WHERE wait_event_type = 'Lock')`)
+
+		return waiting
+	}, 10*time.Second, 10*time.Millisecond)
+
+	_, err = tx.Exec(a.t.Context(), change, staff)
+	require.NoError(a.t, err)
+	require.NoError(a.t, tx.Commit(a.t.Context()))
+	group.Wait()
+}
+
+func TestLinksWhileOthersChangeTheAccount(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.admin()
+	lead := admin.hire("truong", a.lead())
+	lan := lead.invite("lan")
+	visitor := a.browser(a.url)
+	token := tokenOf(lan["link"])
+	secret := text(visitor.must(http.StatusOK, http.MethodPost, "/v1/setup/lookup", object{"token": token})["secret"])
+
+	// The lead may not finish the setup of someone who has just become an administrator.
+	a.during(lan["id"], `INSERT INTO ops.group_members (group_id, staff_id)
+		SELECT id, $1 FROM ops.groups WHERE name = 'Quản trị hệ thống'`, func() {
+		status, answer := visitor.send(http.MethodPost, "/v1/setup",
+			object{"token": token, "password": password, "code": a.code(secret)})
+		assert.Equal(t, http.StatusNotFound, status, string(answer))
+	})
+
+	// No link for an account that is being locked: it would work after unlocking.
+	mai := admin.hire("mai")
+	a.during(mai.id, `UPDATE ops.staff_users SET disabled_at = now() WHERE id = $1`, func() {
+		status, answer := admin.send(http.MethodPost, "/v1/staff/"+mai.id+"/setup-link", nil)
+		assert.Equal(t, http.StatusConflict, status, string(answer))
+	})
 }
 
 func TestOneLinkWorks(t *testing.T) {
@@ -603,6 +696,10 @@ func TestGroupsTakeEffectAtOnce(t *testing.T) {
 	admin.refused(http.StatusConflict, "last_admin", http.MethodDelete, self+"/members/"+admin.id, nil)
 	admin.refused(http.StatusConflict, "last_admin", http.MethodDelete, self+"/roles/"+a.role("SYSTEM_ADMIN"), nil)
 	admin.refused(http.StatusConflict, "last_admin", http.MethodPatch, "/v1/staff/"+admin.id, object{"disabled": true})
+
+	// Someone who has not set up their account cannot take over yet.
+	admin.invite("lan", adminGroup)
+	admin.refused(http.StatusConflict, "last_admin", http.MethodDelete, self+"/members/"+admin.id, nil)
 
 	// With a second one, the first may leave.
 	admin.must(http.StatusOK, http.MethodPut, self+"/members/"+mai.id, nil)

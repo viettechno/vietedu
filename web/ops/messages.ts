@@ -18,7 +18,7 @@ const messages: Record<ErrorCode, string> = {
   email_taken: 'Email này đã có tài khoản nội bộ.',
   group_name_taken: 'Đã có nhóm khác dùng tên này.',
   conflict: 'Không đổi được ở trạng thái hiện tại. Hãy tải lại trang.',
-  last_admin: 'Phải luôn còn ít nhất một quản trị hệ thống. Hãy thêm người khác trước.',
+  last_admin: 'Phải luôn còn ít nhất một quản trị hệ thống đã thiết lập tài khoản. Hãy thêm người khác trước.',
   access_closed: 'Lượt xem này đã đóng hoặc hết giờ.',
   reason_too_short: 'Lý do cần ít nhất 10 ký tự.',
   invalid_choice: 'Lựa chọn này chưa dùng được.',

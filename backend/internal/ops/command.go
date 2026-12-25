@@ -50,7 +50,7 @@ func CreateAdmin(ctx context.Context, ownerURL, site, email, displayName string)
 			disabled bool
 		)
 
-		if err := tx.QueryRow(ctx, `SELECT id, disabled_at IS NOT NULL FROM ops.staff_users WHERE lower(email) = $1 FOR UPDATE`, email).
+		if err := tx.QueryRow(ctx, `SELECT id, disabled_at IS NOT NULL FROM ops.staff_users WHERE lower(email) = $1 FOR NO KEY UPDATE`, email).
 			Scan(&staffID, &disabled); err != nil {
 			return err
 		}

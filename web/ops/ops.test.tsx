@@ -39,8 +39,10 @@ const access = (minutes: number, scope: SupportAccess['scope'] = 'LEARNING'): Su
   organization_name: 'Trung tâm Hoa Mai',
   scope,
   reason: 'Khách báo điểm danh sai',
-  opened_at: new Date().toISOString(),
-  expires_at: new Date(Date.now() + minutes * 60_000).toISOString(),
+  // Long ago on this device's clock, which may be wrong.
+  opened_at: '2020-01-06T03:00:00Z',
+  expires_at: '2020-01-06T04:00:00Z',
+  seconds_left: minutes * 60,
 })
 
 const admin: StaffMember = {

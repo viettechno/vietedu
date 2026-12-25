@@ -9,3 +9,4 @@ CREATE ROLE plain_owner;
 GRANT CREATE, USAGE ON SCHEMA ops TO plain_owner;
 ALTER TABLE ops.staff_users OWNER TO plain_owner;
 ALTER TABLE ops.staff_links OWNER TO plain_owner;
+ALTER FUNCTION ops.keep_one_superuser() OWNER TO plain_owner;

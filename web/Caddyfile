@@ -51,7 +51,7 @@
 }
 
 # Trang quản trị nội bộ của VietClass. Trên máy chủ, đặt ở địa chỉ riêng.
-:81 {
+{$OPS_ADDRESS::81} {
 	import site /srv-ops {$OPS_ADDR:ops:8080}
 	header X-Robots-Tag "noindex, nofollow"
 }
