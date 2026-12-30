@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, type Calculation, type Charge, type TuitionMethod, type TuitionTerms } from '../api/client'
+import {
+  ApiError,
+  type Calculation,
+  type Charge,
+  type OpeningSessions,
+  type TuitionMethod,
+  type TuitionTerms,
+} from '../api/client'
 import { useOrganization } from './organization'
 import { showDate } from './students'
 
@@ -113,6 +120,9 @@ export const chargeOf = ({ class_name, calculation: of }: Pick<Charge, 'class_na
   of.method === 'OPENING' ? explain(of) : class_name
 
 export const describeSessionsLeft = (left: number) => (left < 0 ? `Học vượt gói ${-left} buổi` : `Còn ${left} buổi`)
+
+export const describeOpening = ({ sessions, left, unit_price: price }: OpeningSessions) =>
+  `Gói mang sang ${sessions} buổi, ${price > 0 ? `${money(price)} một buổi` : 'không ghi giá'}, còn ${left} buổi`
 
 export const dueText = (due: string) => `Hạn ${showDate(due)}`
 

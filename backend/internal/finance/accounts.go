@@ -29,7 +29,24 @@ type sessionPackage struct {
 	sessions     int64
 	used         int64 // attended, also when an earlier debt was paid from it
 	expiresOn    string
-	charge       charge
+	charge       charge // none for an opening package
+	opening      bool   // what was left of a package bought before the center used VietClass
+	unitPrice    int64
+	returned     int64 // sessions given back when the package was closed
+	pending      bool  // money for it waits to be confirmed
+}
+
+// money returns the price that sessions of p are worth together, what it still
+// costs the student, and what of that they owe. An opening package was paid elsewhere.
+func (p sessionPackage) money() (price, cost, owed int64) {
+	if p.opening {
+		price = p.sessions * p.unitPrice
+
+		// A lesson corrected afterwards is given back too, but not the others again.
+		return price, worth(price, p.sessions-p.returned, p.sessions), 0
+	}
+
+	return p.charge.price(), p.charge.cost(), p.charge.owed()
 }
 
 // account is an enrollment with what was charged for it so far.
@@ -221,8 +238,14 @@ func attachCharges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.U
 
 	rows, err := tx.Query(ctx, `
 		SELECT p.id, p.enrollment_id, p.sessions, p.status = 'CLOSED', coalesce(to_char(p.expires_on, 'YYYY-MM-DD'), ''),
-			coalesce(sum(l.delta), 0)::bigint, coalesce(-sum(l.delta) FILTER (WHERE l.kind NOT IN ('PURCHASE', 'REFUND')), 0)::bigint,
-			coalesce(-sum(l.delta) FILTER (WHERE l.kind = 'SETTLE_DEBT'), 0)::bigint
+			coalesce(sum(l.delta), 0)::bigint, coalesce(-sum(l.delta) FILTER (WHERE l.kind NOT IN ('PURCHASE', 'OPENING', 'REFUND')), 0)::bigint,
+			coalesce(-sum(l.delta) FILTER (WHERE l.kind = 'SETTLE_DEBT'), 0)::bigint, coalesce(bool_or(l.kind = 'OPENING'), false), p.unit_price,
+			coalesce(-sum(l.delta) FILTER (WHERE l.kind = 'REFUND'), 0)::bigint,
+			EXISTS (SELECT FROM finance.receivables r
+				JOIN finance.payments m ON m.organization_id = r.organization_id AND m.student_id = r.student_id AND m.status = 'PENDING'
+				WHERE r.organization_id = p.organization_id AND r.package_id = p.id AND (m.statement_id IS NULL OR EXISTS (
+					SELECT FROM finance.statement_items i WHERE i.organization_id = r.organization_id
+						AND i.statement_id = m.statement_id AND i.receivable_id = r.id)))
 		FROM finance.session_packages p
 		LEFT JOIN finance.session_ledger_entries l ON l.organization_id = p.organization_id AND l.package_id = p.id
 		WHERE p.organization_id = $1 AND p.enrollment_id = ANY ($2)
@@ -235,6 +258,7 @@ func attachCharges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.U
 
 	if _, err := pgx.ForEachRow(rows, []any{
 		&next.id, &next.enrollmentID, &next.sessions, &next.closed, &next.expiresOn, &next.left, &next.used, &next.repaid,
+		&next.opening, &next.unitPrice, &next.returned, &next.pending,
 	}, func() error {
 		next.charge = ofPackage[next.id]
 		byID[next.enrollmentID].packages = append(byID[next.enrollmentID].packages, next)
@@ -351,14 +375,33 @@ func followAttendance(ctx context.Context, tx pgx.Tx, member identity.Member, ac
 		return nil
 	}
 
-	records, err := learning.AttendanceOf(ctx, tx, member.OrganizationID, ids)
+	followed, err := readAttended(ctx, tx, member.OrganizationID, ids, byID)
 	if err != nil {
 		return err
 	}
 
-	charged, err := readCharged(ctx, tx, member.OrganizationID, ids)
+	for _, id := range ids {
+		if err := byID[id].follow(ctx, tx, member, followed[id]); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// readAttended returns the attendance of enrollments, with the packages it was
+// taken from so far.
+func readAttended(
+	ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.UUID, byID map[uuid.UUID]*account,
+) (map[uuid.UUID][]attended, error) {
+	records, err := learning.AttendanceOf(ctx, tx, orgID, ids)
 	if err != nil {
-		return err
+		return nil, err
+	}
+
+	charged, err := readCharged(ctx, tx, orgID, ids)
+	if err != nil {
+		return nil, err
 	}
 
 	followed := map[uuid.UUID][]attended{}
@@ -376,13 +419,7 @@ func followAttendance(ctx context.Context, tx pgx.Tx, member identity.Member, ac
 		followed[record.EnrollmentID] = append(followed[record.EnrollmentID], found)
 	}
 
-	for _, id := range ids {
-		if err := byID[id].follow(ctx, tx, member, followed[id]); err != nil {
-			return err
-		}
-	}
-
-	return nil
+	return followed, nil
 }
 
 // readCharged returns from which packages each attendance record took a session
@@ -440,7 +477,6 @@ func (a *account) record(ctx context.Context, tx pgx.Tx, member identity.Member,
 
 	if line.record != nil {
 		recordID = &line.record.id
-		key = fmt.Sprintf("%s:%s:v%d", line.kind, line.record.id, line.record.version)
 	}
 
 	if line.of == overdrawn {
@@ -450,9 +486,22 @@ func (a *account) record(ctx context.Context, tx pgx.Tx, member identity.Member,
 		packageID = &p.id
 		p.add(line.delta, line.kind)
 
-		if line.kind != entryPurchase && line.kind != entryRefund {
+		if line.kind != entryPurchase && line.kind != entryOpening && line.kind != entryRefund {
 			p.used -= line.delta
 		}
+	}
+
+	if line.record != nil {
+		// The same attendance can move to another package, and back.
+		var moves int
+
+		if err := tx.QueryRow(ctx, `
+			SELECT count(*) FROM finance.session_ledger_entries WHERE organization_id = $1 AND enrollment_id = $2 AND attendance_id = $3`,
+			member.OrganizationID, a.EnrollmentID, recordID).Scan(&moves); err != nil {
+			return fmt.Errorf("count session entries: %w", err)
+		}
+
+		key = fmt.Sprintf("%s:%s:v%d:%d", line.kind, line.record.id, line.record.version, moves)
 	}
 
 	if _, err := tx.Exec(ctx, `
@@ -792,7 +841,8 @@ func (s *Service) settle(a account, had int64) (settlement, bool) {
 		found.Sessions += p.sessions
 		found.Had += p.used
 		found.Unused += p.left
-		found = found.with(p.charge.cost()-worth(p.charge.price(), p.used, p.sessions), p.charge.owed(), p.charge.cost())
+		price, cost, owed := p.money()
+		found = found.with(cost-worth(price, p.used, p.sessions), owed, cost)
 	}
 
 	if found.Method != "" {
@@ -895,20 +945,12 @@ func (a *account) close(ctx context.Context, tx pgx.Tx, member identity.Member, 
 	for _, i := range of.packages {
 		p := &a.packages[i]
 
-		if err := p.charge.apply(ctx, tx, member, change{
-			by:     -max(p.charge.cost()-worth(p.charge.price(), p.used, p.sessions), 0),
-			reason: fmt.Sprintf("Đóng gói, đã học %d trên %d buổi", p.used, p.sessions), credit: creditLeftover,
-		}); err != nil {
+		if err := a.giveBack(ctx, tx, member, *p); err != nil {
 			return err
 		}
 
-		if err := a.record(ctx, tx, member, movement{i, -p.left, entryRefund, nil}); err != nil {
+		if err := a.closePackage(ctx, tx, member, i, entryRefund); err != nil {
 			return err
-		}
-
-		if _, err := tx.Exec(ctx, `UPDATE finance.session_packages SET status = 'CLOSED' WHERE organization_id = $1 AND id = $2`,
-			member.OrganizationID, p.id); err != nil {
-			return fmt.Errorf("close package: %w", err)
 		}
 	}
 
@@ -916,6 +958,45 @@ func (a *account) close(ctx context.Context, tx pgx.Tx, member identity.Member, 
 		Action: "tuition.settle", EntityType: "enrollment", EntityID: a.EnrollmentID,
 		After: map[string]any{"method": of.Method, "had": of.Had, "sessions": of.Sessions, fieldAmount: of.Amount, "leaving": leaving},
 	})
+}
+
+// giveBack takes the unused sessions of p off what it cost.
+func (a *account) giveBack(ctx context.Context, tx pgx.Tx, member identity.Member, p sessionPackage) error {
+	price, cost, _ := p.money()
+	amount := max(cost-worth(price, p.used, p.sessions), 0)
+	reason := fmt.Sprintf("Đóng gói, đã học %d trên %d buổi", p.used, p.sessions)
+
+	if !p.opening {
+		return p.charge.apply(ctx, tx, member, change{by: -amount, reason: reason, credit: creditLeftover})
+	}
+
+	if amount == 0 {
+		return nil
+	}
+
+	_, err := insertCredit(ctx, tx, member, creditEntry{student: a.ID, delta: amount, kind: creditLeftover, reason: reason})
+
+	return err
+}
+
+// closePackage takes what is left out of a package, for good.
+func (a *account) closePackage(ctx context.Context, tx pgx.Tx, member identity.Member, at int, kind string) error {
+	p := &a.packages[at]
+
+	if p.left != 0 {
+		if err := a.record(ctx, tx, member, movement{at, -p.left, kind, nil}); err != nil {
+			return err
+		}
+	}
+
+	if _, err := tx.Exec(ctx, `UPDATE finance.session_packages SET status = 'CLOSED' WHERE organization_id = $1 AND id = $2`,
+		member.OrganizationID, p.id); err != nil {
+		return fmt.Errorf("close package: %w", err)
+	}
+
+	p.closed = true
+
+	return nil
 }
 
 // takeOffCourse takes amount off the installments of a, the last one first: what

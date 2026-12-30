@@ -50,6 +50,7 @@ export type TuitionTerms = Schemas['TuitionTerms']
 export type TuitionPolicy = Schemas['TuitionPolicy']
 export type Installment = Schemas['Installment']
 export type ClassTuition = Schemas['ClassTuition']
+export type OpeningSessions = Schemas['OpeningSessions']
 export type EnrollmentTuition = Schemas['EnrollmentTuition']
 export type TuitionTasks = Schemas['TuitionTasks']
 export type ChargeTask = Schemas['ChargeTask']
@@ -288,6 +289,10 @@ export const setClassTuition = (id: string, classId: string, body: Body<'setClas
   send<ClassTuition>('PUT', `${classUrl(id, classId)}/tuition`, body)
 export const setEnrollmentTuition = (id: string, enrollmentId: string, body: Body<'setEnrollmentTuition'>) =>
   send<ClassTuition>('PUT', `${organization(id)}/enrollments/${enrollmentId}/tuition`, body)
+export const addOpeningSessions = (id: string, classId: string, body: Body<'addOpeningSessions'>) =>
+  send<ClassTuition>('POST', `${classUrl(id, classId)}/opening-sessions`, body)
+export const reverseOpeningSessions = (id: string, enrollmentId: string, packageId: string) =>
+  send<ClassTuition>('POST', `${organization(id)}/enrollments/${enrollmentId}/opening-sessions/${packageId}/reversal`)
 export const settleEnrollment = (id: string, enrollmentId: string, body: Body<'settleEnrollment'>) =>
   send<StudentTuition>('POST', `${organization(id)}/enrollments/${enrollmentId}/settlement`, body)
 export const listTuitionTasks = (id: string, signal?: AbortSignal) =>

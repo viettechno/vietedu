@@ -1045,6 +1045,53 @@ paths:
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
         "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/classes/{classId}/opening-sessions:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: classId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: addOpeningSessions
+      summary: Nhập gói mang sang, là số buổi các em còn lại từ gói đã mua trước khi dùng phần mềm
+      description: |
+        Không tạo khoản phải thu hay phiếu, vì tiền đã thu ở nơi cũ. Buổi của gói này được dùng trước mọi gói khác, kể cả cho
+        các buổi đã điểm danh. Gói đầu tự tạo lúc ghi danh mà chưa đóng đồng nào, cũng không có tiền chờ xác nhận, thì được hủy. Nhập hết hoặc không nhập em nào.
+        Lỗi của em nào thì field là enrollment_id của em đó.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddOpeningSessionsRequest" }
+      responses:
+        "201":
+          description: Sau khi nhập
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClassTuition" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/enrollments/{enrollmentId}/opening-sessions/{packageId}/reversal:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: enrollmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: packageId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: reverseOpeningSessions
+      summary: Hủy gói mang sang nhập nhầm
+      description: Các buổi em đã học chuyển sang gói khác, hoặc thành học vượt gói. Gói tự tạo đã hủy lúc nhập không trở lại.
+      responses:
+        "200":
+          description: Sau khi hủy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClassTuition" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
   /v1/organizations/{organizationId}/tuition-tasks:
     parameters:
       - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2709,7 +2756,7 @@ components:
         - $ref: "#/components/schemas/StudentName"
         - $ref: "#/components/schemas/Discount"
         - type: object
-          required: [enrollment_id, status, over, policy_id, method, packages, sessions_left]
+          required: [enrollment_id, status, over, policy_id, method, packages, sessions_left, attended, unpaid_package, opening, can_carry]
           properties:
             enrollment_id: { type: string, format: uuid }
             status: { $ref: "#/components/schemas/EnrollmentStatus" }
@@ -2718,6 +2765,36 @@ components:
             method: { type: string, enum: ["", MONTHLY, PACKAGE, COURSE], description: Kiểu tính đang áp dụng. Rỗng là chưa chọn }
             packages: { type: integer, description: Số gói buổi đã phát hành }
             sessions_left: { type: integer, description: Số buổi còn lại của các gói. Số âm là học vượt gói }
+            attended: { type: integer, description: "Số buổi em đã học sẽ trừ vào gói mang sang nếu nhập: tính vào gói còn mở, hoặc vượt gói" }
+            unpaid_package: { type: integer, description: Tiền của gói chưa đóng sẽ bị hủy nếu nhập gói mang sang. 0 là không có }
+            opening: { oneOf: [{ $ref: "#/components/schemas/OpeningSessions" }, { type: "null" }] }
+            can_carry: { type: boolean, description: "Nhập gói mang sang được không. Em đã nghỉ thì chỉ nhập lại được gói vừa hủy" }
+    OpeningSessions:
+      type: object
+      description: Gói mang sang, đã mua trước khi trung tâm dùng phần mềm
+      required: [id, sessions, left, unit_price]
+      properties:
+        id: { type: string, format: uuid }
+        sessions: { type: integer, description: Số buổi còn lại lúc chuyển sang }
+        left: { type: integer }
+        unit_price: { type: integer, description: Giá đã đóng cho một buổi }
+    AddOpeningSessionsRequest:
+      type: object
+      required: [students]
+      properties:
+        students:
+          type: array
+          minItems: 1
+          maxItems: 300
+          items:
+            type: object
+            required: [enrollment_id, sessions, unit_price, packages, unpaid_package]
+            properties:
+              enrollment_id: { type: string, format: uuid }
+              sessions: { type: integer, minimum: 1, maximum: 200, description: Số buổi còn lại trước buổi đầu tiên điểm danh trên phần mềm }
+              unit_price: { type: integer, minimum: 0, maximum: 1000000000, description: "Giá đã đóng cho một buổi, dùng khi hoàn tiền" }
+              packages: { type: integer, description: Con số người dùng đang xem }
+              unpaid_package: { type: integer, description: Con số người dùng đang xem }
     ClassTuition:
       type: object
       required: [class_id, class_name, policy_id, period_day, first_lesson, enrollments]
@@ -2987,11 +3064,12 @@ components:
               description: Các lớp thu theo gói buổi
               items:
                 type: object
-                required: [enrollment_id, class_name, sessions_left]
+                required: [enrollment_id, class_name, sessions_left, opening]
                 properties:
                   enrollment_id: { type: string, format: uuid }
                   class_name: { type: string }
                   sessions_left: { type: integer }
+                  opening: { oneOf: [{ $ref: "#/components/schemas/OpeningSessions" }, { type: "null" }] }
             charges: { type: array, items: { $ref: "#/components/schemas/Charge" } }
             statements: { type: array, items: { $ref: "#/components/schemas/TuitionStatement" } }
             settlements: { type: array, items: { $ref: "#/components/schemas/Settlement" } }

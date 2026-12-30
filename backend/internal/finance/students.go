@@ -221,6 +221,8 @@ type packageEnrollment struct {
 	EnrollmentID uuid.UUID `json:"enrollment_id"`
 	ClassName    string    `json:"class_name"`
 	SessionsLeft int64     `json:"sessions_left"`
+
+	Opening *openingSessions `json:"opening"`
 }
 
 type reservedLessons struct {
@@ -287,7 +289,7 @@ func (s *Service) readStudent(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUI
 		classes[a.EnrollmentID] = a.ClassName
 
 		if a.method() == methodPackage || len(a.packages) > 0 {
-			view.Enrollments = append(view.Enrollments, packageEnrollment{a.EnrollmentID, a.ClassName, a.left()})
+			view.Enrollments = append(view.Enrollments, packageEnrollment{a.EnrollmentID, a.ClassName, a.left(), a.openingSessions()})
 		}
 
 		if found, ok := s.settle(a, had[a.EnrollmentID]); ok {
