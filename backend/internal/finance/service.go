@@ -77,6 +77,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST "+org+"/charges/{chargeId}/adjustments", s.handleAdjust)
 	handle("GET "+org+"/opening-debts", s.handleListOpeningDebts)
 	handle("POST "+org+"/opening-debts", s.handleAddOpeningDebts)
+	handle("POST "+org+"/classes/{classId}/opening-sessions", s.handleAddOpeningSessions)
+	handle("POST "+org+"/enrollments/{enrollmentId}/opening-sessions/{packageId}/reversal", s.handleReverseOpeningSessions)
 	handle("GET "+org+"/debts", s.handleListDebts)
 	handle("GET "+org+"/students/{studentId}/tuition", s.handleGetStudent)
 	handle("GET "+org+"/payment-account", s.handleGetAccount)

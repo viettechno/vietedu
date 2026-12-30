@@ -433,6 +433,14 @@ for (const lesson of past(luyen)) await markLesson(lesson)
   await open(`${home}/hoc-phi`)
   await page.getByLabel(/Thu 12 buổi/).check()
   await shot(page, 'hoc-phi/goi-buoi-va-khoa/01-can-thu', { height: 690 })
+  await open(`${home}/lop/${toan6b.id}/hoc-phi`)
+  await button(page, 'Nhập gói mang sang').click()
+  await page
+    .getByLabel(/^Số buổi .* còn lại$/)
+    .first()
+    .fill('5')
+  await shot(page, 'hoc-phi/goi-buoi-va-khoa/02-mang-sang', { height: 690 })
+  await open(`${home}/hoc-phi`)
   await shot(page, 'hoc-phi/nghi-giua-chung/01-con-buoi-chua-hoc', {
     from: heading(page, /^Còn buổi chưa học/),
     height: 425,

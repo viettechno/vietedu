@@ -7,6 +7,7 @@ import { showDate } from '../lib/students'
 import {
   chargeName,
   chargeOf,
+  describeOpening,
   describeSessionsLeft,
   dueText,
   explain,
@@ -74,6 +75,7 @@ export function StudentTuitionPage() {
                 <Card>
                   <p className="font-semibold break-words">{enrollment.class_name}</p>
                   <p>{describeSessionsLeft(enrollment.sessions_left)}.</p>
+                  {enrollment.opening && <p className="text-sm">{describeOpening(enrollment.opening)}.</p>}
                   {tuition.settlements
                     .filter((one) => one.enrollment_id === enrollment.enrollment_id)
                     .map((one) => (

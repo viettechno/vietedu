@@ -297,6 +297,10 @@ test('charges a class from the day it opened, and one student less', async () =>
         method: '',
         packages: 0,
         sessions_left: 0,
+        attended: 0,
+        unpaid_package: 0,
+        opening: null,
+        can_carry: false,
         discount_percent: 0,
         discount_amount: 0,
         discount_reason: '',
@@ -506,5 +510,78 @@ test('enters what students owed before, once for each', async () => {
   expect(await screen.findByText('Đã nhập (2)')).toBeInTheDocument()
   expect(sent(calls).slice(1)).toEqual([
     [`POST ${api}/opening-debts`, { due_on: '2026-12-31', debts: [{ student_id: 's2', amount: 50_000, note: '' }] }],
+  ])
+})
+
+test('enters what is left of packages bought elsewhere, and undoes it', async () => {
+  const enrollment = {
+    ...an,
+    enrollment_id: 'e1',
+    status: 'ACTIVE' as const,
+    over: false,
+    policy_id: null,
+    method: 'PACKAGE' as const,
+    packages: 1,
+    sessions_left: 10,
+    attended: 2,
+    unpaid_package: 1_200_000,
+    opening: null,
+    can_carry: true,
+    discount_percent: 0,
+    discount_amount: 0,
+    discount_reason: '',
+    discount_until: '',
+  }
+  const before: ClassTuition = {
+    class_id: 'k1',
+    class_name: 'Toán 6A',
+    policy_id: 'p1',
+    period_day: 1,
+    first_lesson: '2026-12-20',
+    enrollments: [enrollment, { ...enrollment, ...binh, enrollment_id: 'e2', attended: 0 }],
+  }
+  const after: ClassTuition = {
+    ...before,
+    enrollments: [
+      {
+        ...enrollment,
+        sessions_left: 3,
+        unpaid_package: 0,
+        opening: { id: 'g1', sessions: 5, left: 3, unit_price: 90_000 },
+        can_carry: false,
+      },
+    ],
+  }
+  const calls = serve({
+    ...signedIn,
+    [`GET ${api}/tuition-policies`]: [
+      [200, { policies: [{ ...policy, method: 'PACKAGE', current: { ...policy.current, amount: 100_000 } }] }],
+    ],
+    [`GET ${api}/classes/k1/tuition`]: [
+      [200, before],
+      [200, after],
+    ],
+    [`POST ${api}/classes/k1/opening-sessions`]: [[201, after]],
+    [`POST ${api}/enrollments/e1/opening-sessions/g1/reversal`]: [[200, before]],
+  })
+  open('/noi-day/c1/lop/k1/hoc-phi')
+  fireEvent.click(await screen.findByRole('button', { name: 'Nhập gói mang sang' }))
+  expect(screen.getByText(/^Đã học 2 buổi/)).toBeInTheDocument()
+  press('Lưu')
+  expect(await screen.findByText('Chưa có em nào được nhập số buổi.')).toBeInTheDocument()
+  type('Số buổi Nguyễn An còn lại', '5')
+  press('Lưu')
+  fireEvent.click(await screen.findByRole('button', { name: 'Hủy gói mang sang của Nguyễn An' }))
+  expect(screen.getByText('Gói mang sang 5 buổi, 90.000đ một buổi, còn 3 buổi.')).toBeInTheDocument()
+  press('Hủy gói này')
+  await waitFor(() => expect(sent(calls)).toHaveLength(2))
+  expect(sent(calls)).toEqual([
+    [
+      `POST ${api}/classes/k1/opening-sessions`,
+      {
+        students: [{ enrollment_id: 'e1', sessions: 5, unit_price: 100_000, packages: 1, unpaid_package: 1_200_000 }],
+      },
+    ],
+    [`POST ${api}/enrollments/e1/opening-sessions/g1/reversal`, undefined],
   ])
 })

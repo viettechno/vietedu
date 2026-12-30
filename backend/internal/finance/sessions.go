@@ -12,6 +12,7 @@ const overdrawn = -1
 
 const (
 	entryPurchase = "PURCHASE"
+	entryOpening  = "OPENING"
 	entryAttend   = "ATTEND"
 	entryReverse  = "REVERSE"
 	entrySettle   = "SETTLE_DEBT"

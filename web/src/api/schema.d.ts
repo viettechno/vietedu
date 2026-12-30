@@ -908,6 +908,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/classes/{classId}/opening-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nhập gói mang sang, là số buổi các em còn lại từ gói đã mua trước khi dùng phần mềm
+         * @description Không tạo khoản phải thu hay phiếu, vì tiền đã thu ở nơi cũ. Buổi của gói này được dùng trước mọi gói khác, kể cả cho
+         *     các buổi đã điểm danh. Gói đầu tự tạo lúc ghi danh mà chưa đóng đồng nào, cũng không có tiền chờ xác nhận, thì được hủy. Nhập hết hoặc không nhập em nào.
+         *     Lỗi của em nào thì field là enrollment_id của em đó.
+         */
+        post: operations["addOpeningSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/enrollments/{enrollmentId}/opening-sessions/{packageId}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                enrollmentId: string;
+                packageId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hủy gói mang sang nhập nhầm
+         * @description Các buổi em đã học chuyển sang gói khác, hoặc thành học vượt gói. Gói tự tạo đã hủy lúc nhập không trở lại.
+         */
+        post: operations["reverseOpeningSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/tuition-tasks": {
         parameters: {
             query?: never;
@@ -2295,6 +2344,37 @@ export interface components {
             packages: number;
             /** @description Số buổi còn lại của các gói. Số âm là học vượt gói */
             sessions_left: number;
+            /** @description Số buổi em đã học sẽ trừ vào gói mang sang nếu nhập: tính vào gói còn mở, hoặc vượt gói */
+            attended: number;
+            /** @description Tiền của gói chưa đóng sẽ bị hủy nếu nhập gói mang sang. 0 là không có */
+            unpaid_package: number;
+            opening: components["schemas"]["OpeningSessions"] | null;
+            /** @description Nhập gói mang sang được không. Em đã nghỉ thì chỉ nhập lại được gói vừa hủy */
+            can_carry: boolean;
+        };
+        /** @description Gói mang sang, đã mua trước khi trung tâm dùng phần mềm */
+        OpeningSessions: {
+            /** Format: uuid */
+            id: string;
+            /** @description Số buổi còn lại lúc chuyển sang */
+            sessions: number;
+            left: number;
+            /** @description Giá đã đóng cho một buổi */
+            unit_price: number;
+        };
+        AddOpeningSessionsRequest: {
+            students: {
+                /** Format: uuid */
+                enrollment_id: string;
+                /** @description Số buổi còn lại trước buổi đầu tiên điểm danh trên phần mềm */
+                sessions: number;
+                /** @description Giá đã đóng cho một buổi, dùng khi hoàn tiền */
+                unit_price: number;
+                /** @description Con số người dùng đang xem */
+                packages: number;
+                /** @description Con số người dùng đang xem */
+                unpaid_package: number;
+            }[];
         };
         ClassTuition: {
             /** Format: uuid */
@@ -2568,6 +2648,7 @@ export interface components {
                 enrollment_id: string;
                 class_name: string;
                 sessions_left: number;
+                opening: components["schemas"]["OpeningSessions"] | null;
             }[];
             charges: components["schemas"]["Charge"][];
             statements: components["schemas"]["TuitionStatement"][];
@@ -4466,6 +4547,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudentTuition"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    addOpeningSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddOpeningSessionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Sau khi nhập */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassTuition"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    reverseOpeningSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                enrollmentId: string;
+                packageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sau khi hủy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassTuition"];
                 };
             };
             400: components["responses"]["E400"];

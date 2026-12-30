@@ -28,6 +28,11 @@ type enrollmentTuition struct {
 	Method       string     `json:"method"`
 	Packages     int        `json:"packages"`
 	SessionsLeft int64      `json:"sessions_left"`
+	Attended     int64      `json:"attended"` // sessions that opening sessions would be used for
+	// UnpaidPackage is what is owed for the package that opening sessions would replace.
+	UnpaidPackage int64            `json:"unpaid_package"`
+	Opening       *openingSessions `json:"opening"`
+	CanCarry      bool             `json:"can_carry"`
 }
 
 type classTuition struct {
@@ -58,6 +63,7 @@ func (s *Service) readClass(ctx context.Context, tx pgx.Tx, orgID, classID uuid.
 		class.Enrollments = append(class.Enrollments, enrollmentTuition{
 			StudentName: a.StudentName, Discount: a.Discount, EnrollmentID: a.EnrollmentID, Status: a.Status, Over: a.Over,
 			PolicyID: a.OwnPolicy, Method: a.method(), Packages: len(a.packages), SessionsLeft: a.left(),
+			Attended: a.attended(), UnpaidPackage: a.unpaidPackage(), Opening: a.openingSessions(), CanCarry: a.canCarry(),
 		})
 	}
 
@@ -208,6 +214,12 @@ func (s *Service) allowPolicy(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, i
 		}
 
 		method = chosen.Method
+	}
+
+	if method != methodPackage {
+		if err := refuseOpening(ctx, tx, orgID, enrollments); err != nil {
+			return err
+		}
 	}
 
 	charges, err := readCharges(ctx, tx, orgID, chargeFilter{enrollments: enrollments})

@@ -38,11 +38,13 @@ import {
   TextLink,
 } from '../ui'
 import { MoneyField, StudentLine } from '../ui/tuition'
+import { CarriedOver, UndoCarriedOver } from './CarriedOver'
 
 export function ClassTuitionPage() {
   const { organization_id: id } = useOrganization()
   const { classId = '' } = useParams()
   const [editing, setEditing] = useState<EnrollmentTuition | null>(null)
+  const [carrying, setCarrying] = useState(false)
   const tuition = useTuition(['class', classId], (org, signal) => getClassTuition(org, classId, signal))
   const policies = useTuition(['policies'], listTuitionPolicies)
   const back = <TextLink to={`/noi-day/${id}/lop/${classId}`}>Về lớp</TextLink>
@@ -59,6 +61,10 @@ export function ClassTuitionPage() {
   }
   if (editing) {
     return <EditEnrollment enrollment={editing} policies={policies.data} close={() => setEditing(null)} />
+  }
+
+  if (carrying) {
+    return <CarriedOver tuition={tuition.data} policies={policies.data} close={() => setCarrying(false)} />
   }
 
   const current = tuition.data.enrollments.filter((enrollment) => !enrollment.over)
@@ -83,6 +89,11 @@ export function ClassTuitionPage() {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Học sinh ({current.length})</h2>
         {current.length === 0 && <p>Lớp chưa có học sinh.</p>}
+        {tuition.data.enrollments.some((enrollment) => enrollment.can_carry) && (
+          <Button look="plain" className="w-full" onClick={() => setCarrying(true)}>
+            Nhập gói mang sang
+          </Button>
+        )}
         <ul className="space-y-3">{current.map(card)}</ul>
         {past.length > 0 && (
           <More title={`Đã nghỉ hoặc học xong (${past.length})`}>
@@ -178,6 +189,7 @@ function Enrollment({
       {(enrollment.method === 'PACKAGE' || enrollment.packages > 0) && (
         <p>{enrollment.packages === 0 ? 'Chưa có gói buổi.' : `${describeSessionsLeft(enrollment.sessions_left)}.`}</p>
       )}
+      {enrollment.opening && <UndoCarriedOver enrollment={enrollment} opening={enrollment.opening} />}
       <Button look="plain" aria-label={`Giảm giá hoặc tính riêng: ${enrollment.full_name}`} onClick={edit}>
         Giảm giá hoặc tính riêng
       </Button>
