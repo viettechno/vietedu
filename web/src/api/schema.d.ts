@@ -568,6 +568,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/class-import-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** File Excel mẫu để nhập lớp */
+        get: operations["getClassImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/class-imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đọc thử file Excel danh sách lớp. Không lưu gì */
+        post: operations["previewClassImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/class-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tạo các lớp trong file Excel đã xem trước. Đọc và kiểm tra lại từ đầu; bỏ qua dòng lỗi và lớp đã có */
+        post: operations["importClasses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/class-options": {
         parameters: {
             query?: never;
@@ -1611,7 +1666,7 @@ export interface components {
             used?: number;
         };
         /** @enum {string} */
-        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "sessions_changed" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "policy_name_taken" | "policy_in_use" | "invalid_amount" | "installments_mismatch" | "tuition_changed" | "credit_refunded" | "invalid_account_number" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "contact_mismatch" | "invitation_accepted" | "student_limit_reached" | "subscription_expired" | "feature_not_included" | "internal";
+        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "invalid_schedule" | "repeated_class" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "sessions_changed" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "policy_name_taken" | "policy_in_use" | "invalid_amount" | "installments_mismatch" | "tuition_changed" | "credit_refunded" | "invalid_account_number" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "contact_mismatch" | "invitation_accepted" | "student_limit_reached" | "subscription_expired" | "feature_not_included" | "internal";
         Email: string;
         /** @description Không nhận mật khẩu quá phổ biến hoặc trùng email */
         Password: string;
@@ -1995,6 +2050,40 @@ export interface components {
             added: number;
             duplicates_skipped: number;
             errors_skipped: number;
+        };
+        /** @enum {string} */
+        ClassImportColumn: "name" | "subject" | "course" | "teachers" | "assistants" | "schedule" | "from" | "to";
+        ClassImportRow: {
+            /** @description Số dòng trong Excel */
+            row: number;
+            /**
+             * @description DUPLICATE là đang có lớp cùng tên, luôn bỏ qua khi nhập
+             * @enum {string}
+             */
+            status: "READY" | "DUPLICATE" | "ERROR";
+            name: string;
+            subject: string;
+            course: string;
+            /** @description Nhân viên tìm được theo tên trong file */
+            teachers: {
+                display_name: string;
+                role: components["schemas"]["TeacherRole"];
+            }[];
+            /** @description Tên không khớp nhân viên nào, hoặc khớp nhiều người. Lớp vẫn được tạo mà không có người đó */
+            unknown_teachers: string[];
+            /** @description Ô Lịch học trong file */
+            schedule: string;
+            /** @description Các buổi đọc được từ ô Lịch học */
+            slots: components["schemas"]["Slot"][];
+            from: string;
+            to: string;
+            errors: {
+                column: components["schemas"]["ClassImportColumn"];
+                code: components["schemas"]["ErrorCode"];
+            }[];
+        };
+        ClassImportPreview: {
+            rows: components["schemas"]["ClassImportRow"][];
         };
         /**
          * Format: date
@@ -3998,6 +4087,93 @@ export interface operations {
         };
         responses: {
             /** @description Đã nhập */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+            413: components["responses"]["E413"];
+            429: components["responses"]["E429"];
+        };
+    };
+    getClassImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File mẫu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["E401"];
+        };
+    };
+    previewClassImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+            };
+        };
+        responses: {
+            /** @description Kết quả đọc */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassImportPreview"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+            413: components["responses"]["E413"];
+            429: components["responses"]["E429"];
+        };
+    };
+    importClasses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+            };
+        };
+        responses: {
+            /** @description Đã tạo */
             201: {
                 headers: {
                     [name: string]: unknown;

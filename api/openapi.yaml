@@ -590,6 +590,65 @@ paths:
         "409": { $ref: "#/components/responses/E409" }
         "413": { $ref: "#/components/responses/E413" }
         "429": { $ref: "#/components/responses/E429" }
+  /v1/class-import-template:
+    get:
+      operationId: getClassImportTemplate
+      summary: File Excel mẫu để nhập lớp
+      responses:
+        "200":
+          description: File mẫu
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/E401" }
+  /v1/organizations/{organizationId}/class-imports/preview:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: previewClassImport
+      summary: Đọc thử file Excel danh sách lớp. Không lưu gì
+      requestBody:
+        required: true
+        content:
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary, description: Tối đa 2 MB và 200 lớp }
+      responses:
+        "200":
+          description: Kết quả đọc
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClassImportPreview" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+        "413": { $ref: "#/components/responses/E413" }
+        "429": { $ref: "#/components/responses/E429" }
+  /v1/organizations/{organizationId}/class-imports:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: importClasses
+      summary: Tạo các lớp trong file Excel đã xem trước. Đọc và kiểm tra lại từ đầu; bỏ qua dòng lỗi và lớp đã có
+      requestBody:
+        required: true
+        content:
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary, description: Tối đa 2 MB và 200 lớp }
+      responses:
+        "201":
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportResult" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+        "413": { $ref: "#/components/responses/E413" }
+        "429": { $ref: "#/components/responses/E429" }
   /v1/organizations/{organizationId}/class-options:
     parameters:
       - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1880,6 +1939,8 @@ components:
         - repeated_column
         - already_imported
         - nothing_to_import
+        - invalid_schedule
+        - repeated_class
         - class_name_taken
         - class_ended
         - overlapping_slots
@@ -2379,6 +2440,56 @@ components:
         added: { type: integer }
         duplicates_skipped: { type: integer }
         errors_skipped: { type: integer }
+    ClassImportColumn:
+      type: string
+      enum: [name, subject, course, teachers, assistants, schedule, from, to]
+    ClassImportRow:
+      type: object
+      required: [row, status, name, subject, course, teachers, unknown_teachers, schedule, slots, from, to, errors]
+      properties:
+        row: { type: integer, description: Số dòng trong Excel }
+        status:
+          type: string
+          enum: [READY, DUPLICATE, ERROR]
+          description: DUPLICATE là đang có lớp cùng tên, luôn bỏ qua khi nhập
+        name: { type: string }
+        subject: { type: string }
+        course: { type: string }
+        teachers:
+          type: array
+          description: Nhân viên tìm được theo tên trong file
+          items:
+            type: object
+            required: [display_name, role]
+            properties:
+              display_name: { type: string }
+              role: { $ref: "#/components/schemas/TeacherRole" }
+        unknown_teachers:
+          type: array
+          description: Tên không khớp nhân viên nào, hoặc khớp nhiều người. Lớp vẫn được tạo mà không có người đó
+          items: { type: string }
+        schedule: { type: string, description: Ô Lịch học trong file }
+        slots:
+          type: array
+          description: Các buổi đọc được từ ô Lịch học
+          items: { $ref: "#/components/schemas/Slot" }
+        from: { type: string }
+        to: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [column, code]
+            properties:
+              column: { $ref: "#/components/schemas/ClassImportColumn" }
+              code: { $ref: "#/components/schemas/ErrorCode" }
+    ClassImportPreview:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/ClassImportRow" }
     Date: { type: string, format: date, description: "Theo giờ Việt Nam, dạng 2027-01-05" }
     OptionalDate: { type: string, description: "Dạng 2027-01-05. Chuỗi rỗng là không có" }
     ClassName: { type: string, minLength: 1, maxLength: 100 }

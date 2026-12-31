@@ -19,7 +19,7 @@ import (
 )
 
 // Fields of a request that a refusal can name. They are also the columns of an
-// imported file (ImportColumn in api/openapi.yaml).
+// imported file (ImportColumn and ClassImportColumn in api/openapi.yaml).
 const (
 	fieldCode          = "code"
 	fieldFullName      = "full_name"
@@ -123,6 +123,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /v1/student-import-template", s.handleImportTemplate)
 	handle("POST "+org+"/student-imports/preview", s.handlePreviewImport)
 	handle("POST "+org+"/student-imports", s.handleImport)
+	handle("GET /v1/class-import-template", s.handleClassImportTemplate)
+	handle("POST "+org+"/class-imports/preview", s.handlePreviewClassImport)
+	handle("POST "+org+"/class-imports", s.handleImportClasses)
 	handle("GET "+org+"/class-options", s.handleClassOptions)
 	handle("GET "+org+"/classes", s.handleListClasses)
 	handle("POST "+org+"/classes", s.handleCreateClass)

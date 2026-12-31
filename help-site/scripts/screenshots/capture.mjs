@@ -261,6 +261,13 @@ const luyen = await newClass('Luyện thi 10', 'Luyện thi vào 10', false, [1,
   await shot(page, 'lop/tao-lop/01-tao-lop', { height: 785 })
   await shot(page, 'lop/tao-lop/02-lich-hang-tuan', { from: heading(page, 'Lịch hằng tuần'), height: 860 })
 
+  await open(`${home}/lop/nhap-excel`)
+  await shot(page, 'lop/nhap-excel/01-chon-file')
+  // Its dates must be within a year of today.
+  await page.locator('input[type=file]').setInputFiles(join(import.meta.dirname, 'lop.xlsx'))
+  await heading(page, 'Xem trước').waitFor()
+  await shot(page, 'lop/nhap-excel/02-xem-truoc', { height: 1400 })
+
   await open(`${home}/lop/${toan6a.id}/ghi-danh`)
   for (const name of ['Nguyễn Minh An', 'Lê Hoàng Bách']) await page.getByLabel(name).check()
   await shot(page, 'lop/ghi-danh/01-chon-hoc-sinh', { height: 900 })
@@ -406,7 +413,7 @@ for (const lesson of past(luyen)) await markLesson(lesson)
   await heading(page, 'Học phí Toán 6A').waitFor()
 
   await open(`${home}/hoc-phi/thang/${month}`)
-  await shot(page, 'hoc-phi/chot-thang/01-xem-truoc', { height: 1200 })
+  await shot(page, 'hoc-phi/chot-thang/01-xem-truoc', { height: 1400 })
   await button(page, /^Phát hành/).click()
   await page.getByText('Đã phát hành.').waitFor()
 }
