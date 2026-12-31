@@ -14,6 +14,7 @@ import (
 	"github.com/viettechno/vietedu/backend/internal/identity"
 	"github.com/viettechno/vietedu/backend/internal/platform/db"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+	"github.com/viettechno/vietedu/backend/internal/platform/ratelimit"
 )
 
 var (
@@ -43,7 +44,11 @@ type Options struct {
 
 // Service charges tuition and keeps what each student owes. It is the
 // learning.Billing of the server.
-type Service struct{ Options }
+type Service struct {
+	Options
+
+	exports *ratelimit.Limiter // per user
+}
 
 // New returns the service.
 func New(options Options) *Service {
@@ -51,7 +56,7 @@ func New(options Options) *Service {
 		options.Now = time.Now
 	}
 
-	return &Service{options}
+	return &Service{Options: options, exports: ratelimit.New(exportsPerHour, time.Hour, options.Now)}
 }
 
 // Register adds the module's routes.
@@ -79,6 +84,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST "+org+"/opening-debts", s.handleAddOpeningDebts)
 	handle("POST "+org+"/classes/{classId}/opening-sessions", s.handleAddOpeningSessions)
 	handle("POST "+org+"/enrollments/{enrollmentId}/opening-sessions/{packageId}/reversal", s.handleReverseOpeningSessions)
+	handle("GET "+org+"/exports/finance", s.handleExport)
 	handle("GET "+org+"/debts", s.handleListDebts)
 	handle("GET "+org+"/students/{studentId}/tuition", s.handleGetStudent)
 	handle("GET "+org+"/payment-account", s.handleGetAccount)

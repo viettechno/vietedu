@@ -203,6 +203,10 @@ export const recordConsent = (id: string, studentId: string, body: Body<'recordC
 export const getConsentForm = (id: string, signal?: AbortSignal) =>
   send<ConsentForm>('GET', `${organization(id)}/consent-form`, undefined, signal)
 
+/** Everything of an organization as Excel files, for a plain link to download. */
+export const exportUrl = (organizationId: string, what: 'learning' | 'finance') =>
+  `/v1/organizations/${organizationId}/exports/${what}`
+
 export const importTemplateUrl = '/v1/student-import-template'
 const maxImportFile = 2 * 1024 * 1024
 

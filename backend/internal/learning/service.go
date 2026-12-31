@@ -71,6 +71,7 @@ type Service struct {
 	Options
 
 	uploads *ratelimit.Limiter // per user
+	exports *ratelimit.Limiter // per user
 	lookups *ratelimit.Limiter // per IP
 	accepts *ratelimit.Limiter // per user, and per link
 	// reading holds one token per file being read, which bounds memory.
@@ -86,6 +87,7 @@ func New(options Options) *Service {
 	return &Service{
 		Options: options,
 		uploads: ratelimit.New(uploadsPerHour, time.Hour, options.Now),
+		exports: ratelimit.New(exportsPerHour, time.Hour, options.Now),
 		lookups: ratelimit.New(lookupsPerHour, time.Hour, options.Now),
 		accepts: ratelimit.New(acceptsPerHour, time.Hour, options.Now),
 		reading: make(chan struct{}, filesAtOnce),
@@ -117,6 +119,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("DELETE "+student+"/guardians/{guardianId}/access", s.handleRevokeAccess)
 	handle("POST "+student+"/consents", s.handleRecordConsent)
 	handle("GET "+org+"/consent-form", s.handleConsentForm)
+	handle("GET "+org+"/exports/learning", s.handleExport)
 	handle("GET /v1/student-import-template", s.handleImportTemplate)
 	handle("POST "+org+"/student-imports/preview", s.handlePreviewImport)
 	handle("POST "+org+"/student-imports", s.handleImport)
