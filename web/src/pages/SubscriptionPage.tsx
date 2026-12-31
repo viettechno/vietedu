@@ -62,7 +62,6 @@ function Plans({ subscription }: { subscription: Subscription }) {
 
       <h2 className="text-lg font-semibold">Các gói</h2>
       <p>Gói nào cũng có hồ sơ học sinh, lớp và lịch học, điểm danh, học bù, học phí, mã QR, nhắc phí và công nợ.</p>
-      <Contact />
       <ul className="space-y-3">
         {plans.map((plan) => (
           <li key={plan.code}>
@@ -94,6 +93,7 @@ function Plans({ subscription }: { subscription: Subscription }) {
           </li>
         ))}
       </ul>
+      <Contact />
     </>
   )
 }
@@ -102,7 +102,7 @@ function Contact() {
   const look = 'inline-flex min-h-11 items-center font-medium text-brand underline'
   return (
     <Card>
-      <h3 className="font-semibold">Mua hoặc đổi gói</h3>
+      <h2 className="text-lg font-semibold">Mua hoặc đổi gói</h2>
       <p>Nhắn Zalo, gọi điện hoặc gửi email cho chúng tôi, kèm tên trung tâm và gói bạn chọn.</p>
       <ul className="flex flex-wrap gap-x-6">
         <li>
