@@ -19,7 +19,7 @@ import (
 )
 
 // Fields of a request that a refusal can name. They are also the columns of an
-// imported file (ImportColumn in api/openapi.yaml).
+// imported file (ImportColumn and ClassImportColumn in api/openapi.yaml).
 const (
 	fieldCode          = "code"
 	fieldFullName      = "full_name"
@@ -45,6 +45,9 @@ var (
 	errConsentOrder      = &httpapi.Error{Status: http.StatusConflict, Code: "consent_out_of_order", Field: "decided_on"}
 	errLastGuardian      = &httpapi.Error{Status: http.StatusConflict, Code: "last_guardian"}
 	errStillEnrolled     = &httpapi.Error{Status: http.StatusConflict, Code: "still_enrolled"}
+	errErased            = &httpapi.Error{Status: http.StatusConflict, Code: "student_erased"}
+	errErasureBlocked    = &httpapi.Error{Status: http.StatusConflict, Code: "erasure_blocked"}
+	errWrongCode         = &httpapi.Error{Status: http.StatusBadRequest, Code: "wrong_code", Field: fieldCode}
 	errGuardianConsent   = &httpapi.Error{Status: http.StatusConflict, Code: "guardian_has_consent"}
 )
 
@@ -111,6 +114,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("POST "+org+"/students", s.handleCreateStudent)
 	handle("GET "+student, s.handleGetStudent)
 	handle("PATCH "+student, s.handleUpdateStudent)
+	handle("GET "+student+"/export", s.handleExportStudent)
+	handle("GET "+student+"/erasure", s.handlePreviewErasure)
+	handle("POST "+student+"/erasure", s.handleEraseStudent)
 	handle("POST "+student+"/guardians", s.handleAddGuardian)
 	handle("PATCH "+student+"/guardians/{guardianId}", s.handleUpdateGuardian)
 	handle("DELETE "+student+"/guardians/{guardianId}", s.handleRemoveGuardian)
@@ -123,6 +129,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /v1/student-import-template", s.handleImportTemplate)
 	handle("POST "+org+"/student-imports/preview", s.handlePreviewImport)
 	handle("POST "+org+"/student-imports", s.handleImport)
+	handle("GET /v1/class-import-template", s.handleClassImportTemplate)
+	handle("POST "+org+"/class-imports/preview", s.handlePreviewClassImport)
+	handle("POST "+org+"/class-imports", s.handleImportClasses)
 	handle("GET "+org+"/class-options", s.handleClassOptions)
 	handle("GET "+org+"/classes", s.handleListClasses)
 	handle("POST "+org+"/classes", s.handleCreateClass)

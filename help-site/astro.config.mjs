@@ -44,11 +44,19 @@ export default defineConfig({
             'hoc-sinh/dong-y-phu-huynh',
             'hoc-sinh/ho-so',
             'hoc-sinh/moi-phu-huynh',
+            'hoc-sinh/xuat-xoa-ho-so',
           ],
         },
         {
           label: 'Lớp và lịch học',
-          items: ['lop/tao-lop', 'lop/ghi-danh', 'lop/lich-hoc', 'lop/chuyen-lop-tam-nghi', 'lop/ket-thuc-lop'],
+          items: [
+            'lop/tao-lop',
+            'lop/nhap-excel',
+            'lop/ghi-danh',
+            'lop/lich-hoc',
+            'lop/chuyen-lop-tam-nghi',
+            'lop/ket-thuc-lop',
+          ],
         },
         { label: 'Điểm danh', items: ['diem-danh/diem-danh', 'diem-danh/hoc-bu'] },
         {

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import type { ImportPreview, Student, StudentPage } from './api/client'
 import { ApiError } from './api/client'
@@ -20,6 +20,7 @@ const an: Student = {
   birth_date: '2015-09-30',
   address: '',
   archived: false,
+  erased: false,
   consent: 'PENDING',
   guardians: [
     { id: 'g1', full_name: 'Hoa', relation: 'MOTHER', phone: '0912345678', email: '', other_students: 1, ...noAccess },
@@ -246,4 +247,83 @@ test('a full plan says how many places are left', () => {
     'Gói dịch vụ cho tối đa 50 học sinh, trung tâm đang có 41, chỉ còn chỗ cho 9 em. Hãy chọn bớt học sinh, hoặc đổi gói lớn hơn.',
   )
   expect(refused(50)).toContain('đang có 50, nên không thêm được')
+})
+
+const owner = { ...manager, permissions: [...manager.permissions, 'payment.record', 'tuition.manage'] }
+const asOwner = { 'GET /v1/me': [[200, me(owner as typeof center)]] } satisfies Parameters<typeof serve>[0]
+
+test('the owner erases a student after typing the code', async () => {
+  const calls = serve({
+    ...asOwner,
+    [`GET ${api}/students/s1`]: [[200, an]],
+    [`GET ${api}/students/s1/erasure`]: [
+      [200, { outcome: 'ANONYMIZE', blockers: [], reserved_sessions: 3, uncharged: true }],
+    ],
+    [`POST ${api}/students/s1/erasure`]: [
+      [400, { code: 'wrong_code', field: 'code' }],
+      [200, { outcome: 'ANONYMIZE', blockers: [], reserved_sessions: 3, uncharged: true }],
+    ],
+  })
+  const client = open('/noi-day/c1/hoc-sinh/s1')
+  const draft = ['attendance-draft', 'c1', 'lesson']
+  client.setQueryData(draft, { s2: { status: 'PRESENT', version: 0 } })
+  expect(await screen.findByRole('link', { name: 'Tải hồ sơ của em' })).toHaveAttribute(
+    'href',
+    `${api}/students/s1/export`,
+  )
+  fireEvent.click(screen.getByRole('link', { name: 'Xóa hồ sơ của em' }))
+
+  await screen.findByRole('heading', { name: 'Xóa hồ sơ của Nguyễn An' })
+  expect(screen.getByText(/đang bảo lưu 3 buổi/)).toBeInTheDocument()
+  expect(screen.getByText(/buổi đã học mà chưa điểm danh/)).toBeInTheDocument()
+  expect(screen.getByText(/Liên hệ dùng chung với anh chị em/)).toBeInTheDocument()
+  type('Gõ mã HS0001 để xác nhận', 'HS1')
+  press('Xóa vĩnh viễn')
+  await screen.findByText('Chưa đúng mã của em này.')
+  type('Gõ mã HS0001 để xác nhận', 'HS0001')
+  press('Xóa vĩnh viễn')
+  expect(await screen.findByRole('heading', { name: 'Đã xóa hồ sơ' })).toBeInTheDocument()
+  expect(client.getQueryData(['student', 'c1', 's1'])).toBeUndefined()
+  expect(client.getQueryData(draft), 'not saved anywhere else').toBeDefined()
+  expect(calls.filter((call) => call.route.startsWith('POST')).map((call) => call.body)).toEqual([
+    { code: 'HS1' },
+    { code: 'HS0001' },
+  ])
+})
+
+test('what is unfinished comes before erasing', async () => {
+  serve({
+    ...asOwner,
+    [`GET ${api}/students/s1`]: [[200, an]],
+    [`GET ${api}/students/s1/erasure`]: [
+      [200, { outcome: 'ANONYMIZE', blockers: ['ENROLLED', 'OWED'], reserved_sessions: 0, uncharged: false }],
+    ],
+  })
+  open('/noi-day/c1/hoc-sinh/s1/xoa')
+  expect(await screen.findByRole('link', { name: 'Xem học phí của em' })).toHaveAttribute(
+    'href',
+    '/noi-day/c1/hoc-sinh/s1/hoc-phi',
+  )
+  expect(screen.queryByRole('button', { name: 'Xóa vĩnh viễn' })).not.toBeInTheDocument()
+})
+
+test('an erased student cannot be changed, and others are not offered to erase', async () => {
+  serve({
+    ...signedIn,
+    'GET /v1/me': [
+      [200, me({ ...manager, role: 'ADMIN', permissions: ['student.view_own', 'student.manage'] } as typeof center)],
+    ],
+    [`GET ${api}/students/s1`]: [
+      [200, an],
+      [200, { ...an, full_name: 'Học sinh đã xóa', archived: true, erased: true, guardians: [] }],
+    ],
+  })
+  open('/noi-day/c1/hoc-sinh/s1')
+  await screen.findByRole('heading', { name: 'Nguyễn An' })
+  expect(screen.queryByRole('link', { name: 'Xóa hồ sơ của em' })).not.toBeInTheDocument()
+  cleanup()
+  open('/noi-day/c1/hoc-sinh/s1')
+  await screen.findByRole('heading', { name: 'Học sinh đã xóa' })
+  expect(screen.queryByRole('button', { name: 'Sửa hồ sơ' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Cho học lại' })).not.toBeInTheDocument()
 })

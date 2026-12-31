@@ -223,6 +223,27 @@ const (
 	creditAdjustment = "ADJUSTMENT"
 )
 
+func (c *charge) insertAdjustment(ctx context.Context, tx pgx.Tx, member identity.Member, amount int64, reason string) error {
+	if amount == 0 {
+		return nil
+	}
+
+	if amount > 0 {
+		if err := refuseErased(ctx, tx, member.OrganizationID, c.studentID); err != nil {
+			return err
+		}
+	}
+
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO finance.adjustments (organization_id, receivable_id, amount, reason, source_key, approved_by, created_at)
+		VALUES ($1, $2, $3, $4, 'adjust:' || uuidv7(), $5, clock_timestamp())`,
+		member.OrganizationID, c.ID, amount, reason, member.UserID); err != nil {
+		return fmt.Errorf("insert adjustment: %w", err)
+	}
+
+	return nil
+}
+
 // apply corrects c, in the database and in memory. What is taken off beyond what
 // is still owed was paid, and goes to the credit of the student: the payment and
 // what it paid for stay as they were.
@@ -237,13 +258,8 @@ func (c *charge) apply(ctx context.Context, tx pgx.Tx, member identity.Member, c
 		return nil
 	}
 
-	if adjustment != 0 {
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO finance.adjustments (organization_id, receivable_id, amount, reason, source_key, approved_by, created_at)
-			VALUES ($1, $2, $3, $4, 'adjust:' || uuidv7(), $5, clock_timestamp())`,
-			member.OrganizationID, c.ID, adjustment, correction.reason, member.UserID); err != nil {
-			return fmt.Errorf("insert adjustment: %w", err)
-		}
+	if err := c.insertAdjustment(ctx, tx, member, adjustment, correction.reason); err != nil {
+		return err
 	}
 
 	if credit != 0 {

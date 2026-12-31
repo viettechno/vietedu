@@ -382,16 +382,8 @@ func (s *Service) handleCreateClass(w http.ResponseWriter, r *http.Request) erro
 			return err
 		}
 
-		id, err := insertClass(r.Context(), tx, member, request)
+		id, err := createClass(r.Context(), tx, member, request, plan, s.today())
 		if err != nil {
-			return err
-		}
-
-		if err := setTeachers(r.Context(), tx, member.OrganizationID, id, request.Teachers); err != nil {
-			return err
-		}
-
-		if err := setSchedule(r.Context(), tx, member.OrganizationID, id, plan, s.today()); err != nil {
 			return err
 		}
 
@@ -405,6 +397,22 @@ func (s *Service) handleCreateClass(w http.ResponseWriter, r *http.Request) erro
 	httpapi.WriteJSON(w, http.StatusCreated, created)
 
 	return nil
+}
+
+// createClass adds a class with its teachers and schedule. The caller holds
+// lockTeaching.
+func createClass(ctx context.Context, tx pgx.Tx, member identity.Member, request classCreation, plan schedulePlan, now time.Time,
+) (uuid.UUID, error) {
+	id, err := insertClass(ctx, tx, member, request)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	if err := setTeachers(ctx, tx, member.OrganizationID, id, request.Teachers); err != nil {
+		return uuid.Nil, err
+	}
+
+	return id, setSchedule(ctx, tx, member.OrganizationID, id, plan, now)
 }
 
 func insertClass(ctx context.Context, tx pgx.Tx, member identity.Member, request classCreation) (uuid.UUID, error) {

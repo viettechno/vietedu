@@ -26,6 +26,7 @@ var (
 	errChanged        = &httpapi.Error{Status: http.StatusConflict, Code: "tuition_changed"}
 	errRefunded       = &httpapi.Error{Status: http.StatusConflict, Code: "credit_refunded"}
 	errConsentRefused = &httpapi.Error{Status: http.StatusConflict, Code: "consent_refused"}
+	errStudentErased  = &httpapi.Error{Status: http.StatusConflict, Code: "student_erased"}
 )
 
 // Accounts is what this module needs from the identity service.

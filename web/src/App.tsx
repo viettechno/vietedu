@@ -12,6 +12,7 @@ import { CollectPage } from './pages/CollectPage'
 import { DebtsPage } from './pages/DebtsPage'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/EmailLinkPages'
 import { EnrollPage } from './pages/EnrollPage'
+import { EraseStudentPage } from './pages/EraseStudentPage'
 import { HolidayPage } from './pages/HolidayPage'
 import { HomePage } from './pages/HomePage'
 import { NewClassPage } from './pages/NewClassPage'
@@ -24,6 +25,7 @@ import { PoliciesPage } from './pages/PoliciesPage'
 import { ReminderPage } from './pages/ReminderPage'
 import { SubscriptionPage } from './pages/SubscriptionPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { ImportClassesPage } from './pages/ImportClassesPage'
 import { ImportStudentsPage } from './pages/ImportStudentsPage'
 import { LoginPage, RegisterPage } from './pages/SignInPages'
 import { StaffPage } from './pages/StaffPage'
@@ -66,6 +68,7 @@ export function App() {
               <Route path="hoc-sinh/:studentId" element={<StudentPage />} />
               <Route path="lop" element={<ClassesPage />} />
               <Route path="lop/them" element={<NewClassPage />} />
+              <Route path="lop/nhap-excel" element={<ImportClassesPage />} />
               <Route path="lop/:classId" element={<ClassPage />} />
               <Route path="lop/:classId/ghi-danh" element={<EnrollPage />} />
               <Route path="lich" element={<CalendarPage />} />
@@ -78,6 +81,7 @@ export function App() {
               <Route path="hoc-phi/cong-no" element={<DebtsPage />} />
               <Route path="hoc-phi/thang/:month" element={<TuitionMonthPage />} />
               <Route path="lop/:classId/hoc-phi" element={<ClassTuitionPage />} />
+              <Route path="hoc-sinh/:studentId/xoa" element={<EraseStudentPage />} />
               <Route path="hoc-sinh/:studentId/hoc-phi" element={<StudentTuitionPage />} />
               <Route path="hoc-sinh/:studentId/thu-tien" element={<StudentPaymentsPage />} />
               <Route path="thu-tien" element={<CollectPage />} />

@@ -18,6 +18,8 @@ export type StudentPage = Schemas['StudentPage']
 export type StudentSummary = Schemas['StudentSummary']
 export type Student = Schemas['Student']
 export type Guardian = Schemas['Guardian']
+export type Erasure = Schemas['Erasure']
+export type ErasureBlocker = Schemas['ErasureBlocker']
 export type GuardianInput = Schemas['GuardianInput']
 export type Relation = Schemas['Relation']
 export type ConsentStatus = Schemas['ConsentStatus']
@@ -44,6 +46,8 @@ export type ImportColumn = Schemas['ImportColumn']
 export type ImportRow = Schemas['ImportRow']
 export type ImportPreview = Schemas['ImportPreview']
 export type ImportResult = Schemas['ImportResult']
+export type ClassImportColumn = Schemas['ClassImportColumn']
+export type ClassImportRow = Schemas['ClassImportRow']
 export type OpeningDebtList = Schemas['OpeningDebtList']
 export type OpeningDebt = OpeningDebtList['debts'][number]
 export type TuitionMethod = Schemas['TuitionMethod']
@@ -186,6 +190,12 @@ export const getStudent = (id: string, studentId: string, signal?: AbortSignal) 
   send<Student>('GET', student(id, studentId), undefined, signal)
 export const updateStudent = (id: string, studentId: string, body: Body<'updateStudent'>) =>
   send<Student>('PATCH', student(id, studentId), body)
+/** Everything about one student as an Excel file. */
+export const exportStudentUrl = (id: string, studentId: string) => `${student(id, studentId)}/export`
+export const previewErasure = (id: string, studentId: string, signal?: AbortSignal) =>
+  send<Erasure>('GET', `${student(id, studentId)}/erasure`, undefined, signal)
+export const eraseStudent = (id: string, studentId: string, code: string) =>
+  send<Erasure>('POST', `${student(id, studentId)}/erasure`, { code } satisfies Body<'eraseStudent'>)
 export const addGuardian = (id: string, studentId: string, body: GuardianInput) =>
   send<Student>('POST', `${student(id, studentId)}/guardians`, body)
 export const updateGuardian = (id: string, studentId: string, guardianId: string, body: Body<'updateGuardian'>) =>
@@ -226,6 +236,12 @@ export const importStudents = (id: string, file: Blob, addDuplicates: number[]) 
     `${organization(id)}/student-imports${addDuplicates.length > 0 ? `?add_duplicates=${addDuplicates.join(',')}` : ''}`,
     file,
   )
+
+export const classImportTemplateUrl = '/v1/class-import-template'
+export const previewClassImport = async (id: string, file: Blob) =>
+  (await send<Schemas['ClassImportPreview']>('POST', `${organization(id)}/class-imports/preview`, file)).rows
+export const importClasses = (id: string, file: Blob) =>
+  send<ImportResult>('POST', `${organization(id)}/class-imports`, file)
 
 const classUrl = (id: string, classId: string) => `${organization(id)}/classes/${encodeURIComponent(classId)}`
 const sessionUrl = (id: string, sessionId: string) => `${organization(id)}/sessions/${encodeURIComponent(sessionId)}`

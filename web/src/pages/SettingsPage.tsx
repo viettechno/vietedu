@@ -3,7 +3,7 @@ import { exportUrl, updateOrganization } from '../api/client'
 import { useStoreMembership } from '../api/session'
 import { onSubmit } from '../lib/forms'
 import { useOrganization } from '../lib/organization'
-import { Button, ErrorNote, Field, LinkButton, Notice, Page, TextLink } from '../ui'
+import { Button, Download, ErrorNote, Field, LinkButton, Notice, Page, TextLink } from '../ui'
 
 export function SettingsPage() {
   const organization = useOrganization()
@@ -57,17 +57,5 @@ export function SettingsPage() {
       {convert.isSuccess && <Notice>Đã chuyển thành trung tâm.</Notice>}
       <TextLink to={`/noi-day/${id}`}>Quay lại</TextLink>
     </Page>
-  )
-}
-
-function Download({ href, children }: { href: string; children: string }) {
-  return (
-    <a
-      href={href}
-      download
-      className="flex min-h-11 items-center justify-center rounded-lg border border-slate-300 px-4 font-medium text-slate-800 hover:bg-slate-50"
-    >
-      {children}
-    </a>
   )
 }

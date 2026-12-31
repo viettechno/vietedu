@@ -29,13 +29,14 @@ const (
 )
 
 // consentOf is the current answer of the guardians of a student, the row of
-// learning.students called alias.
+// learning.students called alias. An erased student counts as withdrawn, which
+// stops everything new.
 func consentOf(alias string) string {
-	return `coalesce((
+	return `CASE WHEN ` + alias + `.erased_at IS NOT NULL THEN 'WITHDRAWN' ELSE coalesce((
 		SELECT c.decision FROM learning.consent_records c
 		JOIN learning.consent_forms f ON f.organization_id = c.organization_id AND f.id = c.form_id
 		WHERE c.organization_id = ` + alias + `.organization_id AND c.student_id = ` + alias + `.id AND f.purpose = '` + consentPurpose + `'
-		ORDER BY c.decided_at DESC, c.recorded_at DESC, c.id DESC LIMIT 1), 'PENDING')`
+		ORDER BY c.decided_at DESC, c.recorded_at DESC, c.id DESC LIMIT 1), 'PENDING') END`
 }
 
 // consentStops reports whether an answer stops new attendance and charges (CON-04). No
@@ -154,8 +155,8 @@ func (s *Service) handleRecordConsent(w http.ResponseWriter, r *http.Request) er
 	})
 }
 
-// storeConsent adds a checked answer. Records are never changed or deleted, and
-// the latest one counts. The caller has locked the student.
+// storeConsent adds a checked answer. Records are never changed or deleted, except
+// that erasing a student takes the names out. The latest one counts. The caller has locked the student.
 //
 // A refusal stops new attendance and new charges (CON-04). Both read the current
 // answer under the same lock.

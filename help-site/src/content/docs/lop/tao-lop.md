@@ -4,6 +4,8 @@ description: Tạo lớp với môn, khóa, người dạy và lịch hằng tu�
 audience: ['Chủ', 'Quản trị', 'Lễ tân']
 ---
 
+Có nhiều lớp cần tạo cùng lúc? [Nhập danh sách lớp từ Excel](/lop/nhap-excel/) sẽ nhanh hơn.
+
 ## Các bước
 
 1. Ở trang chính, bấm **Lớp học**, rồi **Tạo lớp**.

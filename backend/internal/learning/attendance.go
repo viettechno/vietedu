@@ -95,6 +95,7 @@ type attendance struct {
 	enrollmentID uuid.UUID
 	marker       *uuid.UUID
 	archived     bool
+	erased       bool
 	// owed: the lesson that MakeupFor names is still missed.
 	owed bool
 }
@@ -137,7 +138,8 @@ func readAttendance(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, of taughtSe
 			a.id, CASE WHEN a.status <> 'NOT_MARKED' OR a.makeup_for_session_id IS NOT NULL THEN a.enrollment_id ELSE e.id END, a.marked_by,
 			v.archived_at IS NULL AND a.makeup_for_session_id IS NULL
 				AND ((s.status = 'CANCELLED' AND NOT s.retired) OR coalesce(a.status IN ('ABSENT', 'EXCUSED'), false)),
-			`+makeupOf+`, `+missedBy+`, `+stillOwed+`, v.archived_at IS NOT NULL
+			`+makeupOf+`, `+missedBy+`, `+stillOwed+`, v.archived_at IS NOT NULL,
+			v.erased_at IS NOT NULL
 		FROM learning.students v
 		JOIN learning.class_sessions s ON s.organization_id = v.organization_id AND s.id = $2
 		LEFT JOIN learning.attendance_records a ON a.organization_id = v.organization_id AND a.session_id = s.id AND a.student_id = v.id
@@ -155,8 +157,9 @@ func readAttendance(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, of taughtSe
 		var found attendance
 
 		err := row.Scan(&found.StudentID, &found.Code, &found.FullName, &found.Consent, &found.Status, &found.Version,
-			&found.recordID, &found.enrollmentID, &found.marker, &found.Missed, &found.Makeup, &found.MakeupFor, &found.owed, &found.archived)
-		found.Markable = found.Status != markNone || !consentStops(found.Consent)
+			&found.recordID, &found.enrollmentID, &found.marker, &found.Missed, &found.Makeup, &found.MakeupFor, &found.owed, &found.archived,
+			&found.erased)
+		found.Markable = !found.erased && (found.Status != markNone || !consentStops(found.Consent))
 
 		if found.marker != nil && found.Status != markNone {
 			users = append(users, *found.marker)
@@ -522,6 +525,8 @@ func (a attendance) checkMark(mark attendanceMark) error {
 	switch {
 	case mark.Version != a.Version:
 		return errAttendanceChanged
+	case a.erased: // Correcting a mark takes a reason, which could name them again.
+		return errErased
 	case !a.Markable:
 		return errConsentRefused
 	case a.Makeup.stands() && !absent(mark.Status):

@@ -37,6 +37,19 @@ export function TextLink(props: LinkProps) {
   return <Link {...props} className="inline-flex min-h-11 items-center font-medium text-brand underline" />
 }
 
+/** A plain link to a file that the server makes. */
+export function Download({ href, children }: { href: string; children: string }) {
+  return (
+    <a
+      href={href}
+      download
+      className="flex min-h-11 items-center justify-center rounded-lg border border-slate-300 px-4 font-medium text-slate-800 hover:bg-slate-50"
+    >
+      {children}
+    </a>
+  )
+}
+
 const control = 'block min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 text-base'
 
 /** A labelled input that shows the server's complaint about its own field. */

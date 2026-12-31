@@ -100,6 +100,17 @@ func Colleagues(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) ([]Colleague, e
 	return colleagues, nil
 }
 
+// WorksAlone reports whether an organization is a teacher of their own, not a
+// center.
+func WorksAlone(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (bool, error) {
+	var alone bool
+	if err := tx.QueryRow(ctx, `SELECT kind = $2 FROM identity.organizations WHERE id = $1`, orgID, kindIndividual).Scan(&alone); err != nil {
+		return false, fmt.Errorf("read organization kind: %w", err)
+	}
+
+	return alone, nil
+}
+
 // EnrollmentNeedsApproval reports whether new enrollments of an organization
 // wait for approval, unless their class says otherwise.
 func EnrollmentNeedsApproval(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (bool, error) {

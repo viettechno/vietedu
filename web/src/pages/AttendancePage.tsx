@@ -155,9 +155,9 @@ function StudentRow({
         {student.consent !== 'GRANTED' && <ConsentBadge status={student.consent} />}
         {student.overdue && <Overdue student={student} />}
       </div>
-      {canceled ? null : !student.markable ? (
+      {canceled ? null : !student.markable && status === 'NOT_MARKED' ? (
         <p className="text-sm">Phụ huynh không cho dùng dữ liệu của em nên không điểm danh.</p>
-      ) : readOnly ? (
+      ) : readOnly || !student.markable ? (
         <p>{statusNames[status]}</p>
       ) : (
         <div role="group" aria-labelledby={nameId} className="grid grid-cols-4 gap-2">

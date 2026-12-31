@@ -51,6 +51,8 @@ export function StudentPaymentsPage() {
         <RefundForm of={of} close={() => setRefunding(false)} />
       ) : recording ? (
         <Record of={of} close={() => setRecording(false)} />
+      ) : of.erased ? (
+        <p>Thông tin của em đã được xóa, nên không ghi thêm tiền được.</p>
       ) : (
         <Button className="w-full" onClick={() => setRecording(true)}>
           Ghi tiền đã nhận
