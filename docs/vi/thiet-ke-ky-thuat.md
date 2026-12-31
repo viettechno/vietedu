@@ -153,7 +153,7 @@ Schema của phần này nằm ở migration 2 và 11.
 - **Bí mật của mã hai lớp** được mã hóa bằng AES-256-GCM với khóa `STAFF_TOTP_KEY`, gắn với từng tài khoản. Lộ bản sao lưu database thì chưa đủ để tạo mã.
 - **Xem dữ liệu:** lớp học và học phí là hai lượt riêng, mỗi lượt cần lý do. Mỗi màn hình được ghi nhật ký trong cùng transaction đọc dữ liệu: không ghi được thì không trả dữ liệu. Lượt học phí không thấy tên lớp.
 - **Tạm khóa trung tâm** cần lý do. Nhân viên và phụ huynh của trung tâm bị chặn ngay ở yêu cầu kế tiếp, dữ liệu giữ nguyên. Nhân viên hỗ trợ vẫn mở lượt xem được.
-- **Chưa có trên giao diện:** tạo và sửa vai trò, xóa nhóm, gói dịch vụ, và màn hình cho chủ trung tâm xem lịch sử VietClass đã mở dữ liệu.
+- **Chưa có trên giao diện:** tạo và sửa vai trò, xóa nhóm, và màn hình cho chủ trung tâm xem lịch sử VietClass đã mở dữ liệu.
 
 ### Đăng nhập, tổ chức và lời mời
 

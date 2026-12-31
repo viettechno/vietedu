@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 import { createQueryClient } from '../src/lib/queryClient'
 import { press, serve, signedOut, type } from '../src/test/app'
 import { App } from './App'
-import type { GroupList, Me, Organization, Permission, StaffMember, SupportAccess } from './client'
+import type { GroupList, Me, Organization, Permission, PlanHistory, StaffMember, SupportAccess } from './client'
 
 const all: Permission[] = [
   'staff.manage',
@@ -323,4 +323,125 @@ test('the log reads as sentences and loads older pages', async () => {
   press('Xem cũ hơn')
   expect(await screen.findByText(/mở một lớp của Trung tâm Hoa Mai/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Xem cũ hơn' })).toBeNull()
+})
+
+const accountant: Permission[] = ['organization.view', 'subscription.manage']
+const trial: PlanHistory['periods'][number] = {
+  id: 'p1',
+  plan_name: 'Dùng thử miễn phí',
+  kind: 'TRIAL',
+  state: 'CURRENT',
+  first_day: '2027-01-24',
+  last_day: '2027-04-24',
+  stopped_at: null,
+}
+const history: PlanHistory = {
+  status: 'ACTIVE',
+  active_students: 120,
+  student_limit: 300,
+  limited_from: '2027-05-09',
+  free_from: '2027-04-25',
+  periods: [trial],
+}
+const plans = {
+  plans: [
+    ['t', 'TRIAL', 'Dùng thử miễn phí', 300, 0, false],
+    ['c', 'CENTER', 'Trung tâm', 150, 299000, true],
+  ].map(([id, code, name, student_limit, monthly_price, on_sale]) => ({
+    id,
+    code,
+    name,
+    student_limit,
+    monthly_price,
+    on_sale,
+    features: [],
+  })),
+  features: [],
+}
+
+test('an accountant finds who is about to run out and turns a plan on after the trial', async () => {
+  const calls = serve({
+    'GET /v1/me': [[200, me(accountant)]],
+    'GET /v1/subscriptions?state=ENDING': [
+      [
+        200,
+        {
+          subscriptions: [
+            {
+              organization: place,
+              status: 'ACTIVE',
+              plan_name: 'Dùng thử miễn phí',
+              last_day: '2027-04-24',
+              student_limit: 300,
+              active_students: 120,
+            },
+          ],
+          total: 1,
+        },
+      ],
+    ],
+    'GET /v1/organizations/c1': [[200, place]],
+    'GET /v1/plans': [[200, plans]],
+    'GET /v1/organizations/c1/periods': [[200, history]],
+    'POST /v1/organizations/c1/periods': [
+      [409, { code: 'plan_overlaps' }],
+      [
+        201,
+        {
+          ...history,
+          periods: [
+            { ...trial, id: 'p2', plan_name: 'Trung tâm', kind: 'PAID', state: 'PLANNED', first_day: '2027-04-25' },
+            trial,
+          ],
+        },
+      ],
+    ],
+  })
+  open('/goi')
+
+  const link = await screen.findByRole('link', { name: /Hoa Mai/ })
+  expect(link).toHaveTextContent('đến hết 24/04/2027')
+  expect(link).toHaveTextContent('120/300 học sinh')
+  fireEvent.click(link)
+  expect(await screen.findByText(/Từ 09\/05\/2027 không thêm được học sinh/)).toBeInTheDocument()
+  press('Bật gói…')
+  expect(await screen.findByLabelText('Ngày bắt đầu')).toHaveValue('2027-04-25')
+  expect(screen.getByLabelText('Gói')).toHaveValue('c')
+  type('Số tháng', '3')
+  type('Lý do', 'Khách chuyển khoản ngày 05/03')
+  press('Lưu')
+  expect(await screen.findByText(/Khoảng ngày này đã có gói khác/)).toBeInTheDocument()
+  press('Lưu')
+
+  expect(await screen.findByText('Đã bật gói.')).toBeInTheDocument()
+  expect(screen.getByText('Trung tâm, trả tiền')).toBeInTheDocument()
+  expect(screen.queryByText(/không thêm được học sinh/)).toBeNull()
+  expect(calls.filter(({ route }) => route.startsWith('POST')).at(-1)?.body).toEqual({
+    plan_id: 'c',
+    kind: 'PAID',
+    first_day: '2027-04-25',
+    months: 3,
+    reason: 'Khách chuyển khoản ngày 05/03',
+  })
+})
+
+test('a plan that a colleague has stopped meanwhile is shown as they left it', async () => {
+  serve({
+    'GET /v1/me': [[200, me(accountant)]],
+    'GET /v1/organizations/c1': [[200, place]],
+    'GET /v1/organizations/c1/periods': [
+      [200, history],
+      [200, { ...history, status: 'EXPIRED', periods: [{ ...trial, state: 'STOPPED' }] }],
+    ],
+    'POST /v1/organizations/c1/periods/p1/stop': [[409, { code: 'conflict' }]],
+  })
+  open('/trung-tam/c1')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Dừng gói…' }))
+  type('Lý do', 'Bật nhầm trung tâm khác')
+  press('Dừng gói')
+
+  expect(await screen.findByText(/Đã dừng sớm/)).toBeInTheDocument()
+  expect(screen.getByText(/Không đổi được ở trạng thái hiện tại/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Dừng gói/ })).toBeNull()
 })

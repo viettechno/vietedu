@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
+import { showDate } from '../../src/lib/students'
 import { Button, ErrorNote, Loading, LoadError, Page, TextLink } from '../../src/ui'
 import { listAudit, type AuditEntry } from '../client'
 import { scopeNames } from '../messages'
@@ -55,6 +56,10 @@ function describe({
       return `tạm khóa ${place}`
     case 'organization.reopen':
       return `mở lại ${place}`
+    case 'subscription.start':
+      return `bật gói ${text('plan')} cho ${place}, từ ${showDate(text('first_day'))} đến hết ${showDate(text('last_day'))}`
+    case 'subscription.stop':
+      return `dừng gói ${text('plan')} của ${place}`
     case 'support.open':
       return `bắt đầu xem ${part} của ${place}`
     case 'support.close':

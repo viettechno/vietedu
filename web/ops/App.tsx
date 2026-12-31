@@ -7,6 +7,7 @@ import { OrganizationPage } from './pages/OrganizationPage'
 import { OrganizationsPage } from './pages/OrganizationsPage'
 import { LoginPage, SetupPage } from './pages/SignInPages'
 import { StaffPage } from './pages/StaffPage'
+import { SubscriptionsPage } from './pages/SubscriptionsPage'
 import {
   SupportClassPage,
   SupportHomePage,
@@ -33,6 +34,7 @@ export function App() {
               <Route path="buoi/:sessionId" element={<SupportSessionPage />} />
               <Route path="hoc-sinh/:studentId" element={<SupportStudentPage />} />
             </Route>
+            <Route path="/goi" element={<SubscriptionsPage />} />
             <Route path="/nhan-vien" element={<StaffPage />} />
             <Route path="/nhom" element={<GroupsPage />} />
             <Route path="/nhat-ky" element={<AuditPage />} />
@@ -74,6 +76,11 @@ function Header() {
           <NavLink to="/" end className={tab}>
             Trung tâm
           </NavLink>
+          {can('subscription.manage') && (
+            <NavLink to="/goi" className={tab}>
+              Gói dịch vụ
+            </NavLink>
+          )}
           {can('staff.manage', 'group.manage') && (
             <>
               <NavLink to="/nhan-vien" className={tab}>

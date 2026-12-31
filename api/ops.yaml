@@ -289,6 +289,90 @@ paths:
         '403': { $ref: '#/components/responses/E403' }
         '404': { $ref: '#/components/responses/E404' }
         '409': { $ref: '#/components/responses/E409' }
+  /v1/plans:
+    get:
+      operationId: listPlans
+      summary: Các gói bật được, rẻ trước. Cần quyền subscription.manage, cũng như các API gói bên dưới
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanList' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+  /v1/subscriptions:
+    get:
+      operationId: listSubscriptions
+      summary: Các nơi sắp hết hạn hoặc đã hết hạn mà chưa có gói kế tiếp
+      parameters:
+        - { name: state, in: query, required: true, schema: { $ref: '#/components/schemas/SubscriptionState' } }
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubscriptionList' }
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+  /v1/organizations/{organizationId}/periods:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPeriods
+      summary: Các gói của một nơi từ trước tới nay
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanHistory' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+    post:
+      operationId: addPeriod
+      summary: Bật một gói. Bắt đầu hôm nay thì dùng được ngay
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddPeriodRequest' }
+      responses:
+        '201':
+          description: Kết quả
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanHistory' }
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
+  /v1/organizations/{organizationId}/periods/{periodId}/stop:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: periodId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: stopPeriod
+      summary: Dừng gói ngay, hoặc hủy gói chưa bắt đầu. Không mở lại được, chỉ bật gói mới
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StopPeriodRequest' }
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanHistory' }
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
   /v1/organizations/{organizationId}/support-accesses:
     parameters:
       - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -497,6 +581,8 @@ components:
           access_closed,
           reason_too_short,
           invalid_choice,
+          invalid_date,
+          plan_overlaps,
           too_many_attempts,
           internal,
         ]
@@ -677,6 +763,95 @@ components:
           required: [accesses]
           properties:
             accesses: { type: array, items: { $ref: '#/components/schemas/SupportAccess' } }
+    PlanFeature:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+    Plan:
+      type: object
+      required: [id, code, name, student_limit, monthly_price, on_sale, features]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        student_limit: { type: [integer, 'null'], description: 'null là không giới hạn' }
+        monthly_price: { type: integer, format: int64, description: VND }
+        on_sale: { type: boolean, description: 'false là gói dùng thử hoặc gói làm riêng' }
+        features: { type: array, items: { type: string } }
+    PlanList:
+      type: object
+      required: [plans, features]
+      properties:
+        plans: { type: array, items: { $ref: '#/components/schemas/Plan' } }
+        features: { type: array, items: { $ref: '#/components/schemas/PlanFeature' } }
+    PlanStatus:
+      type: string
+      enum: [ACTIVE, GRACE, EXPIRED]
+      description: GRACE là 14 ngày sau khi hết hạn, chưa bị giới hạn. EXPIRED gồm cả nơi chưa từng có gói hoặc gói đã bị dừng
+    PeriodKind:
+      type: string
+      enum: [TRIAL, PAID, GRANT]
+      description: GRANT là được tặng hoặc gia hạn miễn phí
+    PlanPeriod:
+      type: object
+      required: [id, plan_name, kind, state, first_day, last_day, stopped_at]
+      properties:
+        id: { type: string, format: uuid }
+        plan_name: { type: string }
+        kind: { $ref: '#/components/schemas/PeriodKind' }
+        state:
+          type: string
+          enum: [PLANNED, CURRENT, ENDED, STOPPED, CANCELED]
+          description: CANCELED là bị dừng trước khi bắt đầu
+        first_day: { type: string, format: date }
+        last_day: { type: string, format: date, description: 'Theo dự tính, kể cả khi đã dừng sớm' }
+        stopped_at: { type: [string, 'null'], format: date-time }
+    PlanHistory:
+      type: object
+      required: [status, active_students, student_limit, limited_from, free_from, periods]
+      properties:
+        status: { $ref: '#/components/schemas/PlanStatus' }
+        active_students: { type: integer }
+        student_limit: { type: [integer, 'null'], description: 'null là không giới hạn hoặc không có gói' }
+        limited_from: { type: [string, 'null'], format: date, description: 'Ngày đầu không thêm được học sinh, nếu không có gói kế tiếp' }
+        free_from: { type: string, format: date, description: 'Ngày đầu chưa có gói nào, sớm nhất là hôm nay' }
+        periods: { type: array, items: { $ref: '#/components/schemas/PlanPeriod' }, description: Mới nhất trước }
+    AddPeriodRequest:
+      type: object
+      required: [plan_id, kind, first_day, months, reason]
+      properties:
+        plan_id: { type: string, format: uuid }
+        kind: { type: string, enum: [PAID, GRANT] }
+        first_day: { type: string, format: date, description: 'Từ hôm nay tới một năm sau' }
+        months: { type: integer, minimum: 1, maximum: 36 }
+        reason: { type: string, minLength: 10, maxLength: 500 }
+    StopPeriodRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 10, maxLength: 500 }
+    SubscriptionState:
+      type: string
+      enum: [ENDING, GRACE, EXPIRED]
+      description: ENDING là còn hạn nhưng hết trong 14 ngày tới
+    SubscriptionSummary:
+      type: object
+      required: [organization, status, plan_name, last_day, student_limit, active_students]
+      properties:
+        organization: { $ref: '#/components/schemas/OrganizationSummary' }
+        status: { $ref: '#/components/schemas/PlanStatus' }
+        plan_name: { type: string, description: Rỗng khi chưa từng có gói }
+        last_day: { type: [string, 'null'], format: date }
+        student_limit: { type: [integer, 'null'] }
+        active_students: { type: integer }
+    SubscriptionList:
+      type: object
+      required: [subscriptions, total]
+      properties:
+        subscriptions: { type: array, items: { $ref: '#/components/schemas/SubscriptionSummary' } }
+        total: { type: integer, description: 'Tổng số nơi. Chỉ trả 50 dòng đầu' }
     SuspensionRequest:
       type: object
       required: [suspended, reason]

@@ -1,5 +1,5 @@
 import { addMessages } from '../src/api/messages'
-import type { ErrorCode, Permission, Scope, StaffMember } from './client'
+import type { ErrorCode, Permission, PlanHistory, PlanPeriod, Scope, StaffMember, SubscriptionState } from './client'
 
 // A Record, so that a code added to ops.yaml does not compile until it has a sentence here.
 const messages: Record<ErrorCode, string> = {
@@ -22,6 +22,8 @@ const messages: Record<ErrorCode, string> = {
   access_closed: 'Lượt xem này đã đóng hoặc hết giờ.',
   reason_too_short: 'Lý do cần ít nhất 10 ký tự.',
   invalid_choice: 'Lựa chọn này chưa dùng được.',
+  invalid_date: 'Ngày chưa đúng. Chọn từ hôm nay tới một năm sau.',
+  plan_overlaps: 'Khoảng ngày này đã có gói khác. Chọn ngày sau khi gói đó hết, hoặc dừng gói đó trước.',
   too_many_attempts: 'Bạn đã thử quá nhiều lần. Đợi một lúc rồi thử lại.',
   internal: 'Máy chủ gặp lỗi. Thử lại sau ít phút.',
 }
@@ -51,6 +53,32 @@ export const staffStatusNames: Record<StaffMember['status'], string> = {
   INVITED: 'Chưa thiết lập tài khoản',
   ACTIVE: 'Đang làm việc',
   DISABLED: 'Đã khóa',
+}
+
+export const planStatusNames: Record<PlanHistory['status'], string> = {
+  ACTIVE: 'Còn hạn',
+  GRACE: 'Đã hết hạn, đang trong 14 ngày dùng thêm',
+  EXPIRED: 'Không có gói, đang bị giới hạn',
+}
+
+export const periodKindNames: Record<PlanPeriod['kind'], string> = {
+  TRIAL: 'Dùng thử',
+  PAID: 'Trả tiền',
+  GRANT: 'Được tặng',
+}
+
+export const periodStateNames: Record<PlanPeriod['state'], string> = {
+  PLANNED: 'Chưa bắt đầu',
+  CURRENT: 'Đang dùng',
+  ENDED: 'Đã hết hạn',
+  STOPPED: 'Đã dừng sớm',
+  CANCELED: 'Đã hủy trước khi bắt đầu',
+}
+
+export const subscriptionStateNames: Record<SubscriptionState, string> = {
+  ENDING: 'Hết hạn trong 14 ngày tới',
+  GRACE: 'Mới hết hạn, chưa bị giới hạn',
+  EXPIRED: 'Đang bị giới hạn',
 }
 
 export const kindNames = { CENTER: 'Trung tâm', INDIVIDUAL: 'Giáo viên tự do' }
