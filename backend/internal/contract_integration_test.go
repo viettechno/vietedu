@@ -22,6 +22,7 @@ import (
 	"github.com/viettechno/vietedu/backend/internal/learning"
 	"github.com/viettechno/vietedu/backend/internal/ops"
 	"github.com/viettechno/vietedu/backend/internal/platform/db/pgtest"
+	"github.com/viettechno/vietedu/backend/internal/subscription"
 )
 
 type contract struct {
@@ -93,6 +94,7 @@ func TestContract(t *testing.T) {
 	accounts.Register(centers)
 	money.Register(centers)
 	learning.New(learning.Options{Logger: logger, Accounts: accounts}).Register(centers)
+	subscription.New(subscription.Options{Logger: logger, Accounts: accounts}).Register(centers)
 
 	staff, err := ops.New(t.Context(), ops.Options{Logger: logger, Finance: money, TOTPKey: make([]byte, 32)})
 	require.NoError(t, err)
@@ -105,6 +107,7 @@ func TestContract(t *testing.T) {
 	app := readContract(t, "../../api/openapi.yaml")
 	app.served(t, centers)
 	app.sameValues(t, "Permission", database, `SELECT DISTINCT permission FROM identity.role_permissions`)
+	app.sameValues(t, "PlanFeature", database, `SELECT code FROM subscription.features`)
 
 	site := readContract(t, "../../api/ops.yaml")
 	site.served(t, internal)

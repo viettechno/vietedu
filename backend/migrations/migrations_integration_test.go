@@ -27,6 +27,9 @@ var parentsRollbackSeed []byte
 //go:embed testdata/staff_rollback_seed.sql
 var staffRollbackSeed []byte
 
+//go:embed testdata/plans_rollback_seed.sql
+var plansRollbackSeed []byte
+
 //go:embed testdata/internal_staff_checks.sql
 var internalStaffChecks []byte
 
@@ -117,6 +120,23 @@ func TestStaffSurviveARollback(t *testing.T) {
 	assert.Equal(t, []string{"cho@example.test false", "da@example.test true"}, staff)
 }
 
+// Organizations that exist when migration 14 runs get three months each, though
+// their owner has only one trial.
+func TestPlansForExistingOrganizations(t *testing.T) {
+	t.Parallel()
+
+	conn := rollBackAndForth(t, plansRollbackSeed, "000014_plans")
+
+	rows, err := conn.Query(t.Context(), `
+		SELECT o.name || ' ' || p.kind || ' ' || (p.ends_at > now() + interval '89 days')
+		FROM identity.organizations o JOIN subscription.periods p ON p.organization_id = o.id ORDER BY o.id`)
+	require.NoError(t, err)
+
+	periods, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Dau TRIAL true", "Sau GRANT true", "Khong chu GRANT true"}, periods)
+}
+
 // A policy open to every role would also apply to vietedu_ops, which could then
 // read an organization by setting app.org_id instead of opening a support access.
 func TestEveryPolicyNamesItsRole(t *testing.T) {
@@ -136,7 +156,10 @@ func TestEveryPolicyNamesItsRole(t *testing.T) {
 func TestEveryTableHasRowLevelSecurity(t *testing.T) {
 	t.Parallel()
 
-	global := []string{"identity.auth_sessions", "identity.email_tokens", "identity.role_permissions", "identity.users", "ops.permissions"}
+	global := []string{
+		"identity.auth_sessions", "identity.email_tokens", "identity.role_permissions", "identity.users", "ops.permissions",
+		"subscription.features", "subscription.plan_features", "subscription.plans",
+	}
 
 	conn := pgtest.StartMigrated(t).Owner(t)
 	rows, err := conn.Query(t.Context(), `

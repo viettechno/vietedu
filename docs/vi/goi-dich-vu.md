@@ -9,16 +9,16 @@ sidebar:
 
 Module `subscription` quyết định mỗi tổ chức được có bao nhiêu học sinh, dùng đến ngày nào và dùng tính năng gì. Tổ chức mới có 3 tháng miễn phí. Sau đó đội Viettechno bật gói trả tiền trong trang quản trị nội bộ.
 
-Akagi duyệt thiết kế này ngày 31/12/2026, gồm số học sinh, tính năng và giá của từng gói. Chưa có code; xây sau đợt dùng thử với người quen ngày 24/01.
+Akagi duyệt thiết kế này ngày 31/12/2026, gồm số học sinh, tính năng và giá của từng gói, và quyết định xây ngay. Phần đã xong nằm ở mục [Thứ tự làm](#thứ-tự-làm).
 
 ## 1. Các gói
 
-| Gói | Học sinh đang học | Mời nhân viên | Mời phụ huynh | Giá mỗi tháng |
-| --- | --- | --- | --- | --- |
-| Dùng thử, 3 tháng | 300 | Có | Có | Miễn phí |
-| Giáo viên | 50 | Không | Có | 79.000đ |
-| Trung tâm | 150 | Có | Có | 299.000đ |
-| Trung tâm Plus | 500 | Có | Có | 599.000đ |
+| Gói | Học sinh đang học | Giá mỗi tháng | Tính năng |
+| --- | --- | --- | --- |
+| Dùng thử, 3 tháng | 300 | Miễn phí | Tất cả |
+| Giáo viên | 50 | 79.000đ | Cơ bản |
+| Trung tâm | 150 | 299.000đ | Tất cả |
+| Trung tâm Plus | 500 | 599.000đ | Tất cả |
 
 - **Giá** chưa hỏi khách. Nếu khách phản hồi khác thì đổi bảng giá, đơn đã bán giữ giá cũ. Trung tâm lớn hơn 500 em thì lập gói riêng.
 - **Gói dùng thử mở hết tính năng** và cho 300 em, vì khách chính là trung tâm 50–300 học sinh. Giới hạn thấp hơn thì họ không thử được bằng cả trung tâm.
@@ -26,14 +26,19 @@ Akagi duyệt thiết kế này ngày 31/12/2026, gồm số học sinh, tính n
 
 ### Tính năng nào được tách theo gói
 
-Mọi gói đều có: học sinh, lớp và lịch, điểm danh, học phí, mã VietQR, tin nhắc phí, nhập Excel, xem và xuất dữ liệu. Khách mua phần mềm vì những việc này, nên không khóa chúng để bán gói cao hơn.
+Mọi gói đều có phần cơ bản: học sinh, nhập Excel và đồng ý của phụ huynh; lớp, lịch học, điểm danh và xếp học bù; học phí tháng, gói buổi, khóa, giảm giá và bảo lưu; VietQR, tin nhắc phí, ghi tiền, công nợ và hoàn tiền; xem và xuất dữ liệu. Không khóa việc điểm danh hay thu tiền để bán gói cao hơn.
+
+Năm tính năng dưới đây có từ gói Trung tâm trở lên:
 
 | Mã | Tính năng | Chỗ kiểm tra |
 | --- | --- | --- |
-| `staff_accounts` | Mời nhân viên và giáo viên khác | Tạo lời mời nhân viên |
-| `parent_accounts` | Mời phụ huynh xem lịch, điểm danh, học phí | Tạo lời mời phụ huynh |
+| `staff_accounts` | Nhân viên và phân quyền | Mời nhân viên |
+| `substitute_teachers` | Giáo viên dạy thay | Đổi người dạy của một buổi |
+| `parent_accounts` | Tài khoản phụ huynh | Mời phụ huynh |
+| `owed_makeups` | Danh sách buổi còn nợ bù | Mở danh sách. Xếp học bù từ màn hình điểm danh vẫn được |
+| `bulk_cancellation` | Cho nghỉ nhiều buổi cùng lúc | Hủy nhiều buổi. Hủy từng buổi vẫn được |
 
-Tính năng làm sau như đối soát sao kê, nhiều chi nhánh, tính lương sẽ thêm mã khi xây xong. Không đưa vào bảng giá trước khi dùng được.
+Hiện Trung tâm Plus chỉ hơn Trung tâm ở số học sinh. Nhiều chi nhánh, tính lương, đối soát sao kê và báo cáo nâng cao dự kiến thuộc gói Plus, chỉ đưa vào bảng giá khi đã dùng được.
 
 **Quy tắc chung khi gói không có một tính năng:** không tạo thêm được, còn thứ đã có vẫn chạy. Nhân viên và phụ huynh đã vào từ trước vẫn đăng nhập được, và chủ trung tâm vẫn thu hồi được quyền của họ.
 
@@ -62,7 +67,7 @@ Tính năng làm sau như đối soát sao kê, nhiều chi nhánh, tính lươn
 | Điểm danh lớp đang có, chốt học phí, ghi tiền, hoàn tiền | Được | Được | Được |
 | Phụ huynh đã có tài khoản vào xem | Được | Được | Được |
 | Thêm học sinh, mở lớp, ghi danh | Được | Được | Không |
-| Mời nhân viên và phụ huynh | Theo gói | Theo gói | Không |
+| Năm tính năng theo gói ở mục 1 | Theo gói | Theo gói | Không |
 
 Điểm danh và thu học phí không bao giờ bị khóa vì hết hạn. Nếu khóa, trung tâm mất dấu buổi học và tiền của phụ huynh, và phần mềm mất lòng tin.
 
@@ -121,10 +126,10 @@ Schema mới `subscription`, thuộc module `backend/internal/subscription/`.
 | Bảng | Nội dung | Giai đoạn |
 | --- | --- | --- |
 | `features` | Danh mục mã tính năng, chỉ migration được thêm | 1 |
-| `plans`, `plan_features` | Gói, giới hạn học sinh, tính năng. Đổi giới hạn là thêm gói mới và ngừng bán gói cũ bằng migration; người đã mua giữ nguyên quyền lợi | 1 |
+| `plans`, `plan_features` | Gói, giới hạn học sinh, tính năng. Có giá mỗi tháng. Đổi giới hạn hoặc giá là thêm gói mới và ngừng bán gói cũ bằng migration; người đã mua giữ nguyên quyền lợi | 1 |
 | `periods` | Tổ chức dùng gói nào, từ lúc nào đến lúc nào: `TRIAL`, `PAID` hoặc `GRANT` (được tặng) | 1 |
 | `usage` | Số học sinh đang học của mỗi tổ chức | 1 |
-| `plan_prices`, `orders`, `payments` | Giá theo số tháng, đơn hàng, sổ tiền chỉ thêm dòng | 2 |
+| `orders`, `payments` | Đơn hàng, sổ tiền chỉ thêm dòng | 2 |
 
 Gói đang dùng là kỳ có `starts_at <= now()` và chưa tới `coalesce(stopped_at, ends_at)`. Trạng thái còn hạn hay hết hạn được tính lúc đọc, nên không cần tác vụ nền chạy lúc nửa đêm. 14 ngày thêm tính từ lúc kỳ gần nhất hết hạn. Tổ chức chưa từng có kỳ nào, hoặc có kỳ bị dừng mà không có kỳ thay thế, thì không có 14 ngày này.
 
@@ -137,22 +142,14 @@ Database tự chặn các trường hợp sau, kể cả khi code có lỗi:
 
 ### Cách các module gọi nhau
 
-`subscription` cần `identity` để kiểm tra quyền, còn `identity` và `learning` cần hỏi gói. Để không import vòng, `identity` khai báo interface mà nó cần và `cmd/server` nối vào, giống `learning.Billing` hiện nay.
+`subscription` cần `identity` để kiểm tra quyền, còn `identity` và `learning` cần hỏi gói. Để không import vòng, hai module này khai báo interface `Plans` gồm những gì mình cần và `cmd/server` nối vào `subscription.Rules`, giống `learning.Billing`.
 
-```go
-// Declared by identity, implemented by subscription.
-type Plans interface {
-	// StartTrial follows the creation of an organization, in the same transaction.
-	StartTrial(ctx context.Context, tx pgx.Tx, orgID, userID uuid.UUID) error
-	// AllowStaff refuses an invitation the plan does not include.
-	AllowStaff(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) error
-}
-
-// Exported by subscription, called by learning.
-func CheckGrowth(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) error                    // new class or enrollment
-func CheckFeature(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, feature Feature) error  // parent invitation
-func StudentsChanged(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, before, after int) error
-```
+| Hàm của `Rules` | Khi nào gọi |
+| --- | --- |
+| `StartTrial` | `identity` vừa tạo tổ chức, cùng transaction |
+| `CheckFeature` | Trước khi dùng một tính năng theo gói |
+| `CheckGrowth` | Trước khi mở lớp hoặc ghi danh |
+| `StudentsChanged` | Sau khi số học sinh đang học thay đổi, kèm số trước và số sau |
 
 - `StudentsChanged` từ chối khi `after > before` mà quá giới hạn hoặc đã hết hạn; nếu được thì ghi `usage`. `learning` tự đếm học sinh của mình rồi truyền số vào, nên không module nào đọc bảng của module khác.
 - Thêm em, nhập Excel, ngừng học và quay lại đều giữ `lockStudentList` trước khi đếm. Hai người cùng thêm em cuối cùng thì chỉ một người được. Hiện ngừng học và quay lại chưa giữ khóa này, phải thêm.
@@ -162,7 +159,7 @@ func StudentsChanged(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, before, af
 
 | API | Nội dung |
 | --- | --- |
-| `GET /v1/organizations/{organizationId}/subscription` | Gói, ngày hết hạn, trạng thái, số học sinh đã dùng. Chủ và quản trị xem được |
+| `GET /v1/organizations/{organizationId}/subscription` | Gói, ngày hết hạn, trạng thái, số học sinh đã dùng, các gói đang bán. Cần quyền `subscription.view`, có sẵn ở chủ và quản trị |
 | `GET /v1/plans` (nội bộ) | Các gói đang bán |
 | `GET /v1/subscriptions?state=` (nội bộ) | Trung tâm sắp hết hạn, đã hết hạn |
 | `GET, POST /v1/organizations/{organizationId}/periods` (nội bộ) | Lịch sử gói; bật kỳ mới, cần lý do |
@@ -186,131 +183,14 @@ Khi bị chặn, server trả 409 với một trong ba mã: `student_limit_reach
 
 ### Thứ tự làm
 
-Bản dùng thử với người quen ngày 24/01 không cần module này. Làm giai đoạn 1 sau ngày đó. Mỗi dòng là một pull request.
+Mỗi dòng là một pull request.
 
-1. Migration, kỳ dùng thử khi tạo tổ chức và API xem gói.
-2. Chặn theo số học sinh, hết hạn và tính năng.
-3. Trang quản trị nội bộ: danh sách, bật và dừng gói.
-4. Màn hình “Gói dịch vụ” và dải nhắc trong app, kèm trang hướng dẫn.
-5. Xuất dữ liệu của trung tâm.
+| # | Nội dung | Trạng thái |
+| --- | --- | --- |
+| 1 | Database, 3 tháng miễn phí khi tạo tổ chức, API xem gói | Xong |
+| 2 | Chặn theo số học sinh, hết hạn và tính năng | Chưa |
+| 3 | Trang quản trị nội bộ: danh sách, bật và dừng gói | Chưa |
+| 4 | Màn hình “Gói dịch vụ” và dải nhắc trong app, kèm trang hướng dẫn | Chưa |
+| 5 | Xuất dữ liệu của trung tâm | Chưa |
 
 Pull request 1–3 chạm phân quyền hoặc migration, nên cần Akagi duyệt trước khi gộp.
-
-## Phụ lục: bản nháp migration giai đoạn 1
-
-Đã chạy thử trên PostgreSQL 19 sau 13 migration hiện có, với chủ bảng không phải superuser. Các quy tắc ở mục “Database tự chặn” đã được thử bằng dữ liệu giả. Bản nháp mới có gói dùng thử; ba gói trả tiền ở mục 1 được thêm khi xây. Khi xây, file trong `backend/migrations/` là bản đúng.
-
-<details>
-<summary>Xem SQL</summary>
-
-```sql
--- Gói dịch vụ của tổ chức: giới hạn học sinh, ngày hết hạn và tính năng.
-CREATE EXTENSION IF NOT EXISTS btree_gist;   -- để hai kỳ hạn của một tổ chức không chồng nhau
-CREATE SCHEMA subscription;
-
-CREATE TABLE subscription.features (          -- chỉ migration được thêm; mỗi mã có một chỗ kiểm tra trong code
-  code text PRIMARY KEY,
-  description text NOT NULL
-);
-CREATE TABLE subscription.plans (             -- không sửa giới hạn của gói đã bán: thêm dòng mới, ngừng bán dòng cũ
-  id uuid PRIMARY KEY DEFAULT uuidv7(),
-  code text NOT NULL,
-  name text NOT NULL,
-  student_limit int CHECK (student_limit > 0),   -- NULL = không giới hạn
-  retired_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-CREATE UNIQUE INDEX plans_on_sale ON subscription.plans (code) WHERE retired_at IS NULL;
-CREATE TABLE subscription.plan_features (
-  plan_id uuid NOT NULL REFERENCES subscription.plans(id),
-  feature text NOT NULL REFERENCES subscription.features(code),
-  PRIMARY KEY (plan_id, feature)
-);
-
-CREATE TABLE subscription.periods (           -- tổ chức được dùng gói nào, từ lúc nào đến lúc nào
-  organization_id uuid NOT NULL REFERENCES identity.organizations(id),
-  id uuid NOT NULL DEFAULT uuidv7(),
-  plan_id uuid NOT NULL REFERENCES subscription.plans(id),
-  kind text NOT NULL CHECK (kind IN ('TRIAL','PAID','GRANT')),   -- GRANT = VietClass tặng hoặc gia hạn
-  starts_at timestamptz NOT NULL,
-  ends_at timestamptz NOT NULL,               -- 0 giờ ngày hôm sau của ngày dùng cuối, giờ Việt Nam
-  stopped_at timestamptz,                     -- dừng sớm khi đổi gói hoặc bật nhầm; bằng starts_at là hủy cả kỳ
-  trial_user_id uuid REFERENCES identity.users(id),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (organization_id, id),
-  CHECK (ends_at > starts_at),
-  CHECK (stopped_at >= starts_at AND stopped_at <= ends_at),
-  CHECK ((kind = 'TRIAL') = (trial_user_id IS NOT NULL)),
-  CONSTRAINT periods_apart EXCLUDE USING gist (
-    organization_id WITH =, tstzrange(starts_at, coalesce(stopped_at, ends_at)) WITH &&)
-);
-CREATE UNIQUE INDEX one_trial_per_user ON subscription.periods (trial_user_id) WHERE kind = 'TRIAL';
-CREATE UNIQUE INDEX one_trial_per_organization ON subscription.periods (organization_id) WHERE kind = 'TRIAL';
-
-CREATE TABLE subscription.usage (             -- số học sinh đang học, để nhân viên nội bộ tư vấn gói mà không mở dữ liệu
-  organization_id uuid PRIMARY KEY REFERENCES identity.organizations(id),
-  active_students int NOT NULL CHECK (active_students >= 0),
-  counted_at timestamptz NOT NULL DEFAULT now()
-);
-
-INSERT INTO subscription.features VALUES
-  ('staff_accounts', 'Mời nhân viên và giáo viên khác'),
-  ('parent_accounts', 'Mời phụ huynh xem lịch, điểm danh và học phí');
-INSERT INTO subscription.plans (code, name, student_limit) VALUES ('TRIAL', 'Dùng thử miễn phí', 300);
-INSERT INTO subscription.plan_features SELECT p.id, f.code FROM subscription.plans p, subscription.features f;
-
--- Tổ chức có từ trước nhận 3 tháng tính từ lúc nâng cấp. Migration chạy bằng chủ bảng, mà FORCE khiến
--- chủ bảng cũng bị lọc theo tổ chức, nên tạm tắt trong transaction này.
-ALTER TABLE identity.organizations NO FORCE ROW LEVEL SECURITY;
-ALTER TABLE identity.memberships NO FORCE ROW LEVEL SECURITY;
-ALTER TABLE learning.students NO FORCE ROW LEVEL SECURITY;
-WITH owners AS (
-  SELECT o.id, o.created_at, (SELECT m.user_id FROM identity.memberships m
-    WHERE m.organization_id = o.id AND m.role = 'OWNER' ORDER BY m.status = 'ACTIVE' DESC, m.id LIMIT 1) AS user_id
-  FROM identity.organizations o
-), first_of_user AS (SELECT DISTINCT ON (user_id) id, user_id FROM owners WHERE user_id IS NOT NULL ORDER BY user_id, created_at, id)
-INSERT INTO subscription.periods (organization_id, plan_id, kind, trial_user_id, starts_at, ends_at)
-SELECT o.id, p.id, CASE WHEN f.id IS NULL THEN 'GRANT' ELSE 'TRIAL' END, f.user_id, now(),
-  (((now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + interval '3 months') + interval '1 day') AT TIME ZONE 'Asia/Ho_Chi_Minh'
-FROM owners o CROSS JOIN subscription.plans p LEFT JOIN first_of_user f ON f.id = o.id;
-INSERT INTO subscription.usage (organization_id, active_students)
-SELECT o.id, count(s.id) FILTER (WHERE s.archived_at IS NULL)
-FROM identity.organizations o LEFT JOIN learning.students s ON s.organization_id = o.id GROUP BY o.id;
-ALTER TABLE identity.organizations FORCE ROW LEVEL SECURITY;
-ALTER TABLE identity.memberships FORCE ROW LEVEL SECURITY;
-ALTER TABLE learning.students FORCE ROW LEVEL SECURITY;
-
-ALTER TABLE subscription.periods ENABLE ROW LEVEL SECURITY;
-ALTER TABLE subscription.periods FORCE ROW LEVEL SECURITY;
-ALTER TABLE subscription.usage ENABLE ROW LEVEL SECURITY;
-ALTER TABLE subscription.usage FORCE ROW LEVEL SECURITY;
-GRANT USAGE ON SCHEMA subscription TO vietedu_app, vietedu_ops;
-GRANT SELECT ON subscription.features, subscription.plans, subscription.plan_features TO vietedu_app, vietedu_ops;
-
--- App của trung tâm chỉ tự tạo được kỳ dùng thử, không tự gia hạn hay bật gói trả tiền
-GRANT SELECT, INSERT (organization_id, plan_id, kind, trial_user_id, starts_at, ends_at) ON subscription.periods TO vietedu_app;
-CREATE POLICY org_read ON subscription.periods FOR SELECT TO vietedu_app USING (organization_id = platform.current_org());
-CREATE POLICY org_trial ON subscription.periods FOR INSERT TO vietedu_app WITH CHECK (
-  organization_id = platform.current_org() AND kind = 'TRIAL' AND trial_user_id = platform.current_user_id()
-  AND starts_at <= now() AND ends_at <= now() + interval '3 months 2 days'
-  AND plan_id IN (SELECT id FROM subscription.plans WHERE code = 'TRIAL'));
-GRANT SELECT, INSERT (organization_id, active_students, counted_at), UPDATE (active_students, counted_at)
-  ON subscription.usage TO vietedu_app;
-CREATE POLICY org_isolation ON subscription.usage TO vietedu_app
-  USING (organization_id = platform.current_org()) WITH CHECK (organization_id = platform.current_org());
-
--- Nhân viên nội bộ có subscription.manage: xem mọi trung tâm, bật kỳ mới, dừng kỳ cũ. Không tạo được kỳ dùng thử.
-GRANT SELECT, INSERT (organization_id, id, plan_id, kind, starts_at, ends_at), UPDATE (stopped_at) ON subscription.periods TO vietedu_ops;
-GRANT SELECT ON subscription.usage TO vietedu_ops;
-CREATE POLICY staff_read ON subscription.periods FOR SELECT TO vietedu_ops
-  USING (ops.has_permission(ops.current_staff(), 'subscription.manage'));
-CREATE POLICY staff_add ON subscription.periods FOR INSERT TO vietedu_ops
-  WITH CHECK (kind <> 'TRIAL' AND ops.has_permission(ops.current_staff(), 'subscription.manage'));
-CREATE POLICY staff_stop ON subscription.periods FOR UPDATE TO vietedu_ops
-  USING (stopped_at IS NULL AND ops.has_permission(ops.current_staff(), 'subscription.manage'))
-  WITH CHECK (stopped_at IS NOT NULL);
-CREATE POLICY staff_read ON subscription.usage FOR SELECT TO vietedu_ops
-  USING (ops.has_permission(ops.current_staff(), 'subscription.manage'));
-```
-
-</details>

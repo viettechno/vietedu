@@ -210,6 +210,25 @@ export interface paths {
         patch: operations["updateOrganization"];
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /** Gói dịch vụ đang dùng và các gói đang bán */
+        get: operations["getSubscription"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/staff": {
         parameters: {
             query?: never;
@@ -1569,7 +1588,59 @@ export interface components {
          */
         StaffRole: "ADMIN" | "ACCOUNTANT" | "RECEPTIONIST" | "TEACHER";
         /** @enum {string} */
-        Permission: "organization.manage" | "staff.manage" | "student.view_own" | "student.view" | "student.manage" | "class.view_own" | "class.view" | "class.manage" | "attendance.mark_own" | "attendance.view" | "attendance.mark" | "tuition.manage" | "payment.record" | "payment.confirm" | "payment.refund" | "expense.manage" | "finance.report";
+        Permission: "organization.manage" | "staff.manage" | "subscription.view" | "student.view_own" | "student.view" | "student.manage" | "class.view_own" | "class.view" | "class.manage" | "attendance.mark_own" | "attendance.view" | "attendance.mark" | "tuition.manage" | "payment.record" | "payment.confirm" | "payment.refund" | "expense.manage" | "finance.report";
+        /** @enum {string} */
+        PlanFeature: "staff_accounts" | "substitute_teachers" | "parent_accounts" | "owed_makeups" | "bulk_cancellation";
+        Plan: {
+            code: string;
+            name: string;
+            /** @description null là không giới hạn */
+            student_limit: number | null;
+            /**
+             * Format: int64
+             * @description VND
+             */
+            monthly_price: number;
+            features: components["schemas"]["PlanFeature"][];
+        };
+        PlanUse: {
+            plan: components["schemas"]["Plan"];
+            /**
+             * @description GRANT là được tặng hoặc gia hạn
+             * @enum {string}
+             */
+            kind: "TRIAL" | "PAID" | "GRANT";
+            /** Format: date */
+            first_day: string;
+            /**
+             * Format: date
+             * @description Ngày cuối còn dùng được
+             */
+            last_day: string;
+        };
+        Subscription: {
+            /**
+             * @description GRACE là đã hết hạn nhưng chưa bị giới hạn. EXPIRED gồm cả tổ chức chưa từng có gói
+             * @enum {string}
+             */
+            status: "ACTIVE" | "GRACE" | "EXPIRED";
+            /** @description Gói gần nhất, kể cả khi đã hết hạn */
+            current: components["schemas"]["PlanUse"] | null;
+            /**
+             * Format: date
+             * @description Ngày bắt đầu bị giới hạn nếu không có gói tiếp theo
+             */
+            limited_from: string | null;
+            /** @description Gói đã bật, chưa tới ngày bắt đầu */
+            next: components["schemas"]["PlanUse"] | null;
+            /** @description Các gói đang bán */
+            plans: components["schemas"]["Plan"][];
+            /** @description Tính năng chỉ có ở một số gói */
+            features: {
+                code: components["schemas"]["PlanFeature"];
+                name: string;
+            }[];
+        };
         RegisterRequest: {
             email: components["schemas"]["Email"];
             password: components["schemas"]["Password"];
@@ -3265,6 +3336,31 @@ export interface operations {
             403: components["responses"]["E403"];
             404: components["responses"]["E404"];
             409: components["responses"]["E409"];
+        };
+    };
+    getSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gói dịch vụ */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
         };
     };
     listStaff: {

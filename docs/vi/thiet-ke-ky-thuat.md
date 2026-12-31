@@ -91,6 +91,7 @@ Bản nháp có 43 bảng và đã chạy được trên PostgreSQL 19.0. Bộ k
 | identity | organizations, branches, users, memberships, role_permissions, auth_sessions | Ai được làm gì, ở tổ chức nào |
 | learning | students, guardians, guardian_links, consent_records, classes, enrollments, class_sessions, attendance_records | Lớp học và điểm danh |
 | finance | tuition_policy_versions, session_packages, session_ledger_entries, receivables, adjustments, tuition_statements, payments, payment_allocations, student_credit_entries, refunds | Phải thu, đã thu, số buổi và số dư |
+| subscription | features, plans, plan_features, periods | Gói dịch vụ của từng tổ chức, xem [Gói dịch vụ](goi-dich-vu.md) |
 | bankfeed | bank_transactions | Giao dịch tiền vào từ nhập tay, sao kê hoặc API |
 | platform | audit_logs, idempotency_keys, import_batches, reminder_logs | Nhật ký, chống gửi trùng, nhập file |
 
@@ -298,7 +299,7 @@ Khi xác nhận tiền, mọi bước dưới đây nằm trong một transactio
 - **Tính lương:** `session_teachers` lưu vai trò và số phút dạy.
 - **Dữ liệu lớn:** khóa chính bắt đầu bằng `organization_id`, nên có thể chia bảng hoặc chuyển một tổ chức lớn sang database riêng.
 
-Bảng chi phí và đồng bộ ngoại tuyến sẽ thêm sau bản dùng thử. Gói dịch vụ có thiết kế riêng ở [Gói dịch vụ](goi-dich-vu.md), chưa xây.
+Bảng chi phí và đồng bộ ngoại tuyến sẽ thêm sau bản dùng thử. Gói dịch vụ có thiết kế riêng ở [Gói dịch vụ](goi-dich-vu.md).
 
 ## 4. Hạ tầng, sao lưu và bảo mật
 
@@ -373,7 +374,7 @@ Một repo chung để đổi API, backend và web trong cùng một pull reques
 api/openapi.yaml        hợp đồng API
 api/ops.yaml            hợp đồng API của trang quản trị nội bộ
 backend/cmd/server      một file chạy, bật API, worker hoặc cả hai
-backend/internal/       identity, learning, finance, bankfeed, notify, ops, platform
+backend/internal/       identity, learning, finance, bankfeed, notify, ops, subscription, platform
 backend/migrations/     file SQL cho golang-migrate
 backend/testdata/       bộ ca mẫu học phí
 web/                    React với Vite

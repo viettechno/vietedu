@@ -21,6 +21,7 @@ type Permission string
 const (
 	OrganizationManage Permission = "organization.manage"
 	StaffManage        Permission = "staff.manage"
+	SubscriptionView   Permission = "subscription.view"
 	StudentViewOwn     Permission = "student.view_own"
 	StudentView        Permission = "student.view"
 	StudentManage      Permission = "student.manage"

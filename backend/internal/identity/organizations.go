@@ -63,6 +63,12 @@ func (s *Service) createOrganization(ctx context.Context, user User, request new
 			return fmt.Errorf("insert owner: %w", err)
 		}
 
+		if s.Plans != nil {
+			if err := s.Plans.StartTrial(ctx, tx, orgID, user.ID); err != nil {
+				return err
+			}
+		}
+
 		if err := audit.Record(ctx, tx, audit.Entry{
 			Action: "organization.create", EntityType: entityOrganization, EntityID: orgID,
 			After: newOrganization{Kind: request.Kind, Name: name},
