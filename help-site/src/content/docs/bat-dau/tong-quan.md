@@ -12,7 +12,7 @@ Làm theo thứ tự này thì học phí được tính đúng ngay từ tháng
 1. [Tạo tài khoản](/bat-dau/tai-khoan/) và [tạo trung tâm](/bat-dau/tao-noi-day/) của bạn.
 2. [Mời nhân viên](/bat-dau/nhan-vien/), nếu có người làm cùng.
 3. [Nhập học sinh từ Excel](/hoc-sinh/nhap-excel/), hoặc [thêm từng em](/hoc-sinh/them-hoc-sinh/).
-4. [Tạo lớp và lịch hằng tuần](/lop/tao-lop/).
+4. [Tạo lớp và lịch hằng tuần](/lop/tao-lop/), hoặc [nhập cả danh sách lớp từ Excel](/lop/nhap-excel/).
 5. [Thêm cách tính học phí](/hoc-phi/cach-tinh/), rồi [chọn cho từng lớp](/hoc-phi/hoc-phi-cua-lop/).
 6. [Thêm học sinh vào lớp](/lop/ghi-danh/).
 7. [Thêm tài khoản nhận học phí](/hoc-phi/tai-khoan-nhan-tien/) để tin nhắc phí có mã QR.

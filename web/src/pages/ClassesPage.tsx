@@ -18,9 +18,12 @@ export function ClassesPage() {
   return (
     <Page title="Lớp học">
       {canManage && (
-        <LinkButton to="them" className="w-full">
-          Tạo lớp
-        </LinkButton>
+        <div className="grid grid-cols-2 gap-3">
+          <LinkButton to="them">Tạo lớp</LinkButton>
+          <LinkButton to="nhap-excel" look="plain">
+            Nhập từ Excel
+          </LinkButton>
+        </div>
       )}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc">
         {[false, true].map((value) => (

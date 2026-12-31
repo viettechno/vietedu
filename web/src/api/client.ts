@@ -46,6 +46,8 @@ export type ImportColumn = Schemas['ImportColumn']
 export type ImportRow = Schemas['ImportRow']
 export type ImportPreview = Schemas['ImportPreview']
 export type ImportResult = Schemas['ImportResult']
+export type ClassImportColumn = Schemas['ClassImportColumn']
+export type ClassImportRow = Schemas['ClassImportRow']
 export type OpeningDebtList = Schemas['OpeningDebtList']
 export type OpeningDebt = OpeningDebtList['debts'][number]
 export type TuitionMethod = Schemas['TuitionMethod']
@@ -234,6 +236,12 @@ export const importStudents = (id: string, file: Blob, addDuplicates: number[]) 
     `${organization(id)}/student-imports${addDuplicates.length > 0 ? `?add_duplicates=${addDuplicates.join(',')}` : ''}`,
     file,
   )
+
+export const classImportTemplateUrl = '/v1/class-import-template'
+export const previewClassImport = async (id: string, file: Blob) =>
+  (await send<Schemas['ClassImportPreview']>('POST', `${organization(id)}/class-imports/preview`, file)).rows
+export const importClasses = (id: string, file: Blob) =>
+  send<ImportResult>('POST', `${organization(id)}/class-imports`, file)
 
 const classUrl = (id: string, classId: string) => `${organization(id)}/classes/${encodeURIComponent(classId)}`
 const sessionUrl = (id: string, sessionId: string) => `${organization(id)}/sessions/${encodeURIComponent(sessionId)}`

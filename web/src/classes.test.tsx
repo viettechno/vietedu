@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Class, ClassOptions, Enrollment, Session } from './api/client'
+import type { Class, ClassImportRow, ClassOptions, Enrollment, Session } from './api/client'
 import { describeEnrollment } from './lib/classes'
 import { addDays, mondayOf, showTime, weekdayOf } from './lib/dates'
 import { center, me, open, press, serve, type } from './test/app'
@@ -422,4 +422,72 @@ test('a class that a colleague just ended drops out of the holiday', async () =>
     { session_ids: ['b1', 'b3'], reason: 'Nghỉ Tết' },
     { session_ids: ['b1'], reason: 'Nghỉ Tết' },
   ])
+})
+
+const row: ClassImportRow = {
+  row: 2,
+  status: 'READY',
+  name: 'Toán 6A',
+  subject: 'Toán',
+  course: 'Toán 6',
+  teachers: [{ display_name: 'Cô Lan', role: 'MAIN' }],
+  unknown_teachers: ['Minh'],
+  schedule: 'T2 18h-19h30',
+  slots: [{ weekday: 1, start_time: '18:00', duration_minutes: 90 }],
+  from: '2026-12-01',
+  to: '',
+  errors: [],
+}
+
+test('classes in an Excel file are previewed as they were understood, then created', async () => {
+  const calls = serve({
+    ...signedIn,
+    [`POST ${api}/class-imports/preview`]: [
+      [
+        200,
+        {
+          rows: [
+            row,
+            { ...row, row: 3, name: 'Văn 7', status: 'DUPLICATE' },
+            {
+              ...row,
+              row: 4,
+              name: 'Lý 8',
+              status: 'ERROR',
+              schedule: 'T2-T6 18h',
+              slots: [],
+              errors: [{ column: 'schedule', code: 'invalid_schedule' }],
+            },
+          ],
+        },
+      ],
+    ],
+    [`POST ${api}/class-imports`]: [[201, { added: 1, duplicates_skipped: 1, errors_skipped: 1 }]],
+  })
+  open('/noi-day/c1/lop/nhap-excel')
+
+  fireEvent.change(await screen.findByLabelText('Chọn file Excel'), {
+    target: { files: [new File(['PK'], 'lop.xlsx')] },
+  })
+
+  expect(await screen.findByText(/lop.xlsx: 3 dòng/)).toBeInTheDocument()
+  expect(screen.getByText('Thứ Hai, 18:00–19:30')).toBeInTheDocument()
+  expect(screen.getByText('Từ 01/12/2026')).toBeInTheDocument()
+  expect(screen.getByText(/Lịch học “T2-T6 18h”: Chưa đọc được/)).toBeInTheDocument()
+  expect(screen.getByText('Văn 7')).toBeInTheDocument()
+  expect(screen.getByText(/nhân viên nào: Minh\. Bạn có thể mời/)).toBeInTheDocument()
+
+  press('Nhập 1 lớp')
+  expect(await screen.findByRole('heading', { name: 'Đã tạo 1 lớp' })).toBeInTheDocument()
+  expect(calls.at(-1)?.body).toBe(calls.at(-2)?.body)
+})
+
+test('a class file without a needed column names it', async () => {
+  serve({
+    ...signedIn,
+    [`POST ${api}/class-imports/preview`]: [[400, { code: 'missing_columns', field: 'subject' }]],
+  })
+  open('/noi-day/c1/lop/nhap-excel')
+  fireEvent.change(await screen.findByLabelText('Chọn file Excel'), { target: { files: [new File(['PK'], 'a.xlsx')] } })
+  expect(await screen.findByText(/Cột cần sửa: Môn/)).toBeInTheDocument()
 })

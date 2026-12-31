@@ -83,13 +83,17 @@ type importResult struct {
 }
 
 func (s *Service) handleImportTemplate(w http.ResponseWriter, _ *http.Request) error {
+	return sendTemplate(w, studentList, "mau-nhap-hoc-sinh.xlsx")
+}
+
+func sendTemplate(w http.ResponseWriter, list *importList, name string) error {
 	var file bytes.Buffer
-	if err := writeTemplate(&file); err != nil {
+	if err := list.writeTemplate(&file); err != nil {
 		return err
 	}
 
 	w.Header().Set("Content-Type", xlsxType)
-	w.Header().Set("Content-Disposition", `attachment; filename="mau-nhap-hoc-sinh.xlsx"`)
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
 	_, _ = w.Write(file.Bytes())
 
 	return nil
@@ -102,38 +106,7 @@ type upload struct {
 }
 
 func (s *Service) readUpload(w http.ResponseWriter, r *http.Request) (upload, error) {
-	// Before reading anything: only members who may import can make the server
-	// work on a file. The import itself checks again, in its own transaction.
-	if err := s.inOrg(r, identity.StudentManage, func(pgx.Tx, identity.Member) error { return nil }); err != nil {
-		return upload{}, err
-	}
-
-	if !s.uploads.Allow(identity.CurrentUser(r.Context()).ID.String()) {
-		return upload{}, httpapi.ErrTooManyAttempts
-	}
-
-	deadline, control := time.Now().Add(importTimeout), http.NewResponseController(w)
-	if err := errors.Join(control.SetReadDeadline(deadline), control.SetWriteDeadline(deadline)); err != nil {
-		return upload{}, fmt.Errorf("extend deadline: %w", err)
-	}
-
-	content, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxFile))
-	if err != nil {
-		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			return upload{}, errFileTooLarge
-		}
-
-		return upload{}, httpapi.ErrInvalidRequest
-	}
-
-	select {
-	case s.reading <- struct{}{}:
-		defer func() { <-s.reading }()
-	case <-r.Context().Done():
-		return upload{}, r.Context().Err()
-	}
-
-	sheet, err := readSheet(r.Context(), bytes.NewReader(content))
+	content, sheet, err := s.readList(w, r, identity.StudentManage, studentList)
 	if err != nil {
 		return upload{}, err
 	}
@@ -146,6 +119,47 @@ func (s *Service) readUpload(w http.ResponseWriter, r *http.Request) (upload, er
 	}
 
 	return read, nil
+}
+
+// readList reads the list in the uploaded file, for members with permission.
+func (s *Service) readList(w http.ResponseWriter, r *http.Request, permission identity.Permission, list *importList) ([]byte, []sheetRow, error) {
+	// Before reading anything: only members who may import can make the server
+	// work on a file. The import itself checks again, in its own transaction.
+	if err := s.inOrg(r, permission, func(pgx.Tx, identity.Member) error { return nil }); err != nil {
+		return nil, nil, err
+	}
+
+	if !s.uploads.Allow(identity.CurrentUser(r.Context()).ID.String()) {
+		return nil, nil, httpapi.ErrTooManyAttempts
+	}
+
+	deadline, control := time.Now().Add(importTimeout), http.NewResponseController(w)
+	if err := errors.Join(control.SetReadDeadline(deadline), control.SetWriteDeadline(deadline)); err != nil {
+		return nil, nil, fmt.Errorf("extend deadline: %w", err)
+	}
+
+	content, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxFile))
+	if err != nil {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			return nil, nil, errFileTooLarge
+		}
+
+		return nil, nil, httpapi.ErrInvalidRequest
+	}
+
+	select {
+	case s.reading <- struct{}{}:
+		defer func() { <-s.reading }()
+	case <-r.Context().Done():
+		return nil, nil, r.Context().Err()
+	}
+
+	rows, err := list.read(r.Context(), bytes.NewReader(content))
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return content, rows, nil
 }
 
 // checkRow checks what a row says by itself, and collects every error in it.
