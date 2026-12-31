@@ -121,6 +121,27 @@ func export(ctx context.Context, tx pgx.Tx, book *spreadsheet.Book, orgID uuid.U
 				(SELECT coalesce(sum(l.delta), 0)::bigint FROM finance.session_ledger_entries l
 					WHERE l.organization_id = g.organization_id AND l.package_id = g.id), g.expires_on
 			FROM finance.session_packages g WHERE g.organization_id = $1 ORDER BY g.enrollment_id, g.seq`},
+		// Sessions had beyond every package, and those kept for a student who left a course.
+		{spreadsheet.Sheet{Name: "Buổi nợ và bảo lưu", Columns: []spreadsheet.Column{
+			code, name, class, {Title: "Học vượt gói (buổi)", Width: 20}, {Title: "Đang bảo lưu (buổi)", Width: 20},
+		}}, `SELECT enrollment_id::text AS code, enrollment_id::text AS name, enrollment_id::text AS class, sum(over)::bigint, sum(reserved)::bigint
+			FROM (
+				SELECT enrollment_id, -delta AS over, 0 AS reserved FROM finance.session_ledger_entries
+				WHERE organization_id = $1 AND package_id IS NULL
+				UNION ALL
+				SELECT enrollment_id, 0, delta FROM finance.course_reserve_entries WHERE organization_id = $1) b
+			GROUP BY enrollment_id HAVING sum(over) <> 0 OR sum(reserved) <> 0 ORDER BY enrollment_id`},
+		{spreadsheet.Sheet{Name: "Số dư", Columns: []spreadsheet.Column{
+			{Title: "Ngày", Width: 12},
+			code, name,
+			{Title: "Tăng hoặc giảm (đ)", Width: 18},
+			{Title: "Nội dung", Width: 26, Names: map[string]string{
+				"OPENING": "Số dư cũ", "OVERPAYMENT": "Đóng dư", "PACKAGE_LEFTOVER": "Buổi chưa học", "ADJUSTMENT": "Giảm khoản đã đóng",
+				"APPLIED": "Trừ vào học phí", "REFUND": "Hoàn tiền", "REVERSE": "Hủy dòng trước",
+			}},
+			{Title: "Lý do", Width: 40},
+		}}, `SELECT (created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date, student_id::text AS code, student_id::text AS name, delta, kind, reason
+			FROM finance.student_credit_entries WHERE organization_id = $1 ORDER BY created_at, id`},
 		{spreadsheet.Sheet{Name: "Tiền đã nhận", Columns: []spreadsheet.Column{
 			{Title: "Ngày nhận", Width: 12},
 			code, name,
