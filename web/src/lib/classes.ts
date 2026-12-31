@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   getClass,
   type Class,
+  type ClassImportColumn,
   type EnrollmentPeriod,
   type SessionTime,
   type Slot,
@@ -12,6 +13,17 @@ import { useOrganization } from './organization'
 import { showDate, today } from './students'
 
 export const teacherRoleNames: Record<TeacherInput['role'], string> = { MAIN: 'Dạy chính', ASSISTANT: 'Trợ giảng' }
+
+export const classColumnNames: Record<ClassImportColumn, string> = {
+  name: 'Tên lớp',
+  subject: 'Môn',
+  course: 'Khóa',
+  teachers: 'Giáo viên',
+  assistants: 'Trợ giảng',
+  schedule: 'Lịch học',
+  from: 'Học từ ngày',
+  to: 'Đến ngày',
+}
 
 export const showSlot = ({ weekday, start_time, duration_minutes }: Slot) =>
   `${weekdayNames[weekday - 1]}, ${showTime(start_time, duration_minutes)}`

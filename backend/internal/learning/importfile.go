@@ -51,6 +51,17 @@ var (
 	errTooManyRows    = &httpapi.Error{Status: http.StatusBadRequest, Code: "too_many_rows"}
 )
 
+// importList is a kind of list that can be imported.
+type importList struct {
+	sheet   string // its sheet in the template
+	key     string // the column without which a sheet is no such list
+	columns []importColumn
+	oneOf   []string // the file must have one of these columns
+	maxRows int
+
+	names map[string]*importColumn
+}
+
 // importColumn is a column of the template. Titles are matched without case and
 // accents, wherever the column stands.
 type importColumn struct {
@@ -64,7 +75,11 @@ type importColumn struct {
 	example  string
 }
 
-var importColumns = []importColumn{
+var studentList = newImportList(importList{
+	sheet: sheetStudents, key: fieldFullName, columns: studentColumns, oneOf: []string{fieldPhone, fieldEmail}, maxRows: maxImportRows,
+})
+
+var studentColumns = []importColumn{
 	{
 		field: fieldFullName, title: "Họ và tên học sinh", required: true, width: 28,
 		aliases: []string{"ho ten hoc sinh", "ten hoc sinh", "hoc sinh", "ho va ten", "ho ten"},
@@ -128,31 +143,31 @@ var (
 	headerPerson = regexp.MustCompile(`\([^)]*\b(hoc sinh|hs|con|em|be|phu huynh|ph|me|bo|ba|cha)\b[^)]*\)`)
 )
 
-func columnOf(header string) *importColumn {
+func (l *importList) columnOf(header string) *importColumn {
 	key := textinput.Key(header)
-	if column := columnNamed(key); column != nil || headerPerson.MatchString(key) {
+	if column := l.columnNamed(key); column != nil || headerPerson.MatchString(key) {
 		return column
 	}
 
-	return columnNamed(headerNote.ReplaceAllString(key, " "))
+	return l.columnNamed(headerNote.ReplaceAllString(key, " "))
 }
 
-func columnNamed(key string) *importColumn {
-	return columnsByName[strings.Join(strings.Fields(headerMarks.ReplaceAllString(key, " ")), " ")]
+func (l *importList) columnNamed(key string) *importColumn {
+	return l.names[strings.Join(strings.Fields(headerMarks.ReplaceAllString(key, " ")), " ")]
 }
 
-var columnsByName = func() map[string]*importColumn {
-	names := map[string]*importColumn{}
+func newImportList(list importList) *importList {
+	list.names = map[string]*importColumn{}
 
-	for i, column := range importColumns {
-		names[textinput.Key(column.title)] = &importColumns[i]
+	for i, column := range list.columns {
+		list.names[textinput.Key(column.title)] = &list.columns[i]
 		for _, alias := range column.aliases {
-			names[alias] = &importColumns[i]
+			list.names[alias] = &list.columns[i]
 		}
 	}
 
-	return names
-}()
+	return &list
+}
 
 // sheetRow is one filled row: its number in Excel and its text by field.
 type sheetRow struct {
@@ -160,8 +175,8 @@ type sheetRow struct {
 	cells  map[string]string
 }
 
-// readSheet reads the first sheet that has the template's columns.
-func readSheet(ctx context.Context, file io.Reader) (rows []sheetRow, err error) {
+// read returns the rows of the sheet that has the template's columns.
+func (l *importList) read(ctx context.Context, file io.Reader) (rows []sheetRow, err error) {
 	// The file comes from outside, and a parser of this size may have gaps.
 	defer func() {
 		if recover() != nil {
@@ -186,16 +201,16 @@ func readSheet(ctx context.Context, file io.Reader) (rows []sheetRow, err error)
 		dates1904 = *props.Date1904
 	}
 
-	return findList(ctx, book, dates1904)
+	return l.find(ctx, book, dates1904)
 }
 
-// findList returns the rows of the only sheet that lists students. Several such
+// find returns the rows of the only sheet with such a list. Several such
 // sheets, one per class for example, are refused: reading only the first would
 // drop the others without anyone noticing.
-func findList(ctx context.Context, book *excelize.File, dates1904 bool) ([]sheetRow, error) {
+func (l *importList) find(ctx context.Context, book *excelize.File, dates1904 bool) ([]sheetRow, error) {
 	var (
 		list    []sheetRow
-		failure error = errMissingColumns.On(fieldFullName)
+		failure error = errMissingColumns.On(l.key)
 		found   bool
 	)
 
@@ -205,15 +220,15 @@ func findList(ctx context.Context, book *excelize.File, dates1904 bool) ([]sheet
 	}
 
 	for _, sheet := range sheets {
-		rows, err := readRows(ctx, book, sheet, dates1904)
+		rows, err := l.readRows(ctx, book, sheet, dates1904)
 
 		refusal, refused := errors.AsType[*httpapi.Error](err)
 		if refused && refusal.Code != errMissingColumns.Code {
 			return nil, err
 		}
 
-		if refused && refusal.Field == fieldFullName {
-			continue // Not a list of students.
+		if refused && refusal.Field == l.key {
+			continue // Not such a list.
 		}
 
 		if len(list) > 0 && len(rows) > 0 {
@@ -229,10 +244,10 @@ func findList(ctx context.Context, book *excelize.File, dates1904 bool) ([]sheet
 }
 
 // readRows returns the rows under the header, also if a column is missing.
-func readRows(ctx context.Context, book *excelize.File, sheet string, dates1904 bool) ([]sheetRow, error) {
+func (l *importList) readRows(ctx context.Context, book *excelize.File, sheet string, dates1904 bool) ([]sheetRow, error) {
 	cursor, err := book.Rows(sheet)
 	if err != nil {
-		return nil, errMissingColumns.On(fieldFullName) // A chart sheet, for example.
+		return nil, errMissingColumns.On(l.key) // A chart sheet, for example.
 	}
 
 	defer func() { _ = cursor.Close() }()
@@ -253,7 +268,7 @@ func readRows(ctx context.Context, book *excelize.File, sheet string, dates1904 
 		}
 
 		if columns == nil {
-			if columns, err = findHeader(cells); err != nil {
+			if columns, err = l.findHeader(cells); err != nil {
 				return nil, err
 			}
 
@@ -269,7 +284,7 @@ func readRows(ctx context.Context, book *excelize.File, sheet string, dates1904 
 			continue
 		}
 
-		if len(rows) == maxImportRows {
+		if len(rows) == l.maxRows {
 			return nil, errTooManyRows
 		}
 
@@ -281,7 +296,7 @@ func readRows(ctx context.Context, book *excelize.File, sheet string, dates1904 
 		return nil, errUnreadableFile
 	}
 
-	return rows, missingColumn(columns)
+	return rows, l.missingColumn(columns)
 }
 
 // restoreCode turns a code that is stored as a number into what Excel shows: 1
@@ -332,7 +347,7 @@ func cut(text string) string {
 
 // findHeader returns the column of each cell, or nil if this is not the header.
 // Two columns with one meaning are refused, because one of them would be lost.
-func findHeader(cells []string) ([]*importColumn, error) {
+func (l *importList) findHeader(cells []string) ([]*importColumn, error) {
 	columns, seen, repeated := make([]*importColumn, len(cells)), map[string]bool{}, ""
 
 	for i, cell := range cells[:min(len(cells), maxColumns)] {
@@ -340,7 +355,7 @@ func findHeader(cells []string) ([]*importColumn, error) {
 			continue
 		}
 
-		if column := columnOf(cell); column != nil {
+		if column := l.columnOf(cell); column != nil {
 			if seen[column.field] {
 				repeated = column.field
 			}
@@ -350,7 +365,7 @@ func findHeader(cells []string) ([]*importColumn, error) {
 	}
 
 	// Lines above the table can hold some of the names: "Địa chỉ", "Điện thoại".
-	if len(seen) < 2 || !seen[fieldFullName] {
+	if len(seen) < 2 || !seen[l.key] {
 		return nil, nil
 	}
 
@@ -361,7 +376,7 @@ func findHeader(cells []string) ([]*importColumn, error) {
 	return columns, nil
 }
 
-func missingColumn(columns []*importColumn) error {
+func (l *importList) missingColumn(columns []*importColumn) error {
 	has := func(field string) bool {
 		for _, column := range columns {
 			if column != nil && column.field == field {
@@ -372,32 +387,49 @@ func missingColumn(columns []*importColumn) error {
 		return false
 	}
 
-	for _, column := range importColumns {
+	for _, column := range l.columns {
 		if column.required && !has(column.field) {
 			return errMissingColumns.On(column.field)
 		}
 	}
 
-	if !has(fieldPhone) && !has(fieldEmail) {
-		return errMissingColumns.On(fieldPhone)
+	if len(l.oneOf) > 0 && !slices.ContainsFunc(l.oneOf, has) {
+		return errMissingColumns.On(l.oneOf[0])
 	}
 
 	return nil
 }
 
 var (
-	digits   = regexp.MustCompile(`^[0-9]+$`)
-	lostZero = regexp.MustCompile(`^([1-9][0-9]{8}|2[0-9]{9})$`) // 10 digits for a landline
+	digits      = regexp.MustCompile(`^[0-9]+$`)
+	lostZero    = regexp.MustCompile(`^([1-9][0-9]{8}|2[0-9]{9})$`) // 10 digits for a landline
+	longDecimal = regexp.MustCompile(`^[0-9]{1,4}\.[0-9]{12,20}$`)
 	// How some programs write a number as long as a phone number.
 	exponent = regexp.MustCompile(`^[1-9](\.[0-9]{1,12})?[Ee]\+?(8|9|1[0-2])$`)
 	textDate = regexp.MustCompile(`^([0-9]{1,2})[/.-]([0-9]{1,2})[/.-]([0-9]{4})$`)
 )
 
+func isDate(field string) bool {
+	return slices.Contains([]string{fieldBirthDate, fieldConsentDate, fieldFrom, fieldTo}, field)
+}
+
+// shownDecimal returns a number as Excel shows it, with 15 digits: the class 8.1
+// can be stored as 8.0999999999999996.
+func shownDecimal(text string) string {
+	if longDecimal.MatchString(text) {
+		if number, err := strconv.ParseFloat(text, 64); err == nil {
+			return strconv.FormatFloat(number, 'g', 15, 64)
+		}
+	}
+
+	return text
+}
+
 // cellText undoes what Excel does to what people type: dates become day
 // counts, and phone numbers lose their first zero.
 func cellText(field, text string, dates1904 bool) string {
-	switch field {
-	case fieldPhone:
+	switch {
+	case field == fieldPhone:
 		if exponent.MatchString(text) {
 			if number, err := strconv.ParseFloat(text, 64); err == nil {
 				text = strconv.FormatFloat(number, 'f', 0, 64)
@@ -407,7 +439,9 @@ func cellText(field, text string, dates1904 bool) string {
 		if lostZero.MatchString(text) {
 			text = "0" + text
 		}
-	case fieldBirthDate, fieldConsentDate:
+	case field == fieldName || field == fieldCourse:
+		return shownDecimal(text)
+	case isDate(field):
 		if days, err := strconv.ParseFloat(text, 64); err == nil && days >= firstDay {
 			if date, err := excelize.ExcelDateToTime(days, dates1904); err == nil {
 				return date.Format(time.DateOnly)
@@ -445,13 +479,13 @@ var (
 	}
 )
 
-// writeTemplate makes the file people fill in. It comes from importColumns, so
-// what it offers is what readSheet understands.
-func writeTemplate(w io.Writer) error {
+// writeTemplate makes the file people fill in. It comes from the same columns as
+// read, so what it offers is what read understands.
+func (l *importList) writeTemplate(w io.Writer) error {
 	book := excelize.NewFile()
 	defer func() { _ = book.Close() }()
 
-	if err := book.SetSheetName("Sheet1", sheetStudents); err != nil {
+	if err := book.SetSheetName("Sheet1", l.sheet); err != nil {
 		return fmt.Errorf("make template: %w", err)
 	}
 
@@ -480,10 +514,10 @@ func writeTemplate(w io.Writer) error {
 		book.SetColWidth(sheetGuide, "A", "A", 26),
 		book.SetColWidth(sheetGuide, "B", "B", 70),
 		book.SetColWidth(sheetGuide, "C", "C", 24),
-		book.SetPanes(sheetStudents, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"}),
+		book.SetPanes(l.sheet, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"}),
 	}
 
-	for i, column := range importColumns {
+	for i, column := range l.columns {
 		letter, err := excelize.ColumnNumberToName(i + 1)
 		errs = append(errs, err)
 
@@ -492,23 +526,23 @@ func writeTemplate(w io.Writer) error {
 			title += " *"
 		}
 
-		if column.field == fieldBirthDate || column.field == fieldConsentDate {
+		if isDate(column.field) {
 			style = date
 		}
 
 		guideRow := strconv.Itoa(i + 2)
 		errs = append(errs,
-			book.SetCellStr(sheetStudents, letter+"1", title),
-			book.SetColStyle(sheetStudents, letter, style),
-			book.SetCellStyle(sheetStudents, letter+"1", letter+"1", header),
-			book.SetColWidth(sheetStudents, letter, letter, column.width),
+			book.SetCellStr(l.sheet, letter+"1", title),
+			book.SetColStyle(l.sheet, letter, style),
+			book.SetCellStyle(l.sheet, letter+"1", letter+"1", header),
+			book.SetColWidth(l.sheet, letter, letter, column.width),
 			book.SetSheetRow(sheetGuide, "A"+guideRow, &[]string{column.title, column.guide, column.example}),
 			book.SetCellStyle(sheetGuide, "A"+guideRow, "C"+guideRow, wrapped))
 
 		if column.choices != nil {
 			list := excelize.NewDataValidation(true)
-			list.SetSqref(fmt.Sprintf("%s2:%s%d", letter, letter, maxImportRows+1))
-			errs = append(errs, list.SetDropList(column.choices), book.AddDataValidation(sheetStudents, list))
+			list.SetSqref(fmt.Sprintf("%s2:%s%d", letter, letter, l.maxRows+1))
+			errs = append(errs, list.SetDropList(column.choices), book.AddDataValidation(l.sheet, list))
 		}
 	}
 

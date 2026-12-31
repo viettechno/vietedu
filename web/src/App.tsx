@@ -24,6 +24,7 @@ import { PoliciesPage } from './pages/PoliciesPage'
 import { ReminderPage } from './pages/ReminderPage'
 import { SubscriptionPage } from './pages/SubscriptionPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { ImportClassesPage } from './pages/ImportClassesPage'
 import { ImportStudentsPage } from './pages/ImportStudentsPage'
 import { LoginPage, RegisterPage } from './pages/SignInPages'
 import { StaffPage } from './pages/StaffPage'
@@ -66,6 +67,7 @@ export function App() {
               <Route path="hoc-sinh/:studentId" element={<StudentPage />} />
               <Route path="lop" element={<ClassesPage />} />
               <Route path="lop/them" element={<NewClassPage />} />
+              <Route path="lop/nhap-excel" element={<ImportClassesPage />} />
               <Route path="lop/:classId" element={<ClassPage />} />
               <Route path="lop/:classId/ghi-danh" element={<EnrollPage />} />
               <Route path="lich" element={<CalendarPage />} />

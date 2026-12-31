@@ -39,4 +39,4 @@ Chỉ ghi Có khi phụ huynh thật sự đã trả lời theo [mẫu xin đồ
 - File phải là `.xlsx`, không đặt mật khẩu, tối đa 2 MB và 1000 học sinh.
 - Chỉ một sheet chứa danh sách học sinh. Mỗi lớp một sheet thì hãy tách thành từng file.
 - Đúng một file đã nhập thì không nhập lại được.
-- File này chỉ tạo hồ sơ học sinh. Lớp học và học phí làm sau, trong phần mềm.
+- File này chỉ tạo hồ sơ học sinh. Danh sách lớp có [file riêng](/lop/nhap-excel/), còn học phí làm sau, trong phần mềm.

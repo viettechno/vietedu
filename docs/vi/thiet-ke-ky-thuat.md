@@ -180,7 +180,7 @@ Schema của phần này nằm ở migration 2 và 11.
 - **Từ chối hoặc rút đồng ý** (CON-04, Akagi chốt ngày 24/12/2026): hệ thống ngừng tạo điểm danh và phiếu học phí mới cho em đó. Khoản và phiếu đã phát hành vẫn còn và vẫn điều chỉnh được. Code đọc câu trả lời gần nhất qua `consentOf`; cột `processing_stopped_at` không dùng.
 - **Nhập Excel** gồm hai lần gửi cùng một file: xem trước, rồi nhập. Server không giữ file hay nội dung xem trước, nên không có bản sao dữ liệu cá nhân bị bỏ quên. Lần nhập đọc và kiểm tra lại từ đầu, bỏ qua dòng lỗi và dòng có thể trùng mà người dùng không chọn. Sau khi nhập chỉ lưu dạng băm của file và dòng nào thành học sinh nào.
 - **Giới hạn file:** `.xlsx`, 2 MB, 1000 học sinh, 16 MB sau khi giải nén. Hai file được đọc cùng lúc.
-- **Chưa có:** xuất và xóa hoặc ẩn danh hồ sơ một học sinh (PRD mục 9.2); nhập lớp và số buổi đầu kỳ.
+- **Chưa có:** xuất và xóa hoặc ẩn danh hồ sơ một học sinh (PRD mục 9.2).
 
 ### Lớp, lịch học và ghi danh
 
@@ -199,7 +199,12 @@ Schema của phần này nằm ở migration 2 và 11.
 - **Kết thúc lớp** không mở lại được: ghi danh thành COMPLETED, ghi danh chờ duyệt bị từ chối, các buổi sau ngày cuối bị bỏ.
 - **Học sinh còn ở trong lớp** (kể cả đã báo nghỉ nhưng ngày học cuối còn ở phía trước) thì chưa chuyển sang “đã ngừng” được, phải cho nghỉ lớp trước.
 - **Đồng ý của phụ huynh** chỉ hiện nhãn cảnh báo trong lớp, không chặn ghi danh. Từ chối hoặc rút đồng ý thì ngừng điểm danh mới (CON-04).
-- **Chưa có:** nhập lớp từ Excel, màn hình đặt mặc định chờ duyệt cho cả tổ chức.
+- **Nhập lớp từ Excel** (`/class-imports`, cần `class.manage`): mỗi dòng một lớp, bắt buộc tên lớp và môn. Xem trước rồi nhập như nhập học sinh, dùng chung phần đọc file (`importList`), không có bảng mới. Mỗi file tối đa 200 lớp.
+  - Trùng tên với lớp đang mở thì bỏ qua. Vì vậy không cần nhớ file nào đã nhập: chọn lại đúng file cũ, ví dụ sau khi giáo viên đã nhận lời mời, chỉ tạo thêm lớp chưa có. Hai dòng cùng tên thì dòng sau là lỗi, không tự gộp lịch.
+  - Ô **Lịch học** là chữ tự do như `T2, T4 18:00-19:30; T7 8h-9h30` hoặc `2-4-6 18h-19h30` (`readSchedule`). Chỗ nào không hiểu chắc chắn thì báo lỗi thay vì đoán: `T2-T6` có thể là hai buổi hoặc năm buổi nên bị từ chối. Màn hình xem trước hiện lại từng buổi đã đọc được.
+  - Có lịch thì phải có ngày bắt đầu, giới hạn như ở form tạo lớp: trong vòng một năm.
+  - Giáo viên tìm theo tên nhân viên đang làm, ưu tiên tên viết giống hẳn, rồi mới bỏ chữ cô, thầy ở đầu; "thầy Minh" không khớp "Cô Minh". Khác dấu chỉ khớp khi một bên gõ không dấu. Không tìm thấy hoặc có nhiều người trùng tên thì lớp vẫn được tạo, để trống người đó và báo ở phần xem trước. Giáo viên tự do thì luôn là chính họ.
+- **Chưa có:** nhập ghi danh và cách tính học phí của lớp từ Excel, màn hình đặt mặc định chờ duyệt cho cả tổ chức.
 
 ### Điểm danh
 

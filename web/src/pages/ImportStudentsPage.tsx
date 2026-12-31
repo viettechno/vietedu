@@ -15,6 +15,7 @@ import { codeMessage } from '../api/messages'
 import { useOrganization } from '../lib/organization'
 import { columnNames, showDate } from '../lib/students'
 import { Button, ErrorNote, LinkButton, More, Notice, Page, TextLink } from '../ui'
+import { FilePicker } from '../ui/FilePicker'
 
 export function ImportStudentsPage() {
   const { organization_id: id } = useOrganization()
@@ -69,21 +70,7 @@ export function ImportStudentsPage() {
         </li>
         <li>Chọn file để xem trước. Chưa có gì được lưu ở bước này.</li>
       </ol>
-      <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg bg-brand px-4 font-medium text-white focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-teal-600 hover:bg-brand-dark">
-        {read.isPending ? 'Đang đọc file…' : 'Chọn file Excel'}
-        <input
-          type="file"
-          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          className="sr-only"
-          disabled={read.isPending}
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            // So that choosing the same file again, once corrected, counts as a change.
-            event.target.value = ''
-            if (file) read.mutate(file)
-          }}
-        />
-      </label>
+      <FilePicker busy={read.isPending} pick={(file) => read.mutate(file)} />
       <ErrorNote error={read.error} />
       {column && <p>Cột cần sửa: {column}. Hãy đặt tên cột giống file mẫu.</p>}
       <TextLink to={`/noi-day/${id}/hoc-sinh`}>Quay lại danh sách</TextLink>
