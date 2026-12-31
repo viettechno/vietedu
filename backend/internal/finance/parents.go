@@ -99,7 +99,7 @@ func (s *Service) handleGetChild(w http.ResponseWriter, r *http.Request) error {
 func (s *Service) readChild(ctx context.Context, tx pgx.Tx, orgID, studentID uuid.UUID) (childTuition, error) {
 	view := childTuition{Statements: []childStatement{}, Packages: []childPackage{}, Payments: []childPayment{}}
 
-	standings, err := s.readStandings(ctx, tx, orgID, &studentID)
+	standings, err := s.readStandings(ctx, tx, orgID, []uuid.UUID{studentID})
 	if err != nil {
 		return view, err
 	}

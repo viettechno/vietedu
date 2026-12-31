@@ -24,6 +24,15 @@ export function MoneyField({
   )
 }
 
+/** Tuition that is overdue, with the amount for those who may see it. */
+export function OverdueBadge({ children }: { children?: string }) {
+  return (
+    <span className="inline-block rounded-full bg-red-100 px-2.5 py-0.5 text-sm font-medium text-red-900">
+      Quá hạn học phí{children && ` ${children}`}
+    </span>
+  )
+}
+
 /** The name of a student, leading to their tuition or what they paid. */
 export function StudentLine({
   student,

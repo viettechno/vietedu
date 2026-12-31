@@ -2627,7 +2627,7 @@ components:
       description: ABSENT là vắng không phép, EXCUSED là vắng có phép. NOT_MARKED không có nghĩa là vắng
     Attendance:
       type: object
-      required: [student_id, code, full_name, consent, status, version, markable, marked_by, missed, makeup, makeup_for]
+      required: [student_id, code, full_name, consent, status, version, markable, marked_by, missed, makeup, makeup_for, overdue, overdue_amount]
       properties:
         student_id: { type: string, format: uuid }
         code: { type: string }
@@ -2644,6 +2644,14 @@ components:
         makeup_for:
           description: Em không thuộc lớp này mà đến học bù cho buổi nêu ở đây
           oneOf: [{ $ref: "#/components/schemas/MissedLesson" }, { type: "null" }]
+        overdue:
+          type: boolean
+          description: |
+            Em có học phí quá hạn, tính cả lớp khác. Chỉ để nhắc, không chặn điểm danh. false khi số dư và tiền chờ xác nhận
+            đủ trả phần quá hạn, hoặc khi buổi đã hủy
+        overdue_amount:
+          type: [integer, "null"]
+          description: Số tiền quá hạn. null khi không quá hạn, hoặc người xem không có quyền payment.record
     MissedLesson:
       type: object
       required: [session_id, class_name, date]

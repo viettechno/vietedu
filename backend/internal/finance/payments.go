@@ -557,7 +557,7 @@ func (s *Service) readStudentPayments(ctx context.Context, tx pgx.Tx, member ide
 		return view, httpapi.ErrNotFound
 	}
 
-	standings, err := s.readStandings(ctx, tx, member.OrganizationID, &id)
+	standings, err := s.readStandings(ctx, tx, member.OrganizationID, []uuid.UUID{id})
 	if err != nil {
 		return view, err
 	}
@@ -615,7 +615,7 @@ func (s *Service) handleUseCredit(w http.ResponseWriter, r *http.Request) error 
 				return studentPayments{}, err
 			}
 
-			standings, err := s.readStandings(ctx, tx, member.OrganizationID, &id)
+			standings, err := s.readStandings(ctx, tx, member.OrganizationID, []uuid.UUID{id})
 			if err != nil {
 				return studentPayments{}, err
 			}

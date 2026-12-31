@@ -13,6 +13,7 @@ description: Chủ, quản trị, kế toán, lễ tân và giáo viên làm đ�
 | Tạo lớp, đổi lịch                     | Có  | Có              | Chỉ xem | Có     | Chỉ xem lớp mình dạy |
 | Điểm danh, xếp học bù                 | Có  | Có              | Chỉ xem | Có     | Lớp mình dạy         |
 | Cách tính, chốt học phí, công nợ      | Có  | Có              | Có      | Không  | Không                |
+| Thấy em quá hạn khi điểm danh         | Có  | Có              | Có      | Có     | Không thấy số tiền   |
 | Nhắc phí, ghi tiền đã nhận            | Có  | Có              | Có      | Có     | Không                |
 | Xác nhận tiền đã về                   | Có  | Không           | Có      | Không  | Không                |
 | Hoàn tiền cho phụ huynh               | Có  | Không           | Có      | Không  | Không                |

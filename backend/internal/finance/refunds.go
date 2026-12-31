@@ -126,7 +126,7 @@ func (s *Service) handleRefund(w http.ResponseWriter, r *http.Request) error {
 				return studentPayments{}, err
 			}
 
-			standings, err := s.readStandings(ctx, tx, member.OrganizationID, &id)
+			standings, err := s.readStandings(ctx, tx, member.OrganizationID, []uuid.UUID{id})
 			if err != nil {
 				return studentPayments{}, err
 			}

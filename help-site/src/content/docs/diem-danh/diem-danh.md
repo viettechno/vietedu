@@ -37,6 +37,7 @@ Mở lại buổi đó, chọn trạng thái đúng và lưu. Nếu buổi học
 ## Các trường hợp khác
 
 - Nhãn "Chưa có đồng ý": vẫn điểm danh bình thường. Trung tâm cần [xin đồng ý của phụ huynh](/hoc-sinh/dong-y-phu-huynh/).
+- Nhãn "Quá hạn học phí": vẫn điểm danh bình thường. Nhãn tính cả học phí lớp khác của em và tự mất khi tiền đã được ghi nhận đủ. Giáo viên chỉ thấy nhãn. Chủ, quản trị, kế toán và lễ tân thấy thêm số tiền và nút **Xem khoản cần thu**.
 - Em không có nút chọn: phụ huynh không cho dùng dữ liệu, nên hệ thống không điểm danh em đó.
 - Danh sách vừa được tải lại: có người khác vừa sửa cùng buổi. Kiểm tra lại rồi lưu.
 - Thiếu một em: em chưa được thêm vào lớp, đang tạm nghỉ, hoặc ngày bắt đầu học ở sau buổi này.

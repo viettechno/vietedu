@@ -6,8 +6,10 @@ import { mondayOf, showTime, weekdayNames, weekdayOf } from '../lib/dates'
 import { onSubmit } from '../lib/forms'
 import { useOrganization } from '../lib/organization'
 import { showDate, today } from '../lib/students'
+import { money } from '../lib/tuition'
 import { Button, ErrorNote, Field, Loading, LoadError, More, Notice, Page, TextLink } from '../ui'
 import { ConsentBadge } from '../ui/students'
+import { OverdueBadge } from '../ui/tuition'
 import { MakeupPicker } from './MakeupPicker'
 
 const chosenLooks: Record<(typeof choices)[number], string> = {
@@ -44,6 +46,7 @@ export function AttendancePage() {
 
   const canceled = session.status === 'CANCELLED'
   const unmarked = students.filter((student) => student.markable && statusOf(student) === 'NOT_MARKED')
+  const overdue = students.filter((student) => student.overdue).length
   const back = `/noi-day/${id}/lich?tuan=${mondayOf(session.date)}`
   return (
     <Page title={`Điểm danh ${session.class_name}`}>
@@ -58,6 +61,7 @@ export function AttendancePage() {
         </p>
       )}
       {!canceled && session.date > today() && <p>Tới ngày học mới điểm danh được.</p>}
+      {overdue > 0 && <p>{overdue} em có học phí quá hạn. Vẫn điểm danh bình thường.</p>}
       {students.length === 0 && <p>Buổi này chưa có học sinh nào.</p>}
       {canMark && unmarked.length > 0 && (
         <Button look="plain" className="w-full" disabled={save.isPending} onClick={() => mark(unmarked, 'PRESENT')}>
@@ -149,6 +153,7 @@ function StudentRow({
           </p>
         )}
         {student.consent !== 'GRANTED' && <ConsentBadge status={student.consent} />}
+        {student.overdue && <Overdue student={student} />}
       </div>
       {canceled ? null : !student.markable ? (
         <p className="text-sm">Phụ huynh không cho dùng dữ liệu của em nên không điểm danh.</p>
@@ -172,6 +177,23 @@ function StudentRow({
         </div>
       )}
       {children}
+    </div>
+  )
+}
+
+/** A reminder only. Whoever may not see what is owed gets no amount and no link. */
+function Overdue({ student }: { student: Attendance }) {
+  const { organization_id: id } = useOrganization()
+  if (student.overdue_amount === null) return <OverdueBadge />
+  return (
+    <div className="flex flex-wrap items-center gap-x-3">
+      <OverdueBadge>{money(student.overdue_amount)}</OverdueBadge>
+      <TextLink
+        to={`/noi-day/${id}/hoc-sinh/${student.student_id}/thu-tien`}
+        aria-label={`Xem khoản cần thu: ${student.full_name}`}
+      >
+        Xem khoản cần thu
+      </TextLink>
     </div>
   )
 }

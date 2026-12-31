@@ -86,6 +86,10 @@ type attendance struct {
 	Missed    bool          `json:"missed"`
 	Makeup    *makeup       `json:"makeup"`
 	MakeupFor *missedLesson `json:"makeup_for"`
+	// Overdue: tuition of any class is overdue. It never stops attendance.
+	Overdue bool `json:"overdue"`
+	// OverdueAmount is only for those who may see what is owed.
+	OverdueAmount *int64 `json:"overdue_amount"`
 
 	recordID     *uuid.UUID
 	enrollmentID uuid.UUID
@@ -256,9 +260,42 @@ func (s *Service) readSheet(ctx context.Context, tx pgx.Tx, member identity.Memb
 		return attendanceSheet{}, err
 	}
 
+	if err := s.warnOverdue(ctx, tx, member, found, sheet.Students); err != nil {
+		return attendanceSheet{}, err
+	}
+
 	sheet.Corrections, err = readCorrections(ctx, tx, member.OrganizationID, id)
 
 	return sheet, err
+}
+
+// warnOverdue tells whose tuition is overdue. Teachers do not learn how much.
+func (s *Service) warnOverdue(ctx context.Context, tx pgx.Tx, member identity.Member, of taughtSession, students []attendance) error {
+	// Nobody is at a canceled lesson to be reminded.
+	if s.Billing == nil || of.status == sessionCanceled {
+		return nil
+	}
+
+	ids := make([]uuid.UUID, len(students))
+	for i, student := range students {
+		ids[i] = student.StudentID
+	}
+
+	overdue, err := s.Billing.Overdue(ctx, tx, member.OrganizationID, ids)
+	if err != nil {
+		return err
+	}
+
+	for i, student := range students {
+		amount, late := overdue[student.StudentID]
+		students[i].Overdue = late
+
+		if late && member.Can(identity.PaymentRecord) {
+			students[i].OverdueAmount = &amount
+		}
+	}
+
+	return nil
 }
 
 // checkMarkable refuses a session that is canceled or on a later day. Earlier on

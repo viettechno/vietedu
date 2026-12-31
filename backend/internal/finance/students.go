@@ -108,18 +108,19 @@ type debtList struct {
 	Students []debt `json:"students"`
 }
 
-// readDebts returns what students owe, by ID. Students without debt or credit are not in it.
-func (s *Service) readDebts(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, student *uuid.UUID) (map[uuid.UUID]debt, error) {
+// readDebts returns what some students owe, or with nil everyone, by ID.
+// Students without debt or credit are not in it.
+func (s *Service) readDebts(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, students []uuid.UUID) (map[uuid.UUID]debt, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT student_id, sum(owed)::bigint, sum(overdue)::bigint, sum(credit)::bigint, coalesce(to_char(min(due_on), 'YYYY-MM-DD'), '')
 		FROM (
 			SELECT student_id, balance AS owed, CASE WHEN due_on < $3 THEN balance ELSE 0 END AS overdue, 0 AS credit, due_on
 			FROM finance.receivables
-			WHERE organization_id = $1 AND status IN ('OPEN', 'PARTIALLY_PAID') AND ($2::uuid IS NULL OR student_id = $2)
+			WHERE organization_id = $1 AND status IN ('OPEN', 'PARTIALLY_PAID') AND ($2::uuid[] IS NULL OR student_id = ANY ($2))
 			UNION ALL
 			SELECT student_id, 0, 0, delta, NULL FROM finance.student_credit_entries
-			WHERE organization_id = $1 AND ($2::uuid IS NULL OR student_id = $2)) b
-		GROUP BY 1 HAVING sum(owed) <> 0 OR sum(credit) <> 0`, orgID, student, s.today())
+			WHERE organization_id = $1 AND ($2::uuid[] IS NULL OR student_id = ANY ($2))) b
+		GROUP BY 1 HAVING sum(owed) <> 0 OR sum(credit) <> 0`, orgID, students, s.today())
 	if err != nil {
 		return nil, fmt.Errorf("read debts: %w", err)
 	}
@@ -266,7 +267,7 @@ func (s *Service) readStudent(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUI
 		return view, httpapi.ErrNotFound
 	}
 
-	debts, err := s.readDebts(ctx, tx, orgID, &id)
+	debts, err := s.readDebts(ctx, tx, orgID, []uuid.UUID{id})
 	if err != nil {
 		return view, err
 	}

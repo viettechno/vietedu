@@ -455,3 +455,78 @@ func TestWhoHandlesPayments(t *testing.T) {
 	assert.Empty(t, other.open())
 	assert.EqualValues(t, 500_000, number(p.payments(an["id"])["owed"]))
 }
+
+// The attendance sheet says who is overdue, and only those who take payments see how much.
+func TestOverdueAtAttendance(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	an, class := p.oweMonth("An")
+	binh := p.student("Bình")
+	p.enroll(class, day(lastMonth(1)), binh)
+
+	other := p.class("khác", nil)
+	p.enroll(other, days(0), an)
+
+	receptionist, accountant := p.hire("letan", "RECEPTIONIST"), p.hire("ketoan", "ACCOUNTANT")
+	teacher, stranger := p.hire("giaovien", "TEACHER"), p.hire("nguoila", "TEACHER")
+
+	var membership string
+
+	a.scan(&membership, `SELECT m.id::text FROM identity.memberships m JOIN identity.users u ON u.id = m.user_id
+		WHERE u.email = 'giaovien@example.test'`)
+	p.must(http.StatusOK, http.MethodPatch, fmt.Sprintf("%s/classes/%v", p.org, other["id"]),
+		object{"teachers": list{object{"membership_id": membership, "role": "MAIN"}}})
+
+	session, canceled := p.lesson(other, today()), p.lesson(other, today().AddDate(0, 0, 1))
+	path := "/sessions/" + session + "/attendance"
+	seen := func(by *person, path string) []any {
+		on := items(by.get(path)["students"])[0]
+
+		return []any{on["full_name"], on["overdue"], on["overdue_amount"]}
+	}
+	fine, late, lateUnpriced := []any{"An", false, nil}, []any{"An", true, float64(500_000)}, []any{"An", true, nil}
+
+	assert.Equal(t, fine, seen(p, path), "not due yet")
+	a.exec(`UPDATE finance.receivables SET due_on = $1::date`, days(0))
+	assert.Equal(t, fine, seen(p, path), "the last day to pay")
+	a.exec(`UPDATE finance.receivables SET due_on = $1::date`, days(-1))
+
+	for _, by := range []*person{p, receptionist, accountant} {
+		assert.Equal(t, late, seen(by, path))
+	}
+
+	// The debt is that of another class, which the teacher does not see.
+	assert.Equal(t, lateUnpriced, seen(teacher, path))
+	stranger.refused(http.StatusNotFound, "not_found", http.MethodGet, path, nil)
+
+	// It stops nobody, and saving answers with the same sheet.
+	saved := teacher.post(path, object{"reason": "Sửa", "marks": list{object{"student_id": an["id"], "status": "PRESENT", "version": 0}}})
+	on := items(saved["students"])[0]
+	assert.Equal(t, []any{"PRESENT", true, nil}, []any{on["status"], on["overdue"], on["overdue_amount"]})
+
+	p.cancel(canceled)
+	assert.Equal(t, fine, seen(p, "/sessions/"+canceled+"/attendance"))
+
+	// Money that waits for the accountant is not the parent's to pay again.
+	statement := p.open()[0]["id"]
+	part := receptionist.record(false, receptionist.line(an["id"], statement, 200_000))[0]
+
+	assert.Equal(t, late, seen(p, path))
+
+	rest := receptionist.record(false, receptionist.line(an["id"], statement, 300_000))[0]
+
+	assert.Equal(t, fine, seen(p, path))
+	assert.Equal(t, fine, seen(teacher, path))
+
+	p.decide(rest, "REJECT")
+	assert.Equal(t, late, seen(p, path))
+	p.decide(part, "CONFIRM")
+	assert.Equal(t, []any{"An", true, float64(300_000)}, seen(p, path))
+
+	// Neither is what credit covers, although someone still has to use it.
+	a.exec(`INSERT INTO finance.student_credit_entries (organization_id, student_id, delta, kind, source_key)
+		SELECT organization_id, id, 300000, 'OPENING', 'test' FROM learning.students WHERE id = $1`, an["id"])
+	assert.Equal(t, fine, seen(p, path))
+}

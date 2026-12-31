@@ -28,6 +28,9 @@ type Billing interface {
 	// Settled reports for each lesson whether tuition already accounts for it, so
 	// that the center does not owe another one. It changes nothing and needs no lock.
 	Settled(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, lessons []MissedLesson) ([]bool, error)
+	// Overdue returns how much is overdue for each of students who should be
+	// reminded of it. It changes nothing and needs no lock.
+	Overdue(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, students []uuid.UUID) (map[uuid.UUID]int64, error)
 }
 
 func (s *Service) enrolled(ctx context.Context, tx pgx.Tx, member identity.Member, enrollments []uuid.UUID) error {
