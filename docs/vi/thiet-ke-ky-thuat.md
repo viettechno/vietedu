@@ -221,7 +221,7 @@ Schema của phần này nằm ở migration 2 và 11.
   - Phụ huynh đã từ chối hoặc rút đồng ý thì không xếp mới (CON-04).
   - Lượt chưa điểm danh tự được bỏ khi buổi bù bị hủy, khi em ghi danh vào chính lớp của buổi bù, khi hồ sơ em ngừng học, hoặc khi em nghỉ hay bảo lưu trước buổi bị hủy. Các lượt này được báo như ở mục dưới.
 - **Nhắc học phí quá hạn:** danh sách của buổi có nhãn ở em đang quá hạn, tính mọi khoản của em kể cả lớp khác. Chỉ nhắc, không chặn điểm danh. `learning` hỏi `finance` qua `learning.Billing.Overdue`.
-  - Quá hạn là qua ngày hạn đóng, như ở công nợ; chưa tới hạn thì không nhắc. Số dư cộng tiền chờ xác nhận đủ trả phần quá hạn thì cũng không nhắc, vì việc còn lại là của trung tâm, không phải của phụ huynh. Buổi đã hủy thì không hiện.
+  - Quá hạn là qua ngày hạn đóng, như ở công nợ; chưa tới hạn thì không nhắc. Số dư cộng tiền chờ xác nhận đủ trả phần quá hạn thì cũng không nhắc (tiền chờ được tính vào đúng khoản mà nó sẽ trả khi xác nhận, nên tiền của phiếu khác chưa tới hạn không che nợ quá hạn), vì việc còn lại là của trung tâm, không phải của phụ huynh. Buổi đã hủy thì không hiện.
   - Hết gói buổi mà chưa phát hành gói mới thì không phải quá hạn. Việc này nằm trong danh sách việc của kế toán.
   - Người có `payment.record` thấy số tiền và đường dẫn tới trang thu tiền của em. Người khác xem được điểm danh, như giáo viên, chỉ thấy nhãn (`overdue_amount` là null).
 - **Còn nợ buổi bù** (`GET /owed-makeups`, màn hình “Học sinh còn nợ buổi bù”): các buổi trong 180 ngày gần nhất mà trung tâm hủy hoặc em vắng có phép, chưa có lượt bù được tính. Ai xem được điểm danh của buổi nào thì thấy em ở buổi đó; giáo viên chỉ thấy lớp mình dạy.

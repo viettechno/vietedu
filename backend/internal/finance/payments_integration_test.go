@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image/png"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -523,6 +524,23 @@ func TestOverdueAtAttendance(t *testing.T) {
 	p.decide(rest, "REJECT")
 	assert.Equal(t, late, seen(p, path))
 	p.decide(part, "CONFIRM")
+	assert.Equal(t, []any{"An", true, float64(300_000)}, seen(p, path))
+
+	// Money for another statement, which is not due yet, leaves this one overdue.
+	p.enroll(p.class("Gói", p.packages(100_000, 3)), days(0), an)
+	a.exec(`UPDATE finance.receivables SET due_on = $1::date WHERE kind = 'PACKAGE'`, days(5))
+
+	open := p.open()
+	bought := open[slices.IndexFunc(open, func(of object) bool { return of["id"] != statement })]
+	forBought := receptionist.record(false, receptionist.line(an["id"], bought["id"], 300_000))[0]
+
+	assert.Equal(t, []any{"An", true, float64(300_000)}, seen(p, path))
+	p.decide(forBought, "REJECT")
+
+	more := receptionist.record(false, receptionist.line(an["id"], bought["id"], 600_000))[0]
+
+	assert.Equal(t, fine, seen(p, path), "what is left goes to the overdue one")
+	p.decide(more, "REJECT")
 	assert.Equal(t, []any{"An", true, float64(300_000)}, seen(p, path))
 
 	// Neither is what credit covers, although someone still has to use it.

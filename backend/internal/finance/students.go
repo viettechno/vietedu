@@ -108,6 +108,15 @@ type debtList struct {
 	Students []debt `json:"students"`
 }
 
+// only is a list of one student, or nil for everyone.
+func only(student *uuid.UUID) []uuid.UUID {
+	if student == nil {
+		return nil
+	}
+
+	return []uuid.UUID{*student}
+}
+
 // readDebts returns what some students owe, or with nil everyone, by ID.
 // Students without debt or credit are not in it.
 func (s *Service) readDebts(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, students []uuid.UUID) (map[uuid.UUID]debt, error) {
@@ -141,6 +150,103 @@ func (s *Service) readDebts(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, stu
 	}
 
 	return debts, nil
+}
+
+// Overdue returns what is overdue for those of students who should be asked for
+// it. Where credit or money that waits to be confirmed covers all of it, the
+// center has something to do, not the parent.
+func (s *Service) Overdue(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, students []uuid.UUID) (map[uuid.UUID]int64, error) {
+	overdue := map[uuid.UUID]int64{}
+
+	if len(students) == 0 {
+		return overdue, nil
+	}
+
+	// Before the debts: a payment confirmed in between then counts twice for a
+	// moment, instead of not at all, which would ask someone who has just paid.
+	pending, err := readPending(ctx, tx, orgID, students)
+	if err != nil {
+		return nil, err
+	}
+
+	debts, err := s.readDebts(ctx, tx, orgID, students)
+	if err != nil {
+		return nil, err
+	}
+
+	for id, one := range debts {
+		left := one.Overdue - one.Credit
+		if left > 0 && len(pending[id]) > 0 {
+			if left, err = s.overdueAfter(ctx, tx, orgID, id, one.Credit, pending[id]); err != nil {
+				return nil, err
+			}
+		}
+
+		if left > 0 {
+			overdue[id] = one.Overdue
+		}
+	}
+
+	return overdue, nil
+}
+
+// overdueAfter is what would still be overdue of a student once pending were
+// confirmed and credit used. It goes where payCharges would put it.
+func (s *Service) overdueAfter(ctx context.Context, tx pgx.Tx, orgID, student uuid.UUID, credit int64, pending []payment) (int64, error) {
+	charges, err := readCharges(ctx, tx, orgID, chargeFilter{students: []uuid.UUID{student}, open: true})
+	if err != nil {
+		return 0, err
+	}
+
+	for _, p := range pending {
+		if err := orderCharges(ctx, tx, orgID, charges, p.statement); err != nil {
+			return 0, err
+		}
+
+		rest := p.amount
+
+		for i := range charges {
+			part := max(min(rest, charges[i].owed()), 0)
+			charges[i].paid += part
+			rest -= part
+		}
+
+		credit += rest
+	}
+
+	left, today := -credit, dayOf(s.today())
+
+	for _, c := range charges {
+		if c.dueOn < today {
+			left += c.owed()
+		}
+	}
+
+	return left, nil
+}
+
+// readPending lists the payments of students that nobody has confirmed yet, the oldest first.
+func readPending(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, students []uuid.UUID) (map[uuid.UUID][]payment, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT student_id, statement_id, amount FROM finance.payments
+		WHERE organization_id = $1 AND student_id = ANY ($2) AND status = 'PENDING' ORDER BY created_at, id`, orgID, students)
+	if err != nil {
+		return nil, fmt.Errorf("read pending payments: %w", err)
+	}
+
+	pending := map[uuid.UUID][]payment{}
+
+	var one payment
+
+	if _, err := pgx.ForEachRow(rows, []any{&one.studentID, &one.statement, &one.amount}, func() error {
+		pending[one.studentID] = append(pending[one.studentID], one)
+
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("read pending payments: %w", err)
+	}
+
+	return pending, nil
 }
 
 func (s *Service) handleListDebts(w http.ResponseWriter, r *http.Request) error {

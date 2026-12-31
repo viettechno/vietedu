@@ -32,41 +32,9 @@ type standing struct {
 // a second press, or a second person, does not record the same money again.
 func (s standing) revision() string { return fmt.Sprintf("%d-%d-%d", s.payments, s.Owed, s.Credit) }
 
-// late is what is overdue, unless credit or money that waits to be confirmed
-// covers it: then the center has something to do, not the parent.
-func (s standing) late() int64 {
-	if s.Overdue <= s.Credit+s.pending {
-		return 0
-	}
-
-	return s.Overdue
-}
-
-// Overdue returns what is overdue of those students who should be asked for it.
-func (s *Service) Overdue(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, students []uuid.UUID) (map[uuid.UUID]int64, error) {
-	if len(students) == 0 {
-		return nil, nil //nolint:nilnil // Nobody owes anything.
-	}
-
-	standings, err := s.readStandings(ctx, tx, orgID, students)
-	if err != nil {
-		return nil, err
-	}
-
-	overdue := map[uuid.UUID]int64{}
-
-	for id, one := range standings {
-		if late := one.late(); late > 0 {
-			overdue[id] = late
-		}
-	}
-
-	return overdue, nil
-}
-
-// readStandings returns where some students are at, or with nil everyone.
-func (s *Service) readStandings(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, students []uuid.UUID) (map[uuid.UUID]standing, error) {
-	debts, err := s.readDebts(ctx, tx, orgID, students)
+// readStandings returns where one student is at, or everyone.
+func (s *Service) readStandings(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, student *uuid.UUID) (map[uuid.UUID]standing, error) {
+	debts, err := s.readDebts(ctx, tx, orgID, only(student))
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +50,7 @@ func (s *Service) readStandings(ctx context.Context, tx pgx.Tx, orgID uuid.UUID,
 			SELECT student_id, CASE WHEN status = 'PENDING' THEN amount ELSE 0 END AS pending FROM finance.payments WHERE organization_id = $1
 			UNION ALL
 			SELECT student_id, 0 FROM finance.refunds WHERE organization_id = $1) m
-		WHERE $2::uuid[] IS NULL OR student_id = ANY ($2) GROUP BY 1`, orgID, students)
+		WHERE $2::uuid IS NULL OR student_id = $2 GROUP BY 1`, orgID, student)
 	if err != nil {
 		return nil, fmt.Errorf("count payments: %w", err)
 	}
@@ -194,16 +162,16 @@ func readAskedOn(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, charges []char
 // readOpen lists the statements that one student, or everyone, still has to
 // pay: by the name of the student, and the earliest due first.
 func (s *Service) readOpen(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, student *uuid.UUID) ([]openStatement, error) {
+	// Before the charges: a payment that comes in between then makes the revision
+	// too old, which is refused, and never newer than the amounts next to it.
+	standings, err := s.readStandings(ctx, tx, orgID, student)
+	if err != nil {
+		return nil, err
+	}
+
 	filter := chargeFilter{open: true}
 	if student != nil {
 		filter.students = []uuid.UUID{*student}
-	}
-
-	// Before the charges: a payment that comes in between then makes the revision
-	// too old, which is refused, and never newer than the amounts next to it.
-	standings, err := s.readStandings(ctx, tx, orgID, filter.students)
-	if err != nil {
-		return nil, err
 	}
 
 	charges, err := readCharges(ctx, tx, orgID, filter)

@@ -91,12 +91,7 @@ func (s *Service) supportDebts(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, 
 		return nil, err
 	}
 
-	var ids []uuid.UUID
-	if id != nil {
-		ids = []uuid.UUID{*id}
-	}
-
-	debts, err := s.readDebts(ctx, tx, orgID, ids)
+	debts, err := s.readDebts(ctx, tx, orgID, only(id))
 	if err != nil {
 		return nil, err
 	}
