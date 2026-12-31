@@ -277,4 +277,11 @@ func TestEndingPlans(t *testing.T) {
 	move(14)
 	assert.Equal(t, waiting, names("EXPIRED"))
 	accountant.refused(http.StatusBadRequest, "invalid_choice", http.MethodGet, "/v1/subscriptions", nil)
+
+	// Someone whose first plan is yet to start has bought already.
+	never := a.place("Chưa Có")
+	a.exec(`DELETE FROM subscription.periods WHERE organization_id = $1`, never)
+	assert.Contains(t, names("EXPIRED"), []any{"Chưa Có", "", 0.0, nil})
+	accountant.must(http.StatusCreated, http.MethodPost, "/v1/organizations/"+never+"/periods", a.paid("CENTER", a.day(1), 1))
+	assert.Equal(t, waiting, names("EXPIRED"))
 }

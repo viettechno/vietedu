@@ -60,7 +60,7 @@ export function PlanSection({
         {limit === null ? `${students} học sinh đang học.` : `${students} trên ${limit} học sinh.`}
         {status !== 'EXPIRED' &&
           limited_from &&
-          !periods.some(({ state }) => state === 'PLANNED') &&
+          !periods.some(({ state, first_day }) => state === 'PLANNED' && first_day <= limited_from) &&
           ` Từ ${showDate(limited_from)} không thêm được học sinh nếu chưa có gói mới.`}
       </p>
       {add.isSuccess && open === null && <Notice>Đã bật gói.</Notice>}

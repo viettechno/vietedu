@@ -333,9 +333,7 @@ func Summaries(ctx context.Context, tx pgx.Tx, at time.Time) (func(orgID uuid.UU
 
 	rows, err = tx.Query(ctx, `
 		SELECT DISTINCT ON (q.organization_id) q.organization_id, p.name, p.student_limit,
-			coalesce(q.stopped_at, q.ends_at), q.stopped_at IS NOT NULL,
-			EXISTS (SELECT FROM subscription.periods n WHERE n.organization_id = q.organization_id
-				AND n.starts_at > $1 AND n.stopped_at IS NULL)
+			coalesce(q.stopped_at, q.ends_at), q.stopped_at IS NOT NULL
 		FROM subscription.periods q JOIN subscription.plans p ON p.id = q.plan_id
 		WHERE q.starts_at <= $1 AND q.stopped_at IS DISTINCT FROM q.starts_at
 		ORDER BY q.organization_id, q.starts_at DESC`, at)
@@ -347,7 +345,7 @@ func Summaries(ctx context.Context, tx pgx.Tx, at time.Time) (func(orgID uuid.UU
 		one    Summary
 		latest period
 	)
-	if _, err := pgx.ForEachRow(rows, []any{&orgID, &one.PlanName, &one.StudentLimit, &latest.ends, &latest.stopped, &one.Followed},
+	if _, err := pgx.ForEachRow(rows, []any{&orgID, &one.PlanName, &one.StudentLimit, &latest.ends, &latest.stopped},
 		func() error {
 			last := day(latest.ends.Add(-time.Nanosecond))
 			summary := one
@@ -359,13 +357,23 @@ func Summaries(ctx context.Context, tx pgx.Tx, at time.Time) (func(orgID uuid.UU
 		return nil, fmt.Errorf("list latest plans: %w", err)
 	}
 
+	rows, err = tx.Query(ctx, `SELECT DISTINCT organization_id FROM subscription.periods WHERE starts_at > $1 AND stopped_at IS NULL`, at)
+	if err != nil {
+		return nil, fmt.Errorf("list planned plans: %w", err)
+	}
+
+	followed, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("list planned plans: %w", err)
+	}
+
 	return func(orgID uuid.UUID) Summary {
 		summary, ok := found[orgID]
 		if !ok {
 			summary.Status = Expired
 		}
 
-		summary.ActiveStudents = students[orgID]
+		summary.ActiveStudents, summary.Followed = students[orgID], slices.Contains(followed, orgID)
 
 		return summary
 	}, nil

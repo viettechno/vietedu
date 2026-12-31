@@ -389,7 +389,10 @@ test('an accountant finds who is about to run out and turns a plan on after the 
         201,
         {
           ...history,
-          periods: [{ ...trial, id: 'p2', plan_name: 'Trung tâm', kind: 'PAID', state: 'PLANNED' }, trial],
+          periods: [
+            { ...trial, id: 'p2', plan_name: 'Trung tâm', kind: 'PAID', state: 'PLANNED', first_day: '2027-04-25' },
+            trial,
+          ],
         },
       ],
     ],
