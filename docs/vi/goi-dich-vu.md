@@ -9,14 +9,7 @@ sidebar:
 
 Module `subscription` quyết định mỗi tổ chức được có bao nhiêu học sinh, dùng đến ngày nào và dùng tính năng gì. Tổ chức mới có 3 tháng miễn phí. Sau đó đội Viettechno bật gói trả tiền trong trang quản trị nội bộ.
 
-Tài liệu này là thiết kế, chưa có code.
-
-| Nội dung | Trạng thái |
-| --- | --- |
-| Có gói miễn phí 3 tháng | Akagi đề xuất, 30/12/2026 |
-| Gói phân biệt theo số học sinh, ngày hết hạn và tính năng | Akagi chốt, 30/12/2026 |
-| Hết hạn thì giới hạn dần: thêm 14 ngày, sau đó chỉ không thêm được học sinh, lớp và ghi danh | Akagi chốt, 31/12/2026 |
-| Mọi chi tiết còn lại | Claude đề xuất, chờ Akagi duyệt |
+Akagi duyệt thiết kế này ngày 31/12/2026, gồm số học sinh, tính năng và giá của từng gói. Chưa có code; xây sau đợt dùng thử với người quen ngày 24/01.
 
 ## 1. Các gói
 
@@ -27,7 +20,7 @@ Tài liệu này là thiết kế, chưa có code.
 | Trung tâm | 150 | Có | Có | 299.000đ |
 | Trung tâm Plus | 500 | Có | Có | 599.000đ |
 
-- **Giá** là giả thuyết trong [PRD v1.2](prd-v1.2.md), để hỏi khách. Giới hạn học sinh của từng gói là đề xuất mới. Trung tâm lớn hơn 500 em thì lập gói riêng.
+- **Giá** chưa hỏi khách. Nếu khách phản hồi khác thì đổi bảng giá, đơn đã bán giữ giá cũ. Trung tâm lớn hơn 500 em thì lập gói riêng.
 - **Gói dùng thử mở hết tính năng** và cho 300 em, vì khách chính là trung tâm 50–300 học sinh. Giới hạn thấp hơn thì họ không thử được bằng cả trung tâm.
 - **Gói này thay** mức “miễn phí tới 50 học sinh” không thời hạn trong PRD. Một số đối thủ có gói miễn phí tới 70–100 học sinh, nên giáo viên tự do ít học sinh có thể chọn họ khi hết 3 tháng.
 
@@ -193,7 +186,7 @@ Khi bị chặn, server trả 409 với một trong ba mã: `student_limit_reach
 
 ### Thứ tự làm
 
-Bản dùng thử với người quen ngày 24/01 không cần module này. Nếu Akagi đồng ý, làm giai đoạn 1 sau ngày đó. Mỗi dòng là một pull request.
+Bản dùng thử với người quen ngày 24/01 không cần module này. Làm giai đoạn 1 sau ngày đó. Mỗi dòng là một pull request.
 
 1. Migration, kỳ dùng thử khi tạo tổ chức và API xem gói.
 2. Chặn theo số học sinh, hết hạn và tính năng.
@@ -203,14 +196,9 @@ Bản dùng thử với người quen ngày 24/01 không cần module này. Nế
 
 Pull request 1–3 chạm phân quyền hoặc migration, nên cần Akagi duyệt trước khi gộp.
 
-## 6. Cần Akagi quyết định
-
-1. Giới hạn 300 em trong 3 tháng miễn phí.
-2. Giới hạn, tính năng và giá của ba gói trả tiền ở mục 1.
-
 ## Phụ lục: bản nháp migration giai đoạn 1
 
-Đã chạy thử trên PostgreSQL 19 sau 13 migration hiện có, với chủ bảng không phải superuser. Các quy tắc ở mục “Database tự chặn” đã được thử bằng dữ liệu giả. Bản nháp mới có gói dùng thử; ba gói trả tiền thêm vào sau khi Akagi chốt mục 6. Khi xây, file trong `backend/migrations/` là bản đúng.
+Đã chạy thử trên PostgreSQL 19 sau 13 migration hiện có, với chủ bảng không phải superuser. Các quy tắc ở mục “Database tự chặn” đã được thử bằng dữ liệu giả. Bản nháp mới có gói dùng thử; ba gói trả tiền ở mục 1 được thêm khi xây. Khi xây, file trong `backend/migrations/` là bản đúng.
 
 <details>
 <summary>Xem SQL</summary>
