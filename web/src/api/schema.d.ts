@@ -1567,9 +1567,13 @@ export interface components {
             code: components["schemas"]["ErrorCode"];
             /** @description Trường bị lỗi trong yêu cầu, nếu có. Tên của phụ huynh là guardian_name; với file Excel là một ImportColumn */
             field?: string;
+            /** @description Với student_limit_reached: số học sinh đang học tối đa của gói */
+            limit?: number;
+            /** @description Với student_limit_reached: số học sinh đang học. Bỏ trống là 0 */
+            used?: number;
         };
         /** @enum {string} */
-        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "sessions_changed" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "policy_name_taken" | "policy_in_use" | "invalid_amount" | "installments_mismatch" | "tuition_changed" | "credit_refunded" | "invalid_account_number" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "contact_mismatch" | "invitation_accepted" | "internal";
+        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "sessions_changed" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "policy_name_taken" | "policy_in_use" | "invalid_amount" | "installments_mismatch" | "tuition_changed" | "credit_refunded" | "invalid_account_number" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "contact_mismatch" | "invitation_accepted" | "student_limit_reached" | "subscription_expired" | "feature_not_included" | "internal";
         Email: string;
         /** @description Không nhận mật khẩu quá phổ biến hoặc trùng email */
         Password: string;
@@ -1626,6 +1630,8 @@ export interface components {
             status: "ACTIVE" | "GRACE" | "EXPIRED";
             /** @description Gói gần nhất, kể cả khi đã hết hạn */
             current: components["schemas"]["PlanUse"] | null;
+            /** @description Số học sinh chưa ngừng học */
+            active_students: number;
             /**
              * Format: date
              * @description Ngày bắt đầu bị giới hạn nếu không có gói tiếp theo
@@ -5475,6 +5481,7 @@ export interface operations {
             401: components["responses"]["E401"];
             403: components["responses"]["E403"];
             404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
         };
     };
     lookupInvitation: {

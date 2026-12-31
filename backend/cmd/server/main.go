@@ -194,7 +194,7 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}()
 
 	money := finance.New(finance.Options{DB: database, Logger: logger, Accounts: accounts})
-	classes := learning.New(learning.Options{DB: database, Logger: logger, Accounts: accounts, Billing: money})
+	classes := learning.New(learning.Options{DB: database, Logger: logger, Accounts: accounts, Billing: money, Plans: rules})
 	plans := subscription.New(subscription.Options{DB: database, Logger: logger, Accounts: accounts, Rules: rules})
 
 	return listen(ctx, cfg, logger,

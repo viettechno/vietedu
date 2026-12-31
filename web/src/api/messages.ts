@@ -65,6 +65,9 @@ const messages: Record<ErrorCode, string> = {
   already_in_session: 'Em đã có trong danh sách của buổi đó. Chọn buổi khác nhé.',
   contact_mismatch: 'Không khớp với liên hệ trung tâm đang lưu. Thử số điện thoại hoặc email khác, hoặc hỏi trung tâm.',
   invitation_accepted: 'Đã có người nhận link này. Nếu gửi nhầm người, hãy thu hồi quyền xem ở hồ sơ từng em.',
+  student_limit_reached: 'Đã đủ số học sinh của gói dịch vụ.',
+  subscription_expired: 'Gói dịch vụ đã hết hạn hoặc chưa được bật. Việc điểm danh và thu học phí vẫn làm được.',
+  feature_not_included: 'Gói dịch vụ đang dùng không có tính năng này.',
   internal: 'Máy chủ gặp lỗi. Thử lại sau ít phút.',
 }
 
@@ -75,8 +78,19 @@ export function addMessages(more: Record<string, string>) {
   sentences = { ...messages, ...more }
 }
 
+function studentLimitMessage(limit: number, used: number): string {
+  const left = Math.max(limit - used, 0)
+  const room =
+    left > 0
+      ? `chỉ còn chỗ cho ${left} em. Hãy chọn bớt học sinh`
+      : 'nên không thêm được. Hãy cho em không còn học ngừng học'
+  return `Gói dịch vụ cho tối đa ${limit} học sinh, trung tâm đang có ${used}, ${room}, hoặc đổi gói lớn hơn.`
+}
+
 export function errorMessage(error: Error): string {
   if (!(error instanceof ApiError)) return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'
+  if (error.code === 'student_limit_reached' && error.limit !== undefined)
+    return studentLimitMessage(error.limit, error.used)
   return sentences[error.code ?? 'internal'] ?? messages.internal
 }
 

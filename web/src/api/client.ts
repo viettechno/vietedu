@@ -83,6 +83,9 @@ export class ApiError extends Error {
   readonly status: number
   readonly code?: ErrorCode
   readonly field?: string
+  /** The most there may be of something, and how many there are. */
+  readonly limit?: number
+  readonly used: number
 
   constructor(status: number, body: Partial<Schemas['Error']> = {}) {
     super(`API returned ${status} ${body.code ?? ''}`)
@@ -90,6 +93,8 @@ export class ApiError extends Error {
     this.status = status
     this.code = body.code
     this.field = body.field
+    this.limit = body.limit
+    this.used = body.used ?? 0
   }
 }
 

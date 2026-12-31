@@ -71,7 +71,8 @@ type use struct {
 type view struct {
 	Status Status `json:"status"`
 	// Current is the latest plan, also after it ended.
-	Current *use `json:"current"`
+	Current        *use `json:"current"`
+	ActiveStudents int  `json:"active_students"`
 	// LimitedFrom is the first day without new students, unless a plan follows.
 	LimitedFrom *string   `json:"limited_from"`
 	Next        *use      `json:"next"`
@@ -127,8 +128,14 @@ func read(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, at time.Time) (view, 
 		return view{}, err
 	}
 
+	students, err := activeStudents(ctx, tx, orgID)
+	if err != nil {
+		return view{}, err
+	}
+
 	found := view{
-		Status: current.status(at), Current: current.show(all), Next: following.show(all), Features: features,
+		ActiveStudents: students,
+		Status:         current.status(at), Current: current.show(all), Next: following.show(all), Features: features,
 		Plans: slices.DeleteFunc(slices.Clone(all), func(p plan) bool { return !p.onSale }),
 	}
 

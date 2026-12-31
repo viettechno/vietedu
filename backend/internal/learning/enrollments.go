@@ -166,6 +166,10 @@ func (s *Service) handleEnroll(w http.ResponseWriter, r *http.Request) error {
 
 	return s.changeClass(w, r, identity.StudentManage, http.StatusCreated,
 		func(tx pgx.Tx, member identity.Member, id uuid.UUID) error {
+			if err := s.Plans.CheckGrowth(r.Context(), tx, member.OrganizationID); err != nil {
+				return err
+			}
+
 			added, err := enroll(r.Context(), tx, member.OrganizationID, id, students, starts)
 			if err != nil {
 				return err
@@ -344,6 +348,12 @@ func (s *Service) handleChangeEnrollment(w http.ResponseWriter, r *http.Request)
 
 	return s.changeClass(w, r, identity.StudentManage, http.StatusOK,
 		func(tx pgx.Tx, member identity.Member, classID uuid.UUID) error {
+			if change.Action == actionApprove || change.Action == actionTransfer {
+				if err := s.Plans.CheckGrowth(r.Context(), tx, member.OrganizationID); err != nil {
+					return err
+				}
+			}
+
 			added, err := changeEnrollment(r.Context(), tx, member.OrganizationID, classID, id, change)
 			if err != nil {
 				return err

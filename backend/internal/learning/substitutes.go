@@ -14,6 +14,7 @@ import (
 	"github.com/viettechno/vietedu/backend/internal/identity"
 	"github.com/viettechno/vietedu/backend/internal/platform/audit"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+	"github.com/viettechno/vietedu/backend/internal/subscription"
 )
 
 const (
@@ -114,6 +115,13 @@ func (s *Service) handleSetSessionTeachers(w http.ResponseWriter, r *http.Reques
 
 	if err := s.inOrg(r, identity.ClassManage, func(tx pgx.Tx, member identity.Member) error {
 		ctx, orgID := r.Context(), member.OrganizationID
+
+		// The class's own teachers can always come back.
+		if len(request.Teachers) > 0 {
+			if err := s.Plans.CheckFeature(ctx, tx, orgID, subscription.SubstituteTeachers); err != nil {
+				return err
+			}
+		}
 
 		if err := lockTeaching(ctx, tx, orgID); err != nil {
 			return err

@@ -326,6 +326,12 @@ func (s *Service) storeInvitation(ctx context.Context, tx pgx.Tx, orgID, userID 
 		return httpapi.ErrConflict
 	}
 
+	if s.Plans != nil {
+		if err := s.Plans.CheckStaffAccounts(ctx, tx, orgID); err != nil {
+			return err
+		}
+	}
+
 	if err := checkAssignable(ctx, tx, actor, created.Role); err != nil {
 		return err
 	}

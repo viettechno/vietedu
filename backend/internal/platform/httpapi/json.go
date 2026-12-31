@@ -23,6 +23,9 @@ type Error struct {
 	Status int    `json:"-"`
 	Code   string `json:"code"`
 	Field  string `json:"field,omitempty"`
+	// Limit is the most there may be of something, and Used how many there are.
+	Limit int `json:"limit,omitempty"`
+	Used  int `json:"used,omitempty"`
 }
 
 func (e *Error) Error() string { return e.Code }
@@ -36,7 +39,10 @@ func (e *Error) Is(target error) bool {
 
 // On returns the same error about one field of the request.
 func (e *Error) On(field string) *Error {
-	return &Error{Status: e.Status, Code: e.Code, Field: field}
+	named := *e
+	named.Field = field
+
+	return &named
 }
 
 // Errors any module can answer with.

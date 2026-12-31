@@ -15,6 +15,7 @@ import (
 	"github.com/viettechno/vietedu/backend/internal/identity"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
 	"github.com/viettechno/vietedu/backend/internal/platform/textinput"
+	"github.com/viettechno/vietedu/backend/internal/subscription"
 )
 
 // A parent has an account like everyone else, but no membership. What they may
@@ -105,6 +106,10 @@ func (s *Service) handleInviteGuardian(w http.ResponseWriter, r *http.Request) e
 	created := guardianInvitation{Link: link, ExpiresAt: s.Now().Add(guardianInviteLife).UTC(), Students: []string{}}
 
 	if err := s.inOrg(r, identity.StudentManage, func(tx pgx.Tx, member identity.Member) error {
+		if err := s.Plans.CheckFeature(r.Context(), tx, member.OrganizationID, subscription.ParentAccounts); err != nil {
+			return err
+		}
+
 		ids, err := inviteGuardian(r.Context(), tx, member.OrganizationID, studentID, guardianID, hash, created.ExpiresAt)
 		if err != nil {
 			return err

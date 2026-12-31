@@ -13,6 +13,7 @@ import (
 	"github.com/viettechno/vietedu/backend/internal/identity"
 	"github.com/viettechno/vietedu/backend/internal/platform/audit"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+	"github.com/viettechno/vietedu/backend/internal/subscription"
 )
 
 const (
@@ -269,6 +270,10 @@ func (s *Service) handleListOwedMakeups(w http.ResponseWriter, r *http.Request) 
 	var found owedMakeups
 
 	if err := s.inOrg(r, identity.ClassViewOwn, func(tx pgx.Tx, member identity.Member) error {
+		if err := s.Plans.CheckFeature(r.Context(), tx, member.OrganizationID, subscription.OwedMakeups); err != nil {
+			return err
+		}
+
 		var err error
 
 		found, err = s.readOwed(r.Context(), tx, member)
