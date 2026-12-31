@@ -82,7 +82,7 @@ MVP đủ khi một trung tâm nhỏ chạy trọn một kỳ học phí trên V
 | M09 | Giảng dạy | Bảng đếm số buổi theo giáo viên | Tính và chốt lương |
 | M10 | Phụ huynh và nhắc phí | Tài khoản phụ huynh, tin nhắc phí soạn sẵn | Cổng học sinh (đề xuất), Zalo và SMS tự động |
 | M11 | Tổng quan và báo cáo | Học phí, công nợ, thu chi, chuyên cần, xuất Excel (đề xuất) | Báo cáo theo chi nhánh, báo cáo hợp nhất |
-| M12 | Gói dịch vụ (đề xuất) | [Gói dịch vụ](goi-dich-vu.md): 3 tháng miễn phí, đội VietClass bật gói bằng tay | Tự thanh toán và gia hạn |
+| M12 | Gói dịch vụ | [Gói dịch vụ](goi-dich-vu.md): 3 tháng miễn phí, đội VietClass bật gói bằng tay | Tự thanh toán và gia hạn |
 | M13 | Quản trị nội bộ VietClass | Permission, vai trò và nhóm cho nhân viên nội bộ, danh sách tổ chức, bật gói, truy cập hỗ trợ có nhật ký | Báo cáo kinh doanh nội bộ, quy trình duyệt nhiều cấp (đề xuất) |
 
 Ngoài phạm vi: LMS, học trực tuyến, thi và ngân hàng câu hỏi, tự động hóa tiếp thị, phần mềm kế toán, nhượng quyền và trợ lý AI cho người dùng cuối.
@@ -298,7 +298,7 @@ Akagi đã chốt cách thu theo gói buổi, mặc định không giảm học 
 - **Chi phí:** ghi ngày, danh mục, số tiền, ghi chú. Sửa và hủy có nhật ký.
 - **Báo cáo học phí:** phải thu, đã xác nhận, còn nợ, quá hạn theo kỳ, lớp và học sinh.
 - **Báo cáo thu chi:** tiền đã nhận trừ tiền hoàn và chi phí trong kỳ. Ghi rõ đây là dòng tiền quản trị, không phải doanh thu kế toán.
-- **Gói dịch vụ (đề xuất):** vượt giới hạn thì không thêm được học sinh mới. Dữ liệu cũ, việc chốt kỳ và xuất dữ liệu vẫn dùng được. Thiết kế đầy đủ, gồm hết hạn và tính năng theo gói, ở [Gói dịch vụ](goi-dich-vu.md).
+- **Gói dịch vụ:** vượt giới hạn thì không thêm được học sinh mới. Dữ liệu cũ, việc chốt kỳ và xuất dữ liệu vẫn dùng được. Thiết kế đầy đủ, gồm hết hạn và tính năng theo gói, ở [Gói dịch vụ](goi-dich-vu.md).
 
 ### 6.11 Dữ liệu học sinh và đồng ý của phụ huynh
 
@@ -534,7 +534,7 @@ Thước đo chính là số tổ chức chốt xong một kỳ học phí. Các
 
 Với vài người bạn dùng thử, các tỷ lệ này chưa có ý nghĩa. Bản dùng thử chỉ cần trả lời: số tiền có đúng không, và chốt kỳ có nhanh hơn cách cũ không.
 
-Giá để hỏi khách: miễn phí 3 tháng (Akagi đề xuất ngày 30/12/2026, thay cho mức miễn phí tới 50 học sinh), Giáo viên 79.000đ/tháng, Trung tâm 299.000đ/tháng, Trung tâm Plus 599.000đ/tháng.
+Giá để hỏi khách: miễn phí 3 tháng (thay cho mức miễn phí tới 50 học sinh), Giáo viên 79.000đ/tháng, Trung tâm 299.000đ/tháng, Trung tâm Plus 599.000đ/tháng. Akagi duyệt ngày 31/12/2026, chi tiết ở [Gói dịch vụ](goi-dich-vu.md).
 
 ### 11.4 Rủi ro
 
@@ -566,7 +566,7 @@ Bản này thay thế v1.0 và v1.1 làm nguồn chính cho MVP. Quy tắc lươ
 | Nhập Excel | P1 trong v1.0 | Có trong bản dùng thử | Akagi |
 | Học bù | Một trạng thái điểm danh | Lượt tham dự gắn với buổi gốc | Đề xuất |
 | Số dư học sinh | Chưa mô tả | Sổ cộng trừ, xử lý chuyển thừa và hoàn tiền | Đề xuất |
-| Gói dịch vụ | Mới có giả thuyết giá | Gói theo số học sinh, ngày hết hạn và tính năng; 3 tháng miễn phí; bật bằng tay | Akagi, chi tiết là đề xuất |
+| Gói dịch vụ | Mới có giả thuyết giá | Gói theo số học sinh, ngày hết hạn và tính năng; 3 tháng miễn phí; bật bằng tay | Akagi |
 | Cổng học sinh | Có trong v1.1 | Để sau | Đề xuất |
 
 ### User story của v1.0
