@@ -1,13 +1,14 @@
 name: Deploy landing
 
 # Đưa trang giới thiệu lên Cloudflare Pages (project vietedu-landing). Trang này công khai.
-# Chỉ chạy tay: tên sản phẩm chưa chốt, nên phát hành release không được tự đăng trang.
+# Chỉ chạy tay: chỉ đăng khi chủ sản phẩm đồng ý, nên phát hành release không được tự đăng trang.
 # Cách cài đặt: landing-site/README.md
 on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Tag cần đăng
+        description: Nhánh hoặc tag cần đăng
+        default: master
         required: true
 
 concurrency:
@@ -32,7 +33,7 @@ jobs:
           done
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ inputs.ref }}
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v7
         with:
           node-version: 26
