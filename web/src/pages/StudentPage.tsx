@@ -174,13 +174,13 @@ export function StudentPage() {
   )
 }
 
-function MoneyLinks() {
+function MoneyLinks({ payments = 'Thu tiền của em' }) {
   const { permissions } = useOrganization()
   return (
     <>
       {permissions.includes('payment.record') && (
         <LinkButton to="thu-tien" look="plain" className="w-full">
-          Thu tiền của em
+          {payments}
         </LinkButton>
       )}
       {permissions.includes('tuition.manage') && (
@@ -200,7 +200,7 @@ function Erased({ student, children }: { student: Student; children: ReactNode }
         Thông tin của em đã được xóa theo yêu cầu và không lấy lại được. Chỉ còn điểm danh và sổ tiền dưới mã{' '}
         {student.code}.
       </p>
-      <MoneyLinks />
+      <MoneyLinks payments="Tiền đã nhận của em" />
       {children}
     </Page>
   )

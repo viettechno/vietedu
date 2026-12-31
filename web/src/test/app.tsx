@@ -55,6 +55,7 @@ export function open(path: string) {
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  return client
 }
 
 export const type = (label: string, value: string) =>

@@ -44,6 +44,7 @@ type Unfinished struct {
 	PendingPayment bool
 	UnusedSessions bool // someone has to decide what happens to them
 	Reserved       int64
+	Uncharged      bool // they had lessons that nobody charged for
 }
 
 func (s *Service) enrolled(ctx context.Context, tx pgx.Tx, member identity.Member, enrollments []uuid.UUID) error {
@@ -82,6 +83,9 @@ type StudentName struct {
 	Code     string    `json:"code"`
 	FullName string    `json:"full_name"`
 	Consent  string    `json:"consent"`
+
+	// Erased is only set by StudentNames.
+	Erased bool `json:"-"`
 }
 
 // Refused reports whether the guardians do not allow new charges (CON-04). No
@@ -91,7 +95,7 @@ func (s StudentName) Refused() bool { return consentStops(s.Consent) }
 // StudentNames returns the students with these IDs, by name.
 func StudentNames(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.UUID) ([]StudentName, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT v.id, v.code, v.full_name, `+consentOf("v")+` FROM learning.students v
+		SELECT v.id, v.code, v.full_name, `+consentOf("v")+`, v.erased_at IS NOT NULL FROM learning.students v
 		WHERE v.organization_id = $1 AND v.id = ANY ($2)
 		ORDER BY substring(v.name_key FROM '[^ ]+$'), v.name_key, v.id`, orgID, ids)
 	if err != nil {

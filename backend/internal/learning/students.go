@@ -496,9 +496,7 @@ func (s *Service) addStudents(
 			return nil, fmt.Errorf("insert student: %w", codeError(err))
 		}
 
-		if err := audit.Record(ctx, tx, audit.Entry{
-			Action: "student.create", EntityType: entityStudent, EntityID: id, After: map[string]string{fieldCode: draft.Code},
-		}); err != nil {
+		if err := audit.Record(ctx, tx, audit.Entry{Action: "student.create", EntityType: entityStudent, EntityID: id}); err != nil {
 			return nil, err
 		}
 

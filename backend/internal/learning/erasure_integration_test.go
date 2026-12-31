@@ -83,12 +83,12 @@ func TestAnonymizeStudent(t *testing.T) {
 	enrolled := p.enroll(class, date(-1), an, other)
 	lesson := p.sessions(-1, 0, "")[0]
 	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("", mark(an, "ABSENT", 0), mark(other, "ABSENT", 0)))
-	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("Kinsau", mark(an, "PRESENT", 1)))
-	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("Ghi nhầm", mark(other, "PRESENT", 1)))
+	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("Kinsau đi trễ", mark(an, "PRESENT", 1), mark(other, "LATE", 1)))
+	p.must(http.StatusOK, http.MethodPost, p.attendance(lesson), marking("Ghi nhầm", mark(other, "PRESENT", 2)))
 	a.exec(`UPDATE learning.enrollments SET discount_percent = 10, discount_reason = 'Kinbay' WHERE student_id = $1`, an["id"])
 
 	erasure := p.path(an) + "/erasure"
-	assert.Equal(t, object{"outcome": "ANONYMIZE", "blockers": list{"ENROLLED"}, "reserved_sessions": 0.0},
+	assert.Equal(t, object{"outcome": "ANONYMIZE", "blockers": list{"ENROLLED"}, "reserved_sessions": 0.0, "uncharged": false},
 		p.must(http.StatusOK, http.MethodGet, erasure, nil))
 	p.refused(http.StatusConflict, "erasure_blocked", "", http.MethodPost, erasure, object{"code": an["code"]})
 
@@ -107,7 +107,7 @@ func TestAnonymizeStudent(t *testing.T) {
 	ahead.Store(120)
 
 	assert.InDelta(t, 3, p.activeStudents(), 0)
-	assert.Equal(t, object{"outcome": "ANONYMIZE", "blockers": list{}, "reserved_sessions": 0.0}, p.erase(an))
+	assert.Equal(t, object{"outcome": "ANONYMIZE", "blockers": list{}, "reserved_sessions": 0.0, "uncharged": false}, p.erase(an))
 	assert.InDelta(t, 2, p.activeStudents(), 0)
 
 	// The sibling keeps the contact, and the parent the account.
@@ -119,13 +119,17 @@ func TestAnonymizeStudent(t *testing.T) {
 	assert.Equal(t, []any{"Học sinh đã xóa", an["code"], "", "", true, true, "WITHDRAWN", list{}},
 		[]any{left["full_name"], left["code"], left["birth_date"], left["address"], left["archived"], left["erased"], left["consent"], left["guardians"]})
 	assert.Equal(t, "GRANTED", items(left["consents"])[0]["decision"], "the proof of it stays")
-	assert.ElementsMatch(t, []string{"Học sinh đã xóa PRESENT 2", "Bình PRESENT 2"}, marks(p.sheet(lesson)))
+	assert.ElementsMatch(t, []string{"Học sinh đã xóa PRESENT 2", "Bình PRESENT 3"}, marks(p.sheet(lesson)))
 
-	var reasons, notes int
+	var (
+		reasons string
+		notes   int
+	)
 
-	a.scan(&reasons, `SELECT count(*) FROM learning.attendance_changes WHERE reason IS NOT NULL`)
+	a.scan(&reasons, `SELECT string_agg(reason, ', ' ORDER BY changed_at) FROM learning.attendance_changes`)
 	a.scan(&notes, `SELECT count(*) FROM learning.consent_records WHERE evidence_note = 'Tủ hồ sơ' AND guardian_id IS NOT NULL`)
-	assert.Equal(t, []int{1, 1}, []int{reasons, notes}, "those of Bình")
+	assert.Equal(t, "Đã xóa, Đã xóa, Ghi nhầm", reasons, "also where Bình was corrected together with An")
+	assert.Equal(t, 1, notes, "that of Bình")
 
 	// It is final.
 	p.refused(http.StatusConflict, "student_erased", "", http.MethodPatch, p.path(an), object{"archived": false})
@@ -137,10 +141,11 @@ func TestAnonymizeStudent(t *testing.T) {
 	p.erase(sibling)
 	assert.Empty(t, a.remains(secrets), "nobody shares the contact now")
 
-	var logged int
+	var logged, codes int
 
 	a.scan(&logged, `SELECT count(*) FROM platform.audit_logs WHERE entity_id = $1 AND action = 'student.anonymize'`, an["id"])
-	assert.Equal(t, 1, logged)
+	a.scan(&codes, `SELECT count(*) FROM platform.audit_logs WHERE concat(before, after) LIKE '%HS0%'`)
+	assert.Equal(t, []int{1, 0}, []int{logged, codes}, "the log cannot be changed, so it never has a code")
 }
 
 // Someone who never joined a class leaves nothing behind.

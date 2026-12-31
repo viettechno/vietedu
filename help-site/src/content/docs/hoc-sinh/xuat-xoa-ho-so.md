@@ -17,7 +17,8 @@ Phụ huynh có quyền xin bản sao hoặc xin xóa dữ liệu của con. Hã
 1. Cho em [nghỉ hết các lớp](/lop/chuyen-lop-tam-nghi/). Nếu em nghỉ từ hôm nay thì ngày mai mới xóa được.
 2. Mở hồ sơ của em, bấm **Xóa hồ sơ của em**.
 3. Làm xong các việc trong mục **Việc cần xong trước**, nếu có: học phí còn nợ, số dư, khoản chờ xác nhận, buổi đã đóng tiền mà chưa học.
-4. Gõ lại mã của em rồi bấm **Xóa vĩnh viễn**.
+4. Đọc phần cảnh báo, nếu có: buổi đang bảo lưu sẽ mất, và buổi đã học mà chưa tính tiền thì không tính được nữa.
+5. Gõ lại mã của em rồi bấm **Xóa vĩnh viễn**.
 
 :::caution
 Xóa rồi thì không lấy lại được. Nếu em chỉ ngừng học, hãy dùng [ngừng học](/hoc-sinh/ho-so/#ngừng-học).
@@ -35,7 +36,9 @@ Xóa rồi thì không lấy lại được. Nếu em chỉ ngừng học, hãy 
 | Học phí, tiền đã nhận, hoàn tiền, lý do điều chỉnh   | Còn, không kèm tên                      |
 | Ngày phụ huynh đã đồng ý                             | Còn, không kèm tên                      |
 
-Phần còn lại nằm dưới mã học sinh để bạn đối chiếu sổ. Nếu mã có tên của em, hãy sửa mã trước khi xóa.
+Phần còn lại nằm dưới mã học sinh để bạn đối chiếu sổ. Nếu mã có tên của em, hãy sửa mã trước khi xóa. Bạn không ghi thêm tiền cho em được nữa, nhưng vẫn hủy được khoản ghi nhầm.
+
+Lý do sửa điểm danh ghi chung cho nhiều em cùng lúc thì mất ở cả các em đó.
 
 Em chưa học lớp nào và chưa có khoản tiền nào thì hồ sơ được xóa hẳn.
 

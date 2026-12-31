@@ -256,13 +256,17 @@ test('the owner erases a student after typing the code', async () => {
   const calls = serve({
     ...asOwner,
     [`GET ${api}/students/s1`]: [[200, an]],
-    [`GET ${api}/students/s1/erasure`]: [[200, { outcome: 'ANONYMIZE', blockers: [], reserved_sessions: 3 }]],
+    [`GET ${api}/students/s1/erasure`]: [
+      [200, { outcome: 'ANONYMIZE', blockers: [], reserved_sessions: 3, uncharged: true }],
+    ],
     [`POST ${api}/students/s1/erasure`]: [
       [400, { code: 'wrong_code', field: 'code' }],
-      [200, { outcome: 'ANONYMIZE', blockers: [], reserved_sessions: 3 }],
+      [200, { outcome: 'ANONYMIZE', blockers: [], reserved_sessions: 3, uncharged: true }],
     ],
   })
-  open('/noi-day/c1/hoc-sinh/s1')
+  const client = open('/noi-day/c1/hoc-sinh/s1')
+  const draft = ['attendance-draft', 'c1', 'lesson']
+  client.setQueryData(draft, { s2: { status: 'PRESENT', version: 0 } })
   expect(await screen.findByRole('link', { name: 'Tải hồ sơ của em' })).toHaveAttribute(
     'href',
     `${api}/students/s1/export`,
@@ -271,6 +275,7 @@ test('the owner erases a student after typing the code', async () => {
 
   await screen.findByRole('heading', { name: 'Xóa hồ sơ của Nguyễn An' })
   expect(screen.getByText(/đang bảo lưu 3 buổi/)).toBeInTheDocument()
+  expect(screen.getByText(/buổi đã học mà chưa tính tiền/)).toBeInTheDocument()
   expect(screen.getByText(/Liên hệ dùng chung với anh chị em/)).toBeInTheDocument()
   type('Gõ mã HS0001 để xác nhận', 'HS1')
   press('Xóa vĩnh viễn')
@@ -278,6 +283,8 @@ test('the owner erases a student after typing the code', async () => {
   type('Gõ mã HS0001 để xác nhận', 'HS0001')
   press('Xóa vĩnh viễn')
   expect(await screen.findByRole('heading', { name: 'Đã xóa hồ sơ' })).toBeInTheDocument()
+  expect(client.getQueryData(['student', 'c1', 's1'])).toBeUndefined()
+  expect(client.getQueryData(draft), 'not saved anywhere else').toBeDefined()
   expect(calls.filter((call) => call.route.startsWith('POST')).map((call) => call.body)).toEqual([
     { code: 'HS1' },
     { code: 'HS0001' },
@@ -289,7 +296,7 @@ test('what is unfinished comes before erasing', async () => {
     ...asOwner,
     [`GET ${api}/students/s1`]: [[200, an]],
     [`GET ${api}/students/s1/erasure`]: [
-      [200, { outcome: 'ANONYMIZE', blockers: ['ENROLLED', 'OWED'], reserved_sessions: 0 }],
+      [200, { outcome: 'ANONYMIZE', blockers: ['ENROLLED', 'OWED'], reserved_sessions: 0, uncharged: false }],
     ],
   })
   open('/noi-day/c1/hoc-sinh/s1/xoa')

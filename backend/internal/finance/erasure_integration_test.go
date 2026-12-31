@@ -69,13 +69,23 @@ func TestEraseStudentWithMoney(t *testing.T) {
 	}
 	before := ledger()
 
-	assert.Equal(t, object{"outcome": "ANONYMIZE", "blockers": list{}, "reserved_sessions": 0.0}, p.post(path, object{"code": an["code"]}))
+	assert.Equal(t, object{"outcome": "ANONYMIZE", "blockers": list{}, "reserved_sessions": 0.0, "uncharged": false}, p.post(path, object{"code": an["code"]}))
 	assert.Equal(t, before, ledger())
 	a.sound()
 	assert.Equal(t, "Học sinh đã xóa", p.tuition(an)["full_name"])
 
 	// Nothing new starts for them.
 	p.refused(http.StatusConflict, "consent_refused", http.MethodPost, "/opening-debts", openingDebt(an))
+	assert.Equal(t, true, p.payments(an["id"])["erased"])
+	p.refused(http.StatusConflict, "student_erased", http.MethodPost, "/payments", batch(true, p.line(an["id"], nil, 100_000)))
+
+	adjust := fmt.Sprintf("/charges/%v/adjustments", items(p.tuition(an)["charges"])[0]["id"])
+	p.refused(http.StatusConflict, "student_erased", http.MethodPost, adjust, object{"amount": 50_000, "cost": 500_000, "reason": "Tiền sách"})
+
+	// What was booked by mistake can still be put right.
+	p.post(fmt.Sprintf("/refunds/%v/reversal", items(p.payments(an["id"])["refunds"])[0]["id"]), object{"reason": "Chưa hoàn"})
+	p.decide(paid, "REVERSE")
+	p.post(adjust, object{"amount": -500_000, "cost": 500_000, "reason": "Không thu nữa"})
 }
 
 // Sessions already paid for are given back, or not, before the student is gone.
@@ -91,6 +101,43 @@ func TestEraseStudentWithUnusedSessions(t *testing.T) {
 	p.withdraw(class, p.enrollmentOf(class, an), days(-1))
 
 	assert.Equal(t, list{"UNUSED_SESSIONS"}, p.get(fmt.Sprintf("/students/%v/erasure", an["id"]))["blockers"])
+}
+
+// Lessons that nobody charged for are the owner's to forget, so this only warns.
+func TestEraseStudentWithUnchargedLessons(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+
+	for name, policy := range map[string]object{
+		"tháng": p.monthly(500_000), "gói": p.packages(100_000, 1), "khóa": p.policy("COURSE", object{
+			"amount": 1_000_000, "course_sessions": 10, "installments": list{object{"amount": 1_000_000, "due_on": days(20)}},
+		}),
+	} {
+		class, an, refused := p.class("Lớp "+name, nil), p.student("An "+name), p.student("Bình "+name)
+		lessons := p.lessons(class, firstDays(2)...)
+		p.enroll(class, day(firstDays(1)[0]), an, refused)
+
+		uncharged := func(student object) []any {
+			view := p.get(fmt.Sprintf("/students/%v/erasure", student["id"]))
+
+			return []any{view["uncharged"], view["blockers"]}
+		}
+
+		for _, lesson := range lessons {
+			p.mark(lesson, an, "PRESENT")
+			p.mark(lesson, refused, "PRESENT")
+		}
+
+		// Set late, so that a course is not charged on enrolling.
+		p.put(fmt.Sprintf("/classes/%v/tuition", class["id"]), object{"policy_id": policy["id"], "period_day": 1})
+		p.withdraw(class, p.enrollmentOf(class, an), days(-1))
+		p.withdraw(class, p.enrollmentOf(class, refused), days(-1))
+		p.consent(refused, "DECLINED")
+		assert.Equal(t, true, uncharged(an)[0], name)
+		assert.Equal(t, false, uncharged(refused)[0], name)
+	}
 }
 
 // Money without a class, such as a debt from before, is reason enough to keep the line.

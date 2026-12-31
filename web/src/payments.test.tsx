@@ -101,6 +101,7 @@ test('confirms several statements at once, and only those that are shown', async
 test('a receptionist records, and leaves confirming to others', async () => {
   const before: StudentPayments = {
     ...an,
+    erased: false,
     owed: 800_000,
     credit: 50_000,
     revision: 'r1',
@@ -151,6 +152,7 @@ test('a receptionist records, and leaves confirming to others', async () => {
 test('confirms, takes back and uses credit', async () => {
   const of: StudentPayments = {
     ...an,
+    erased: false,
     owed: 800_000,
     credit: 50_000,
     revision: 'r1',
@@ -182,6 +184,7 @@ test('confirms, takes back and uses credit', async () => {
 test('dropping a payment does not turn into reversing one that was confirmed meanwhile', async () => {
   const of = (one: Payment): StudentPayments => ({
     ...an,
+    erased: false,
     owed: 0,
     credit: 0,
     revision: 'r1',
@@ -304,6 +307,7 @@ test('sets where the money goes', async () => {
 test('hands credit back, and undoes one entered by mistake', async () => {
   const of: StudentPayments = {
     ...an,
+    erased: false,
     owed: 0,
     credit: 300_000,
     revision: 'r1',
@@ -348,4 +352,22 @@ test('hands credit back, and undoes one entered by mistake', async () => {
       { amount: 250_000, method: 'CASH', refunded_on: '2026-12-24', reason: 'Em nghỉ học', revision: 'r1' },
     ],
   ])
+})
+
+test('takes no more money for a student who was erased', async () => {
+  const of: StudentPayments = {
+    ...an,
+    full_name: 'Học sinh đã xóa',
+    erased: true,
+    owed: 0,
+    credit: 0,
+    revision: 'r1',
+    statements: [],
+    payments: [],
+    refunds: [],
+  }
+  serve({ ...signedInWith('payment.record', 'payment.confirm'), [`GET ${api}/students/s1/payments`]: [[200, of]] })
+  open('/noi-day/c1/hoc-sinh/s1/thu-tien')
+  expect(await screen.findByText(/không ghi thêm tiền được/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Ghi tiền đã nhận' })).not.toBeInTheDocument()
 })

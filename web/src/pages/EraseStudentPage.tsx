@@ -132,7 +132,7 @@ function Consequences({ erasure, student }: { erasure: Erasure; student: Student
         <>
           <p>
             <strong>Sẽ xóa:</strong> tên, ngày sinh, địa chỉ, liên hệ của phụ huynh, quyền xem của tài khoản phụ huynh,
-            lý do giảm học phí của em ở lớp và lý do sửa điểm danh.
+            lý do giảm học phí của em ở lớp và lý do sửa điểm danh, cả ở các bạn được sửa cùng lần đó.
           </p>
           <p>
             <strong>Vẫn giữ:</strong> điểm danh, sổ tiền kèm lý do điều chỉnh, và ngày phụ huynh đã đồng ý, dưới mã{' '}
@@ -149,6 +149,12 @@ function Consequences({ erasure, student }: { erasure: Erasure; student: Student
           Em đang bảo lưu {erasure.reserved_sessions} buổi và sẽ mất các buổi này.
         </p>
       )}
+      {erasure.uncharged && (
+        <p className="rounded-lg bg-amber-50 p-3 text-amber-950">
+          Em còn buổi đã học mà chưa tính tiền. Nếu còn muốn thu thì hãy tính tiền và thu xong trước, vì xóa rồi thì
+          không tính được nữa.
+        </p>
+      )}
       <p>Bản sao lưu của hệ thống còn giữ dữ liệu cũ thêm khoảng 5 đến 10 tuần rồi tự hết.</p>
       <Download href={exportStudentUrl(id, student.id)}>Tải hồ sơ của em trước khi xóa</Download>
     </section>
@@ -163,7 +169,8 @@ function Confirm({ student, done }: { student: Student; done: (outcome: Erasure[
     onSuccess: ({ outcome }) => {
       done(outcome)
       // The name is in lists of classes, lessons and money too.
-      client.removeQueries({ type: 'inactive' })
+      // What was tapped but not saved in other lessons is only here, and has no names.
+      client.removeQueries({ type: 'inactive', predicate: ({ queryKey }) => queryKey[0] !== 'attendance-draft' })
       client.removeQueries({ queryKey: ['student', id, student.id] })
     },
     onError: (error) => {

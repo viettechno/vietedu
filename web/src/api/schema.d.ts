@@ -1971,6 +1971,8 @@ export interface components {
             blockers: components["schemas"]["ErasureBlocker"][];
             /** @description Số buổi đang bảo lưu mà em sẽ mất */
             reserved_sessions: number;
+            /** @description Em còn buổi đã học ở lớp đã nghỉ mà chưa tính tiền. Xóa rồi thì không tính được nữa */
+            uncharged: boolean;
         };
         /**
          * @description ENROLLED là còn ở trong lớp. OWED là còn nợ học phí. CREDIT là còn số dư. PENDING_PAYMENT là có khoản chờ xác nhận. UNUSED_SESSIONS là chưa quyết định trả lại phần chưa học
@@ -2977,6 +2979,8 @@ export interface components {
             reason: string;
         };
         StudentPayments: components["schemas"]["StudentName"] & {
+            /** @description Hồ sơ đã xóa thông tin: không ghi thêm tiền, chỉ sửa được khoản ghi nhầm */
+            erased: boolean;
             /** @description Tổng còn nợ, gồm cả khoản chưa đến hạn */
             owed: number;
             credit: number;

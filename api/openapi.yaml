@@ -2357,7 +2357,7 @@ components:
               items: { $ref: "#/components/schemas/StudentEnrollment" }
     Erasure:
       type: object
-      required: [outcome, blockers, reserved_sessions]
+      required: [outcome, blockers, reserved_sessions, uncharged]
       properties:
         outcome:
           type: string
@@ -2368,6 +2368,7 @@ components:
           description: Phải xong những việc này trước, vì sau đó không còn biết liên hệ với ai
           items: { $ref: "#/components/schemas/ErasureBlocker" }
         reserved_sessions: { type: integer, description: Số buổi đang bảo lưu mà em sẽ mất }
+        uncharged: { type: boolean, description: "Em còn buổi đã học ở lớp đã nghỉ mà chưa tính tiền. Xóa rồi thì không tính được nữa" }
     ErasureBlocker:
       type: string
       enum: [ENROLLED, OWED, CREDIT, PENDING_PAYMENT, UNUSED_SESSIONS]
@@ -3415,8 +3416,9 @@ components:
       allOf:
         - $ref: "#/components/schemas/StudentName"
         - type: object
-          required: [owed, credit, revision, statements, payments, refunds]
+          required: [erased, owed, credit, revision, statements, payments, refunds]
           properties:
+            erased: { type: boolean, description: "Hồ sơ đã xóa thông tin: không ghi thêm tiền, chỉ sửa được khoản ghi nhầm" }
             owed: { type: integer, description: "Tổng còn nợ, gồm cả khoản chưa đến hạn" }
             credit: { type: integer }
             revision: { type: string }

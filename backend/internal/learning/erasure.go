@@ -25,9 +25,10 @@ const (
 // erasure is what erasing a student does. Attendance and money stay, because
 // others need them (lessons taught, accounts), but no longer tell who it was.
 type erasure struct {
-	Outcome  string   `json:"outcome"`
-	Blockers []string `json:"blockers"`
-	Reserved int64    `json:"reserved_sessions"`
+	Outcome   string   `json:"outcome"`
+	Blockers  []string `json:"blockers"`
+	Reserved  int64    `json:"reserved_sessions"`
+	Uncharged bool     `json:"uncharged"`
 }
 
 func (s *Service) planErasure(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, found student) (erasure, error) {
@@ -47,7 +48,8 @@ func (s *Service) planErasure(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, f
 		plan.Outcome = outcomeDelete
 	}
 
-	plan.Reserved = open.Reserved
+	// These are lost, which is for the owner to accept.
+	plan.Reserved, plan.Uncharged = open.Reserved, open.Uncharged
 
 	// Until their last day is over there can be another lesson, and tuition does
 	// not ask yet what happens to unused sessions.
@@ -165,9 +167,8 @@ func (s *Service) erase(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, found s
 		}
 	}
 
-	return audit.Record(ctx, tx, audit.Entry{
-		Action: action, EntityType: entityStudent, EntityID: found.ID, Before: map[string]string{fieldCode: found.Code},
-	})
+	// Without the code: the log cannot be changed, and a code can have a name in it.
+	return audit.Record(ctx, tx, audit.Entry{Action: action, EntityType: entityStudent, EntityID: found.ID})
 }
 
 // anonymize removes what tells who a student is. The code stays, so that the
@@ -192,10 +193,14 @@ func anonymize(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, found student) e
 		// Nobody is waiting for these any more.
 		{"dropped makeups", `UPDATE learning.attendance_records SET dropped_makeup_for = NULL
 			WHERE organization_id = $1 AND student_id = $2 AND dropped_makeup_for IS NOT NULL`, nil},
-		{"reasons for changed attendance", `UPDATE learning.attendance_changes c SET reason = NULL
+		// One reason is written for everyone who was corrected at once, so it is in the lines of classmates too.
+		{"reasons for changed attendance", `UPDATE learning.attendance_changes c SET reason = $3
 			FROM learning.attendance_records a
-			WHERE a.organization_id = c.organization_id AND a.id = c.attendance_id
-			  AND c.organization_id = $1 AND a.student_id = $2 AND c.reason IS NOT NULL`, nil},
+			WHERE a.organization_id = c.organization_id AND a.id = c.attendance_id AND c.organization_id = $1
+			  AND (a.session_id, c.changed_by, c.reason) IN (SELECT o.session_id, m.changed_by, m.reason
+				FROM learning.attendance_changes m
+				JOIN learning.attendance_records o ON o.organization_id = m.organization_id AND o.id = m.attendance_id
+				WHERE m.organization_id = $1 AND o.student_id = $2)`, []any{erasedNote}},
 		{"reasons for discounts", `UPDATE learning.enrollments SET discount_reason = $3
 			WHERE organization_id = $1 AND student_id = $2 AND discount_reason IS NOT NULL`, []any{erasedNote}},
 		// That someone agreed, when and to which form is the center's proof.

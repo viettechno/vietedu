@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -269,6 +270,10 @@ func (s *Service) recordPayments(
 		return nil, err
 	}
 
+	if err := refuseErased(ctx, tx, orgID, students...); err != nil {
+		return nil, err
+	}
+
 	standings, err := s.readStandings(ctx, tx, orgID, nil)
 	if err != nil {
 		return nil, err
@@ -350,6 +355,21 @@ func checkStudents(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.U
 		if !known[id] {
 			return httpapi.ErrNotFound
 		}
+	}
+
+	return nil
+}
+
+// refuseErased keeps new money and higher prices away from students whose data
+// was erased. What was booked by mistake can still be taken back.
+func refuseErased(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids ...uuid.UUID) error {
+	names, err := learning.StudentNames(ctx, tx, orgID, ids)
+	if err != nil {
+		return err
+	}
+
+	if slices.ContainsFunc(names, func(name learning.StudentName) bool { return name.Erased }) {
+		return errStudentErased
 	}
 
 	return nil
@@ -537,6 +557,7 @@ func (p payment) close(ctx context.Context, tx pgx.Tx, member identity.Member, s
 type studentPayments struct {
 	learning.StudentName
 
+	Erased     bool            `json:"erased"`
 	Owed       int64           `json:"owed"`
 	Credit     int64           `json:"credit"`
 	Revision   string          `json:"revision"`
@@ -563,7 +584,8 @@ func (s *Service) readStudentPayments(ctx context.Context, tx pgx.Tx, member ide
 	}
 
 	is := standings[id]
-	view.StudentName, view.Owed, view.Credit, view.Revision = names[0], is.Owed, is.Credit, is.revision()
+	view.StudentName, view.Erased = names[0], names[0].Erased
+	view.Owed, view.Credit, view.Revision = is.Owed, is.Credit, is.revision()
 
 	if view.Statements, err = s.readOpen(ctx, tx, member.OrganizationID, &id); err != nil {
 		return view, err

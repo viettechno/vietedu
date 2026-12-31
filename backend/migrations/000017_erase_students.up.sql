@@ -19,10 +19,12 @@ CREATE POLICY erased_delete ON learning.consent_records AS RESTRICTIVE FOR DELET
   USING (EXISTS (SELECT FROM learning.students s
     WHERE s.organization_id = consent_records.organization_id AND s.id = consent_records.student_id AND s.erased_at IS NOT NULL));
 
+-- Một lý do sửa điểm danh được ghi cho mọi em sửa cùng lúc, nên mở theo buổi có em đã xóa chứ không chỉ theo em.
 GRANT UPDATE (reason) ON learning.attendance_changes TO vietedu_app;
 CREATE POLICY erased_update ON learning.attendance_changes AS RESTRICTIVE FOR UPDATE TO vietedu_app
   USING (EXISTS (SELECT FROM learning.attendance_records a
-    JOIN learning.students s ON s.organization_id = a.organization_id AND s.id = a.student_id
+    JOIN learning.attendance_records o ON o.organization_id = a.organization_id AND o.session_id = a.session_id
+    JOIN learning.students s ON s.organization_id = o.organization_id AND s.id = o.student_id
     WHERE a.organization_id = attendance_changes.organization_id AND a.id = attendance_changes.attendance_id AND s.erased_at IS NOT NULL));
 
 -- Xóa hẳn chỉ khi chưa từng ghi danh và chưa có dòng tiền nào: khóa ngoại chặn các trường hợp còn lại.

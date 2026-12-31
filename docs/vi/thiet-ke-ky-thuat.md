@@ -191,10 +191,10 @@ Làm theo yêu cầu của phụ huynh (PRD mục 9.2), migration `000017_erase_
 - **Xóa hẳn** khi em chưa từng ghi danh và chưa có dòng tiền nào. **Ẩn danh** trong mọi trường hợp khác. Server tự chọn, `GET /students/{id}/erasure` cho biết trước.
 - **Ẩn danh bỏ:** tên, ngày sinh, địa chỉ, liên hệ (liên hệ dùng chung với anh chị em thì còn ở các em đó), quyền xem của tài khoản phụ huynh, lý do giảm giá của ghi danh, lý do sửa điểm danh, và tên người trả lời cùng ghi chú bằng chứng trong bản ghi đồng ý.
 - **Ẩn danh giữ:** mã học sinh để đối chiếu sổ, ghi danh, điểm danh, ngày và nội dung câu trả lời đồng ý, và toàn bộ `finance`, kể cả lý do điều chỉnh. Không sửa sổ tiền, nên tên người gõ trong lý do điều chỉnh hoặc trong mã học sinh thì vẫn còn; màn hình có nhắc. Tài khoản đăng nhập là của phụ huynh nên không bị xóa.
-- **Phải xong trước:** em đã nghỉ mọi lớp và ngày học cuối đã qua, không còn nợ, số dư, khoản chờ xác nhận hay buổi chưa học đang chờ quyết định. Sau khi xóa thì không còn biết liên hệ với ai. Buổi bảo lưu thì chỉ cảnh báo là sẽ mất.
-- **Không lấy lại được:** phải gõ lại mã học sinh. Hồ sơ có `students.erased_at` thì không sửa, không cho học lại, và `consentOf` trả về WITHDRAWN nên không có điểm danh hay khoản thu mới (CON-04).
-- **Bảng chỉ thêm dòng** (`consent_records`, `attendance_changes`) vẫn chỉ thêm dòng: policy RESTRICTIVE chỉ mở vài cột cho học sinh đã có `erased_at`.
-- **Nhật ký** ghi ai xuất, ai xóa, lúc nào, và mã học sinh. **Bản sao lưu** còn dữ liệu cũ cho tới khi hết hạn; khôi phục thì phải xóa lại, xem [Vận hành](van-hanh.md#sau-khi-khôi-phục).
+- **Phải xong trước:** em đã nghỉ mọi lớp và ngày học cuối đã qua, không còn nợ, số dư, khoản chờ xác nhận hay buổi chưa học đang chờ quyết định. Sau khi xóa thì không còn biết liên hệ với ai. Buổi bảo lưu, và buổi đã học ở lớp đã nghỉ mà chưa tính tiền, thì chỉ cảnh báo: chủ được quyền bỏ phần đó. Gia đình đã rút đồng ý thì không cảnh báo buổi chưa tính tiền, vì đằng nào cũng không tạo khoản thu mới được (CON-04).
+- **Không lấy lại được:** phải gõ lại mã học sinh. Hồ sơ có `students.erased_at` thì không sửa, không cho học lại, và `consentOf` trả về WITHDRAWN nên không có điểm danh hay khoản thu mới (CON-04). `finance` từ chối ghi tiền mới và tăng khoản cũ (`student_erased`), nhưng vẫn cho đảo khoản ghi nhầm và giảm nợ để sổ đúng.
+- **Bảng chỉ thêm dòng** (`consent_records`, `attendance_changes`) vẫn chỉ thêm dòng: policy RESTRICTIVE chỉ mở vài cột cho học sinh đã có `erased_at`. Một lý do sửa điểm danh được chép cho mọi em sửa cùng lúc, nên policy của `attendance_changes` mở theo buổi, và lý do giống hệt ở các bạn cùng lần sửa cũng thành "Đã xóa".
+- **Nhật ký** ghi ai xuất, ai xóa, lúc nào và `id` của hồ sơ. Không ghi mã học sinh, vì mã có thể chứa tên mà nhật ký thì không sửa được. **Bản sao lưu** còn dữ liệu cũ cho tới khi hết hạn; khôi phục thì phải xóa lại, xem [Vận hành](van-hanh.md#sau-khi-khôi-phục).
 
 ### Lớp, lịch học và ghi danh
 
