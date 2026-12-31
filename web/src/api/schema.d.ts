@@ -422,6 +422,47 @@ export interface paths {
         patch: operations["updateStudent"];
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/students/{studentId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        /** Mọi dữ liệu về một học sinh, để gửi khi phụ huynh yêu cầu. Chỉ chủ tải được, kể cả khi hết gói */
+        get: operations["exportStudent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/students/{studentId}/erasure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        /** Xóa hồ sơ này thì chuyện gì xảy ra, và còn vướng việc gì. Chỉ chủ xem được */
+        get: operations["previewErasure"];
+        put?: never;
+        /** Xóa hẳn hoặc ẩn danh hồ sơ. Không lấy lại được. Chỉ chủ làm được, kể cả khi hết gói */
+        post: operations["eraseStudent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/students/{studentId}/guardians": {
         parameters: {
             query?: never;
@@ -1666,7 +1707,7 @@ export interface components {
             used?: number;
         };
         /** @enum {string} */
-        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "invalid_schedule" | "repeated_class" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "sessions_changed" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "policy_name_taken" | "policy_in_use" | "invalid_amount" | "installments_mismatch" | "tuition_changed" | "credit_refunded" | "invalid_account_number" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "contact_mismatch" | "invitation_accepted" | "student_limit_reached" | "subscription_expired" | "feature_not_included" | "internal";
+        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "forbidden" | "organization_suspended" | "not_found" | "link_invalid" | "email_taken" | "already_member" | "login_required" | "wrong_account" | "conflict" | "too_many_attempts" | "email_unavailable" | "invalid_phone" | "invalid_date" | "invalid_choice" | "contact_required" | "code_taken" | "possible_duplicate" | "consent_needs_parent" | "consent_out_of_order" | "last_guardian" | "guardian_has_consent" | "file_too_large" | "unreadable_file" | "missing_columns" | "too_many_rows" | "several_sheets" | "repeated_column" | "already_imported" | "nothing_to_import" | "invalid_schedule" | "repeated_class" | "class_name_taken" | "class_ended" | "overlapping_slots" | "session_overlap" | "sessions_changed" | "already_enrolled" | "student_archived" | "still_enrolled" | "date_out_of_order" | "session_not_today" | "attendance_changed" | "consent_refused" | "policy_name_taken" | "policy_in_use" | "invalid_amount" | "installments_mismatch" | "tuition_changed" | "credit_refunded" | "invalid_account_number" | "not_missed" | "already_made_up" | "has_makeup" | "already_in_session" | "contact_mismatch" | "invitation_accepted" | "student_erased" | "erasure_blocked" | "wrong_code" | "student_limit_reached" | "subscription_expired" | "feature_not_included" | "internal";
         Email: string;
         /** @description Không nhận mật khẩu quá phổ biến hoặc trùng email */
         Password: string;
@@ -1903,6 +1944,8 @@ export interface components {
             full_name: string;
             birth_date: components["schemas"]["BirthDate"];
             archived: boolean;
+            /** @description Hồ sơ đã ẩn danh: không còn tên và liên hệ, không sửa hay cho học lại được */
+            erased: boolean;
             consent: components["schemas"]["ConsentStatus"];
             guardians: components["schemas"]["Guardian"][];
         };
@@ -1972,6 +2015,28 @@ export interface components {
             consents: components["schemas"]["ConsentRecord"][];
             /** @description Các lớp đã và đang học, mới nhất trước. Giáo viên chỉ thấy lớp mình dạy */
             enrollments: components["schemas"]["StudentEnrollment"][];
+        };
+        Erasure: {
+            /**
+             * @description DELETE khi em chưa từng ghi danh và chưa có dòng tiền nào. Còn lại thì giữ điểm danh và sổ tiền, bỏ mọi thứ nhận ra em và phụ huynh
+             * @enum {string}
+             */
+            outcome: "DELETE" | "ANONYMIZE";
+            /** @description Phải xong những việc này trước, vì sau đó không còn biết liên hệ với ai */
+            blockers: components["schemas"]["ErasureBlocker"][];
+            /** @description Số buổi đang bảo lưu mà em sẽ mất */
+            reserved_sessions: number;
+            /** @description Em còn buổi đã học ở lớp đã nghỉ mà chưa điểm danh hoặc chưa tính tiền. Xóa rồi thì không tính được nữa */
+            uncharged: boolean;
+        };
+        /**
+         * @description ENROLLED là còn ở trong lớp. OWED là còn nợ học phí. CREDIT là còn số dư. PENDING_PAYMENT là có khoản chờ xác nhận. UNUSED_SESSIONS là chưa quyết định trả lại phần chưa học. TUITION_CHANGED là học phí tháng đã phát hành bị lệch mà chưa quyết định
+         * @enum {string}
+         */
+        ErasureBlocker: "ENROLLED" | "OWED" | "CREDIT" | "PENDING_PAYMENT" | "UNUSED_SESSIONS" | "TUITION_CHANGED";
+        EraseStudentRequest: {
+            /** @description Mã của em, gõ lại để chắc không xóa nhầm */
+            code: string;
         };
         ConsentRecord: {
             /** Format: uuid */
@@ -2315,7 +2380,7 @@ export interface components {
             status: components["schemas"]["AttendanceStatus"];
             /** @description Tăng mỗi lần sửa, 0 là chưa có bản ghi */
             version: number;
-            /** @description false khi phụ huynh từ chối hoặc rút đồng ý và em chưa được điểm danh ở buổi này */
+            /** @description false khi phụ huynh từ chối hoặc rút đồng ý và em chưa được điểm danh ở buổi này, hoặc hồ sơ của em đã xóa */
             markable: boolean;
             /** @description Chuỗi rỗng là chưa điểm danh */
             marked_by: string;
@@ -3003,6 +3068,8 @@ export interface components {
             reason: string;
         };
         StudentPayments: components["schemas"]["StudentName"] & {
+            /** @description Hồ sơ đã xóa thông tin: không ghi thêm tiền, chỉ sửa được khoản ghi nhầm */
+            erased: boolean;
             /** @description Tổng còn nợ, gồm cả khoản chưa đến hạn */
             owed: number;
             credit: number;
@@ -3820,6 +3887,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Student"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    exportStudent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File Excel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+            429: components["responses"]["E429"];
+        };
+    };
+    previewErasure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kết quả sẽ có */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erasure"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    eraseStudent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                studentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EraseStudentRequest"];
+            };
+        };
+        responses: {
+            /** @description Đã làm */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erasure"];
                 };
             };
             400: components["responses"]["E400"];

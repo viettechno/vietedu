@@ -11,6 +11,7 @@ import (
 
 	"github.com/viettechno/vietedu/backend/internal/identity"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+	"github.com/viettechno/vietedu/backend/internal/platform/spreadsheet"
 )
 
 // This file is what the finance module needs to know about classes: who has
@@ -28,6 +29,23 @@ type Billing interface {
 	// Settled reports for each lesson whether tuition already accounts for it, so
 	// that the center does not owe another one. It changes nothing and needs no lock.
 	Settled(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, lessons []MissedLesson) ([]bool, error)
+	// Unfinished tells what is still open with a student who is to be erased. It
+	// changes nothing and needs no lock.
+	Unfinished(ctx context.Context, tx pgx.Tx, orgID, studentID uuid.UUID) (Unfinished, error)
+	// ExportStudent adds the tuition and the money of a student to book.
+	ExportStudent(ctx context.Context, tx pgx.Tx, book *spreadsheet.Book, orgID, studentID uuid.UUID) error
+}
+
+// Unfinished is what a center and a student still have to settle.
+type Unfinished struct {
+	Ledger         bool // there are lines about money, which have to be kept
+	Owed           bool
+	Credit         bool
+	PendingPayment bool
+	UnusedSessions bool // someone has to decide what happens to them
+	Reserved       int64
+	Uncharged      bool // they had lessons that nobody marked or charged for
+	Changed        bool // someone has to decide about a month that costs something else now
 }
 
 func (s *Service) enrolled(ctx context.Context, tx pgx.Tx, member identity.Member, enrollments []uuid.UUID) error {
@@ -66,6 +84,9 @@ type StudentName struct {
 	Code     string    `json:"code"`
 	FullName string    `json:"full_name"`
 	Consent  string    `json:"consent"`
+
+	// Erased is only set by StudentNames.
+	Erased bool `json:"-"`
 }
 
 // Refused reports whether the guardians do not allow new charges (CON-04). No
@@ -75,7 +96,7 @@ func (s StudentName) Refused() bool { return consentStops(s.Consent) }
 // StudentNames returns the students with these IDs, by name.
 func StudentNames(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, ids []uuid.UUID) ([]StudentName, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT v.id, v.code, v.full_name, `+consentOf("v")+` FROM learning.students v
+		SELECT v.id, v.code, v.full_name, `+consentOf("v")+`, v.erased_at IS NOT NULL FROM learning.students v
 		WHERE v.organization_id = $1 AND v.id = ANY ($2)
 		ORDER BY substring(v.name_key FROM '[^ ]+$'), v.name_key, v.id`, orgID, ids)
 	if err != nil {
@@ -326,6 +347,17 @@ func LessonsHad(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, enrollments []u
 		SELECT e.id, count(*) FROM learning.enrollments e
 		JOIN learning.class_sessions s ON s.organization_id = e.organization_id AND s.class_id = e.class_id
 		WHERE e.organization_id = $1 AND e.id = ANY ($2) AND s.status <> 'CANCELLED' AND s.starts_at <= now() AND `+attendsOn(sessionDay)+`
+		GROUP BY e.id`, orgID, enrollments)
+}
+
+// LessonsUnmarked counts those of LessonsHad in which the student was not marked.
+func LessonsUnmarked(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, enrollments []uuid.UUID) (map[uuid.UUID]int64, error) {
+	return countLessons(ctx, tx, `
+		SELECT e.id, count(*) FROM learning.enrollments e
+		JOIN learning.class_sessions s ON s.organization_id = e.organization_id AND s.class_id = e.class_id
+		WHERE e.organization_id = $1 AND e.id = ANY ($2) AND s.status <> 'CANCELLED' AND s.starts_at <= now() AND `+attendsOn(sessionDay)+`
+		  AND NOT EXISTS (SELECT FROM learning.attendance_records a WHERE a.organization_id = s.organization_id
+			AND a.session_id = s.id AND a.student_id = e.student_id AND a.status <> 'NOT_MARKED')
 		GROUP BY e.id`, orgID, enrollments)
 }
 

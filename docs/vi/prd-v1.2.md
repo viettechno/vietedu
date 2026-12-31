@@ -452,6 +452,7 @@ Cột “Bản” cho biết tiêu chí phải đạt ở bản dùng thử cho 
 | CON-02 | Không ghi được đồng ý nếu thiếu người đồng ý, thời điểm, mục đích hoặc phiên bản mẫu | T |
 | CON-03 | Học sinh chưa có đồng ý hiện cảnh báo, nhưng vẫn điểm danh và phát hành phiếu được | T |
 | CON-04 | Phụ huynh từ chối hoặc rút đồng ý: hệ thống ngừng tạo điểm danh và phiếu mới cho học sinh đó, và báo trung tâm | T |
+| CON-05 | Xóa hồ sơ theo yêu cầu của phụ huynh: không bảng nào còn tên, ngày sinh, địa chỉ hay liên hệ của em, còn sổ tiền không đổi | T |
 | TUI-04 | Khóa 3.000.000đ chia hai đợt tạo đúng hai khoản có hạn riêng, không tạo lại khi chạy lại | T |
 | TUI-05 | Đổi giá không làm thay đổi phiếu đã phát hành | T |
 | TUI-06 | Lớp theo tháng mở ngày 20/1 có kỳ đầu từ 20/1 đến 19/2, thu trọn phí tháng | T |

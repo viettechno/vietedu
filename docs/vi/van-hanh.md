@@ -132,6 +132,7 @@ Hệ thống sao lưu tiếp vào một thư mục mới và để nguyên chỗ
 ### Sau khi khôi phục
 
 - Đăng nhập, mở một trung tâm và đối chiếu khoản thu gần nhất.
+- Hồ sơ học sinh mà trung tâm đã xóa sau thời điểm khôi phục sẽ trở lại. Nếu còn đọc được dữ liệu cũ, lấy danh sách từ nhật ký (`platform.audit_logs`, `action` là `student.anonymize` hoặc `student.delete`) rồi nhờ chủ các trung tâm đó xóa lại. Không còn thì báo mọi trung tâm kiểm tra các yêu cầu xóa trong khoảng thời gian bị mất.
 - Dữ liệu cũ nằm trong volume `pgdata`, thư mục `docker.before-…`. Xóa sau khi chắc chắn không cần, vì nó chứa dữ liệu cá nhân.
 
 ## Diễn tập

@@ -129,7 +129,7 @@ function StudentCard({ student }: { student: StudentSummary }) {
             {relationNames[guardian.relation]}: {guardian.full_name}, {guardian.phone || guardian.email}
           </span>
         ))}
-        {student.consent !== 'GRANTED' && <ConsentBadge status={student.consent} />}
+        {student.consent !== 'GRANTED' && !student.erased && <ConsentBadge status={student.consent} />}
       </Link>
     </li>
   )

@@ -404,6 +404,60 @@ paths:
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
         "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/students/{studentId}/export:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: exportStudent
+      summary: Mọi dữ liệu về một học sinh, để gửi khi phụ huynh yêu cầu. Chỉ chủ tải được, kể cả khi hết gói
+      responses:
+        "200":
+          description: File Excel
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+        "429": { $ref: "#/components/responses/E429" }
+  /v1/organizations/{organizationId}/students/{studentId}/erasure:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: studentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: previewErasure
+      summary: Xóa hồ sơ này thì chuyện gì xảy ra, và còn vướng việc gì. Chỉ chủ xem được
+      responses:
+        "200":
+          description: Kết quả sẽ có
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Erasure" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
+    post:
+      operationId: eraseStudent
+      summary: Xóa hẳn hoặc ẩn danh hồ sơ. Không lấy lại được. Chỉ chủ làm được, kể cả khi hết gói
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EraseStudentRequest" }
+      responses:
+        "200":
+          description: Đã làm
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Erasure" }
+        "400": { $ref: "#/components/responses/E400" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
   /v1/organizations/{organizationId}/students/{studentId}/guardians:
     parameters:
       - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1966,6 +2020,9 @@ components:
         - already_in_session
         - contact_mismatch
         - invitation_accepted
+        - student_erased
+        - erasure_blocked
+        - wrong_code
         - student_limit_reached
         - subscription_expired
         - feature_not_included
@@ -2268,13 +2325,14 @@ components:
         archived: { type: boolean, description: true là ngừng học }
     StudentSummary:
       type: object
-      required: [id, code, full_name, birth_date, archived, consent, guardians]
+      required: [id, code, full_name, birth_date, archived, erased, consent, guardians]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
         full_name: { type: string }
         birth_date: { $ref: "#/components/schemas/BirthDate" }
         archived: { type: boolean }
+        erased: { type: boolean, description: "Hồ sơ đã ẩn danh: không còn tên và liên hệ, không sửa hay cho học lại được" }
         consent: { $ref: "#/components/schemas/ConsentStatus" }
         guardians:
           type: array
@@ -2358,6 +2416,29 @@ components:
               type: array
               description: Các lớp đã và đang học, mới nhất trước. Giáo viên chỉ thấy lớp mình dạy
               items: { $ref: "#/components/schemas/StudentEnrollment" }
+    Erasure:
+      type: object
+      required: [outcome, blockers, reserved_sessions, uncharged]
+      properties:
+        outcome:
+          type: string
+          enum: [DELETE, ANONYMIZE]
+          description: DELETE khi em chưa từng ghi danh và chưa có dòng tiền nào. Còn lại thì giữ điểm danh và sổ tiền, bỏ mọi thứ nhận ra em và phụ huynh
+        blockers:
+          type: array
+          description: Phải xong những việc này trước, vì sau đó không còn biết liên hệ với ai
+          items: { $ref: "#/components/schemas/ErasureBlocker" }
+        reserved_sessions: { type: integer, description: Số buổi đang bảo lưu mà em sẽ mất }
+        uncharged: { type: boolean, description: "Em còn buổi đã học ở lớp đã nghỉ mà chưa điểm danh hoặc chưa tính tiền. Xóa rồi thì không tính được nữa" }
+    ErasureBlocker:
+      type: string
+      enum: [ENROLLED, OWED, CREDIT, PENDING_PAYMENT, UNUSED_SESSIONS, TUITION_CHANGED]
+      description: ENROLLED là còn ở trong lớp. OWED là còn nợ học phí. CREDIT là còn số dư. PENDING_PAYMENT là có khoản chờ xác nhận. UNUSED_SESSIONS là chưa quyết định trả lại phần chưa học. TUITION_CHANGED là học phí tháng đã phát hành bị lệch mà chưa quyết định
+    EraseStudentRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, description: "Mã của em, gõ lại để chắc không xóa nhầm" }
     ConsentRecord:
       type: object
       required: [id, guardian_name, relation, decision, method, evidence_note, decided_on, recorded_at, recorded_by, form_version]
@@ -2746,7 +2827,7 @@ components:
         consent: { $ref: "#/components/schemas/ConsentStatus" }
         status: { $ref: "#/components/schemas/AttendanceStatus" }
         version: { type: integer, description: "Tăng mỗi lần sửa, 0 là chưa có bản ghi" }
-        markable: { type: boolean, description: "false khi phụ huynh từ chối hoặc rút đồng ý và em chưa được điểm danh ở buổi này" }
+        markable: { type: boolean, description: "false khi phụ huynh từ chối hoặc rút đồng ý và em chưa được điểm danh ở buổi này, hoặc hồ sơ của em đã xóa" }
         marked_by: { type: string, description: Chuỗi rỗng là chưa điểm danh }
         missed: { type: boolean, description: "Em vắng hoặc buổi bị trung tâm hủy nên xếp học bù được. Vắng ở buổi bù thì xếp lại từ buổi vắng ban đầu" }
         makeup:
@@ -3446,8 +3527,9 @@ components:
       allOf:
         - $ref: "#/components/schemas/StudentName"
         - type: object
-          required: [owed, credit, revision, statements, payments, refunds]
+          required: [erased, owed, credit, revision, statements, payments, refunds]
           properties:
+            erased: { type: boolean, description: "Hồ sơ đã xóa thông tin: không ghi thêm tiền, chỉ sửa được khoản ghi nhầm" }
             owed: { type: integer, description: "Tổng còn nợ, gồm cả khoản chưa đến hạn" }
             credit: { type: integer }
             revision: { type: string }

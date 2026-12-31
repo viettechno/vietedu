@@ -26,4 +26,4 @@ Dùng khi em không còn học ở trung tâm. Nếu em chỉ nghỉ một lớp
 
 ![Hỏi lại trước khi cho một em ngừng học](../../../assets/hoc-sinh/ho-so/02-ngung-hoc.png)
 
-Hồ sơ không bị xóa. Em nằm trong danh sách **Đã ngừng**. Khi em quay lại, mở hồ sơ và bấm **Cho học lại**.
+Hồ sơ không bị xóa; muốn xóa thì xem [khi phụ huynh xin xóa dữ liệu](/hoc-sinh/xuat-xoa-ho-so/). Em nằm trong danh sách **Đã ngừng**. Khi em quay lại, mở hồ sơ và bấm **Cho học lại**.
