@@ -275,7 +275,7 @@ test('the owner erases a student after typing the code', async () => {
 
   await screen.findByRole('heading', { name: 'Xóa hồ sơ của Nguyễn An' })
   expect(screen.getByText(/đang bảo lưu 3 buổi/)).toBeInTheDocument()
-  expect(screen.getByText(/buổi đã học mà chưa tính tiền/)).toBeInTheDocument()
+  expect(screen.getByText(/buổi đã học mà chưa điểm danh/)).toBeInTheDocument()
   expect(screen.getByText(/Liên hệ dùng chung với anh chị em/)).toBeInTheDocument()
   type('Gõ mã HS0001 để xác nhận', 'HS1')
   press('Xóa vĩnh viễn')

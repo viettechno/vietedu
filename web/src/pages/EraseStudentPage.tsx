@@ -56,7 +56,7 @@ export function EraseStudentPage() {
         <Notice>
           {done === 'DELETE'
             ? 'Hồ sơ của em đã được xóa hẳn.'
-            : 'Tên, liên hệ và mọi thông tin nhận ra em đã được xóa. Điểm danh và sổ tiền vẫn còn, không kèm tên.'}
+            : 'Tên, ngày sinh, địa chỉ và liên hệ của em đã được xóa. Điểm danh và sổ tiền vẫn còn, không kèm tên.'}
         </Notice>
         <TextLink to={`/noi-day/${id}/hoc-sinh`}>Danh sách học sinh</TextLink>
       </Page>
