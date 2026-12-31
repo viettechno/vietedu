@@ -15,6 +15,7 @@ Tài liệu này là thiết kế, chưa có code.
 | --- | --- |
 | Có gói miễn phí 3 tháng | Akagi đề xuất, 30/12/2026 |
 | Gói phân biệt theo số học sinh, ngày hết hạn và tính năng | Akagi chốt, 30/12/2026 |
+| Hết hạn thì giới hạn dần: thêm 14 ngày, sau đó chỉ không thêm được học sinh, lớp và ghi danh | Akagi chốt, 31/12/2026 |
 | Mọi chi tiết còn lại | Claude đề xuất, chờ Akagi duyệt |
 
 ## 1. Các gói
@@ -72,7 +73,7 @@ Tính năng làm sau như đối soát sao kê, nhiều chi nhánh, tính lươn
 
 Điểm danh và thu học phí không bao giờ bị khóa vì hết hạn. Nếu khóa, trung tâm mất dấu buổi học và tiền của phụ huynh, và phần mềm mất lòng tin.
 
-Mặt trái là trung tâm không nhận học sinh mới có thể dùng tiếp mà không trả tiền. Trung tâm đang hoạt động gần như luôn có em mới hoặc lớp mới, nên đề xuất chấp nhận rủi ro này lúc đầu và đo lại sau vài tháng.
+Mặt trái là trung tâm không nhận học sinh mới có thể dùng tiếp mà không trả tiền. Trung tâm đang hoạt động gần như luôn có em mới hoặc lớp mới, nên chấp nhận rủi ro này lúc đầu và đo lại sau vài tháng.
 
 **Không dùng chức năng tạm khóa tổ chức cho việc hết hạn.** Tạm khóa chặn cả nhân viên lẫn phụ huynh, chỉ dành cho vi phạm hoặc sự cố.
 
@@ -204,9 +205,8 @@ Pull request 1–3 chạm phân quyền hoặc migration, nên cần Akagi duy�
 
 ## 6. Cần Akagi quyết định
 
-1. Hết 3 tháng mà chưa mua thì sao: giới hạn dần như mục 3, chỉ cho xem, hay chuyển sang gói miễn phí nhỏ không thời hạn.
-2. Giới hạn 300 em trong 3 tháng miễn phí.
-3. Giới hạn, tính năng và giá của ba gói trả tiền ở mục 1.
+1. Giới hạn 300 em trong 3 tháng miễn phí.
+2. Giới hạn, tính năng và giá của ba gói trả tiền ở mục 1.
 
 ## Phụ lục: bản nháp migration giai đoạn 1
 
