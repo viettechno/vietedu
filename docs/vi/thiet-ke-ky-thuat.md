@@ -298,7 +298,7 @@ Khi xác nhận tiền, mọi bước dưới đây nằm trong một transactio
 - **Tính lương:** `session_teachers` lưu vai trò và số phút dạy.
 - **Dữ liệu lớn:** khóa chính bắt đầu bằng `organization_id`, nên có thể chia bảng hoặc chuyển một tổ chức lớn sang database riêng.
 
-Bảng chi phí, gói dịch vụ và đồng bộ ngoại tuyến sẽ thêm sau bản dùng thử.
+Bảng chi phí và đồng bộ ngoại tuyến sẽ thêm sau bản dùng thử. Gói dịch vụ có thiết kế riêng ở [Gói dịch vụ](goi-dich-vu.md), chưa xây.
 
 ## 4. Hạ tầng, sao lưu và bảo mật
 
