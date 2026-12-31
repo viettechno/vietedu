@@ -5,6 +5,7 @@ import { kindNames, roleNames } from '../lib/roles'
 import { productName } from '../product'
 import { LinkButton, Page, TextLink } from '../ui'
 import { DroppedNotice } from '../ui/makeups'
+import { PlanReminder } from '../ui/subscription'
 
 export function OrganizationLayout() {
   const { organizationId } = useParams()
@@ -34,6 +35,7 @@ export function OrganizationPage() {
       <p className="text-slate-600">
         {kindNames[organization.organization_kind]} · Vai trò của bạn: {roleNames[organization.role]}
       </p>
+      <PlanReminder />
       <DroppedNotice />
       <div className="space-y-3">
         {can('class.view_own') && (
@@ -69,6 +71,11 @@ export function OrganizationPage() {
         {organization.organization_kind === 'CENTER' && can('staff.manage') && (
           <LinkButton to="nhan-vien" look="plain" className="w-full">
             Nhân viên
+          </LinkButton>
+        )}
+        {can('subscription.view') && (
+          <LinkButton to="goi-dich-vu" look="plain" className="w-full">
+            Gói dịch vụ
           </LinkButton>
         )}
         {can('organization.manage') && (

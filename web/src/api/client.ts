@@ -5,6 +5,7 @@ export type ErrorCode = Schemas['Error']['code']
 export type Me = Schemas['Me']
 export type Membership = Schemas['Membership']
 export type Permission = Schemas['Permission']
+export type Subscription = Schemas['Subscription']
 export type OrganizationKind = Schemas['OrganizationKind']
 export type Role = Schemas['Role']
 export type StaffRole = Schemas['StaffRole']
@@ -122,6 +123,9 @@ export async function send<T = void>(method: Method, path: string, body?: unknow
   const text = await response.text()
   return (text ? JSON.parse(text) : undefined) as T
 }
+
+export const getSubscription = (organizationId: string, signal?: AbortSignal) =>
+  send<Subscription>('GET', `/v1/organizations/${organizationId}/subscription`, undefined, signal)
 
 /** Who is signed in, or null. */
 export async function getMe(signal?: AbortSignal): Promise<Me | null> {

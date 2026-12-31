@@ -193,7 +193,7 @@ Mỗi dòng là một pull request.
 | 1   | Database, 3 tháng miễn phí khi tạo tổ chức, API xem gói           | Xong       |
 | 2   | Chặn theo số học sinh, hết hạn và tính năng                       | Xong       |
 | 3   | Trang quản trị nội bộ: danh sách, bật và dừng gói                 | Xong       |
-| 4   | Màn hình “Gói dịch vụ” và dải nhắc trong app, kèm trang hướng dẫn | Chưa       |
+| 4   | Màn hình “Gói dịch vụ” và dải nhắc trong app, kèm trang hướng dẫn | Xong |
 | 5   | Xuất dữ liệu của trung tâm                                        | Chưa       |
 
 Pull request 1–3 chạm phân quyền hoặc migration, nên cần Akagi duyệt trước khi gộp.

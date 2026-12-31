@@ -31,6 +31,7 @@ export default defineConfig({
             'bat-dau/tao-noi-day',
             'bat-dau/nhan-vien',
             'bat-dau/vai-tro',
+            'bat-dau/goi-dich-vu',
             'bat-dau/dien-thoai',
           ],
         },

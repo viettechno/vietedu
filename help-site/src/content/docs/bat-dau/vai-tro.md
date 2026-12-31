@@ -6,6 +6,7 @@ description: Chủ, quản trị, kế toán, lễ tân và giáo viên làm đ�
 | Việc                                  | Chủ | Quản trị        | Kế toán | Lễ tân | Giáo viên            |
 | ------------------------------------- | --- | --------------- | ------- | ------ | -------------------- |
 | Đổi tên, tài khoản nhận tiền          | Có  | Không           | Không   | Không  | Không                |
+| Xem gói dịch vụ                       | Có  | Có              | Không   | Không  | Không                |
 | Mời và ngừng nhân viên                | Có  | Có, trừ kế toán | Không   | Không  | Không                |
 | Thêm, sửa hồ sơ học sinh, xếp vào lớp | Có  | Có              | Chỉ xem | Có     | Chỉ xem lớp mình dạy |
 | Tạo lớp, đổi lịch                     | Có  | Có              | Chỉ xem | Có     | Chỉ xem lớp mình dạy |
