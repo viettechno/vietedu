@@ -1971,14 +1971,14 @@ export interface components {
             blockers: components["schemas"]["ErasureBlocker"][];
             /** @description Số buổi đang bảo lưu mà em sẽ mất */
             reserved_sessions: number;
-            /** @description Em còn buổi đã học ở lớp đã nghỉ mà chưa tính tiền. Xóa rồi thì không tính được nữa */
+            /** @description Em còn buổi đã học ở lớp đã nghỉ mà chưa điểm danh hoặc chưa tính tiền. Xóa rồi thì không tính được nữa */
             uncharged: boolean;
         };
         /**
-         * @description ENROLLED là còn ở trong lớp. OWED là còn nợ học phí. CREDIT là còn số dư. PENDING_PAYMENT là có khoản chờ xác nhận. UNUSED_SESSIONS là chưa quyết định trả lại phần chưa học
+         * @description ENROLLED là còn ở trong lớp. OWED là còn nợ học phí. CREDIT là còn số dư. PENDING_PAYMENT là có khoản chờ xác nhận. UNUSED_SESSIONS là chưa quyết định trả lại phần chưa học. TUITION_CHANGED là học phí tháng đã phát hành bị lệch mà chưa quyết định
          * @enum {string}
          */
-        ErasureBlocker: "ENROLLED" | "OWED" | "CREDIT" | "PENDING_PAYMENT" | "UNUSED_SESSIONS";
+        ErasureBlocker: "ENROLLED" | "OWED" | "CREDIT" | "PENDING_PAYMENT" | "UNUSED_SESSIONS" | "TUITION_CHANGED";
         EraseStudentRequest: {
             /** @description Mã của em, gõ lại để chắc không xóa nhầm */
             code: string;
@@ -2291,7 +2291,7 @@ export interface components {
             status: components["schemas"]["AttendanceStatus"];
             /** @description Tăng mỗi lần sửa, 0 là chưa có bản ghi */
             version: number;
-            /** @description false khi phụ huynh từ chối hoặc rút đồng ý và em chưa được điểm danh ở buổi này */
+            /** @description false khi phụ huynh từ chối hoặc rút đồng ý và em chưa được điểm danh ở buổi này, hoặc hồ sơ của em đã xóa */
             markable: boolean;
             /** @description Chuỗi rỗng là chưa điểm danh */
             marked_by: string;

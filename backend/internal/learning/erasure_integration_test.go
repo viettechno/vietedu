@@ -107,7 +107,7 @@ func TestAnonymizeStudent(t *testing.T) {
 	ahead.Store(120)
 
 	assert.InDelta(t, 3, p.activeStudents(), 0)
-	assert.Equal(t, object{"outcome": "ANONYMIZE", "blockers": list{}, "reserved_sessions": 0.0, "uncharged": false}, p.erase(an))
+	assert.Equal(t, object{"outcome": "ANONYMIZE", "blockers": list{}, "reserved_sessions": 0.0, "uncharged": true}, p.erase(an), "nobody set the tuition")
 	assert.InDelta(t, 2, p.activeStudents(), 0)
 
 	// The sibling keeps the contact, and the parent the account.
@@ -132,6 +132,7 @@ func TestAnonymizeStudent(t *testing.T) {
 	assert.Equal(t, 1, notes, "that of Bình")
 
 	// It is final.
+	p.refused(http.StatusConflict, "student_erased", "", http.MethodPost, p.attendance(lesson), marking("Kinmot", mark(an, "ABSENT", 2)))
 	p.refused(http.StatusConflict, "student_erased", "", http.MethodPatch, p.path(an), object{"archived": false})
 	p.refused(http.StatusConflict, "student_erased", "", http.MethodPost, p.path(an)+"/guardians", guardian("Hoa", "0987650001"))
 	p.refused(http.StatusConflict, "student_erased", "", http.MethodGet, erasure, nil)

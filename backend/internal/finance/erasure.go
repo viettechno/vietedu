@@ -26,6 +26,11 @@ func (s *Service) Unfinished(ctx context.Context, tx pgx.Tx, orgID, studentID uu
 		return found, fmt.Errorf("find money of student: %w", err)
 	}
 
+	// Before anything that locks the student.
+	if err := s.extendMonths(ctx, tx, orgID); err != nil {
+		return found, err
+	}
+
 	tuition, err := s.readStudent(ctx, tx, orgID, studentID)
 	if err != nil {
 		return found, err
@@ -41,20 +46,26 @@ func (s *Service) Unfinished(ctx context.Context, tx pgx.Tx, orgID, studentID uu
 		found.Reserved += kept.Sessions
 	}
 
-	found.Uncharged, err = s.uncharged(ctx, tx, orgID, studentID)
+	accounts, err := s.readAccounts(ctx, tx, orgID, learning.EnrollmentFilter{StudentID: &studentID})
+	if err != nil {
+		return found, err
+	}
+
+	changes, err := s.readChanges(ctx, tx, orgID, accounts)
+	if err != nil {
+		return found, err
+	}
+
+	found.Changed = len(changes) > 0
+	found.Uncharged, err = s.uncharged(ctx, tx, orgID, accounts)
 
 	return found, err
 }
 
-// uncharged reports whether a student had lessons in a class they have left
-// that could still be charged. Without consent, nothing could (CON-04).
-func (s *Service) uncharged(ctx context.Context, tx pgx.Tx, orgID, studentID uuid.UUID) (bool, error) {
-	accounts, err := s.readAccounts(ctx, tx, orgID, learning.EnrollmentFilter{StudentID: &studentID})
-	if err != nil {
-		return false, err
-	}
-
-	courses, monthly := []uuid.UUID{}, []account{}
+// uncharged reports whether there were lessons, in a class that the student has
+// left, that could still be marked or charged. Without consent, none could (CON-04).
+func (s *Service) uncharged(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, accounts []account) (bool, error) {
+	attended, unmarked, monthly := []uuid.UUID{}, []uuid.UUID{}, []account{}
 
 	for _, a := range accounts {
 		if !a.Over || a.Refused() {
@@ -66,22 +77,28 @@ func (s *Service) uncharged(ctx context.Context, tx pgx.Tx, orgID, studentID uui
 		}
 
 		switch {
-		case a.method() == methodCourse && len(a.courses) == 0:
-			courses = append(courses, a.EnrollmentID)
+		case a.policy == nil, a.method() == methodCourse && len(a.courses) == 0:
+			attended = append(attended, a.EnrollmentID)
+		case a.method() == methodPackage:
+			unmarked = append(unmarked, a.EnrollmentID)
 		case a.method() == methodMonthly:
 			monthly = append(monthly, a)
 		}
 	}
 
-	had, err := learning.LessonsHad(ctx, tx, orgID, courses)
+	had, err := learning.LessonsHad(ctx, tx, orgID, attended)
 	if err != nil {
 		return false, err
 	}
 
-	for _, id := range courses {
-		if had[id] > 0 {
-			return true, nil
-		}
+	missing, err := learning.LessonsUnmarked(ctx, tx, orgID, unmarked)
+	if err != nil {
+		return false, err
+	}
+
+	// Both only have who had any.
+	if len(had) > 0 || len(missing) > 0 {
+		return true, nil
 	}
 
 	return s.unissued(ctx, tx, orgID, monthly)

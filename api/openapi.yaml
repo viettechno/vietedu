@@ -2368,11 +2368,11 @@ components:
           description: Phải xong những việc này trước, vì sau đó không còn biết liên hệ với ai
           items: { $ref: "#/components/schemas/ErasureBlocker" }
         reserved_sessions: { type: integer, description: Số buổi đang bảo lưu mà em sẽ mất }
-        uncharged: { type: boolean, description: "Em còn buổi đã học ở lớp đã nghỉ mà chưa tính tiền. Xóa rồi thì không tính được nữa" }
+        uncharged: { type: boolean, description: "Em còn buổi đã học ở lớp đã nghỉ mà chưa điểm danh hoặc chưa tính tiền. Xóa rồi thì không tính được nữa" }
     ErasureBlocker:
       type: string
-      enum: [ENROLLED, OWED, CREDIT, PENDING_PAYMENT, UNUSED_SESSIONS]
-      description: ENROLLED là còn ở trong lớp. OWED là còn nợ học phí. CREDIT là còn số dư. PENDING_PAYMENT là có khoản chờ xác nhận. UNUSED_SESSIONS là chưa quyết định trả lại phần chưa học
+      enum: [ENROLLED, OWED, CREDIT, PENDING_PAYMENT, UNUSED_SESSIONS, TUITION_CHANGED]
+      description: ENROLLED là còn ở trong lớp. OWED là còn nợ học phí. CREDIT là còn số dư. PENDING_PAYMENT là có khoản chờ xác nhận. UNUSED_SESSIONS là chưa quyết định trả lại phần chưa học. TUITION_CHANGED là học phí tháng đã phát hành bị lệch mà chưa quyết định
     EraseStudentRequest:
       type: object
       required: [code]
@@ -2716,7 +2716,7 @@ components:
         consent: { $ref: "#/components/schemas/ConsentStatus" }
         status: { $ref: "#/components/schemas/AttendanceStatus" }
         version: { type: integer, description: "Tăng mỗi lần sửa, 0 là chưa có bản ghi" }
-        markable: { type: boolean, description: "false khi phụ huynh từ chối hoặc rút đồng ý và em chưa được điểm danh ở buổi này" }
+        markable: { type: boolean, description: "false khi phụ huynh từ chối hoặc rút đồng ý và em chưa được điểm danh ở buổi này, hoặc hồ sơ của em đã xóa" }
         marked_by: { type: string, description: Chuỗi rỗng là chưa điểm danh }
         missed: { type: boolean, description: "Em vắng hoặc buổi bị trung tâm hủy nên xếp học bù được. Vắng ở buổi bù thì xếp lại từ buổi vắng ban đầu" }
         makeup:

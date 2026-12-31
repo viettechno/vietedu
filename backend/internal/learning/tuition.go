@@ -44,7 +44,8 @@ type Unfinished struct {
 	PendingPayment bool
 	UnusedSessions bool // someone has to decide what happens to them
 	Reserved       int64
-	Uncharged      bool // they had lessons that nobody charged for
+	Uncharged      bool // they had lessons that nobody marked or charged for
+	Changed        bool // someone has to decide about a month that costs something else now
 }
 
 func (s *Service) enrolled(ctx context.Context, tx pgx.Tx, member identity.Member, enrollments []uuid.UUID) error {
@@ -346,6 +347,17 @@ func LessonsHad(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, enrollments []u
 		SELECT e.id, count(*) FROM learning.enrollments e
 		JOIN learning.class_sessions s ON s.organization_id = e.organization_id AND s.class_id = e.class_id
 		WHERE e.organization_id = $1 AND e.id = ANY ($2) AND s.status <> 'CANCELLED' AND s.starts_at <= now() AND `+attendsOn(sessionDay)+`
+		GROUP BY e.id`, orgID, enrollments)
+}
+
+// LessonsUnmarked counts those of LessonsHad in which the student was not marked.
+func LessonsUnmarked(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, enrollments []uuid.UUID) (map[uuid.UUID]int64, error) {
+	return countLessons(ctx, tx, `
+		SELECT e.id, count(*) FROM learning.enrollments e
+		JOIN learning.class_sessions s ON s.organization_id = e.organization_id AND s.class_id = e.class_id
+		WHERE e.organization_id = $1 AND e.id = ANY ($2) AND s.status <> 'CANCELLED' AND s.starts_at <= now() AND `+attendsOn(sessionDay)+`
+		  AND NOT EXISTS (SELECT FROM learning.attendance_records a WHERE a.organization_id = s.organization_id
+			AND a.session_id = s.id AND a.student_id = e.student_id AND a.status <> 'NOT_MARKED')
 		GROUP BY e.id`, orgID, enrollments)
 }
 

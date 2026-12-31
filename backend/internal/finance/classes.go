@@ -291,6 +291,10 @@ func (s *Service) handleSetEnrollment(w http.ResponseWriter, r *http.Request) er
 			return classTuition{}, err
 		}
 
+		if err := refuseErased(ctx, tx, orgID, a.ID); err != nil {
+			return classTuition{}, err
+		}
+
 		applies := request.PolicyID
 		if applies == nil {
 			applies = a.ClassPolicy

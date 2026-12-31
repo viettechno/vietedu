@@ -79,6 +79,9 @@ func TestEraseStudentWithMoney(t *testing.T) {
 	assert.Equal(t, true, p.payments(an["id"])["erased"])
 	p.refused(http.StatusConflict, "student_erased", http.MethodPost, "/payments", batch(true, p.line(an["id"], nil, 100_000)))
 
+	p.refused(http.StatusConflict, "student_erased", http.MethodPut, "/enrollments/"+p.enrollmentOf(class, an)+"/tuition",
+		object{"policy_id": nil, "discount_percent": 10, "discount_amount": 0, "discount_reason": "Con chị Hoa", "discount_until": ""})
+
 	adjust := fmt.Sprintf("/charges/%v/adjustments", items(p.tuition(an)["charges"])[0]["id"])
 	p.refused(http.StatusConflict, "student_erased", http.MethodPost, adjust, object{"amount": 50_000, "cost": 500_000, "reason": "Tiền sách"})
 
@@ -111,7 +114,7 @@ func TestEraseStudentWithUnchargedLessons(t *testing.T) {
 	p := a.center("chu")
 
 	for name, policy := range map[string]object{
-		"tháng": p.monthly(500_000), "gói": p.packages(100_000, 1), "khóa": p.policy("COURSE", object{
+		"tháng": p.monthly(500_000), "gói": p.packages(100_000, 1), "chưa đặt": nil, "khóa": p.policy("COURSE", object{
 			"amount": 1_000_000, "course_sessions": 10, "installments": list{object{"amount": 1_000_000, "due_on": days(20)}},
 		}),
 	} {
@@ -131,13 +134,56 @@ func TestEraseStudentWithUnchargedLessons(t *testing.T) {
 		}
 
 		// Set late, so that a course is not charged on enrolling.
-		p.put(fmt.Sprintf("/classes/%v/tuition", class["id"]), object{"policy_id": policy["id"], "period_day": 1})
+		if policy != nil {
+			p.put(fmt.Sprintf("/classes/%v/tuition", class["id"]), object{"policy_id": policy["id"], "period_day": 1})
+		}
+
 		p.withdraw(class, p.enrollmentOf(class, an), days(-1))
 		p.withdraw(class, p.enrollmentOf(class, refused), days(-1))
 		p.consent(refused, "DECLINED")
 		assert.Equal(t, true, uncharged(an)[0], name)
 		assert.Equal(t, false, uncharged(refused)[0], name)
 	}
+}
+
+// A package only knows of lessons that were marked.
+func TestEraseStudentWithUnmarkedLesson(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	class, an := p.class("6A", nil), p.student("An")
+	lesson := p.lesson(class, lastMonth(1))
+	p.enroll(class, day(lastMonth(1)), an)
+	p.put(fmt.Sprintf("/classes/%v/tuition", class["id"]), object{"policy_id": p.packages(100_000, 1)["id"], "period_day": 1})
+	p.withdraw(class, p.enrollmentOf(class, an), days(-1))
+
+	path := fmt.Sprintf("/students/%v/erasure", an["id"])
+	assert.Equal(t, true, p.get(path)["uncharged"])
+	p.mark(lesson, an, "ABSENT")
+	assert.Equal(t, false, p.get(path)["uncharged"], "an absence does not use up a session")
+}
+
+// The family may be due some of an issued month after leaving in it.
+func TestEraseStudentWithChangedMonth(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	p := a.center("chu")
+	class, an := p.class("6A", p.monthly(500_000)), p.student("An")
+	p.lessons(class, lastMonth(1), lastMonth(2))
+	p.enroll(class, day(lastMonth(1)), an)
+	p.issue(monthOf(lastMonth(1)))
+	p.pay(items(p.tuition(an)["charges"])[0]["id"], 500_000)
+	p.withdraw(class, p.enrollmentOf(class, an), day(lastMonth(1)))
+
+	path := fmt.Sprintf("/students/%v/erasure", an["id"])
+	assert.Equal(t, list{"TUITION_CHANGED"}, p.get(path)["blockers"])
+
+	change := items(p.tasks()["changed"])[0]
+	after := change["after"].(object) //nolint:forcetypeassert,errcheck // A test may panic.
+	p.post(fmt.Sprintf("/charges/%v/recalculation", change["charge_id"]), object{"amount": after["amount"], "apply": true})
+	assert.Equal(t, list{"CREDIT"}, p.get(path)["blockers"])
 }
 
 // Money without a class, such as a debt from before, is reason enough to keep the line.

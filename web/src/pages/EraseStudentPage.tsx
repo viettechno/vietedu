@@ -15,8 +15,8 @@ import { onSubmit } from '../lib/forms'
 import { useOrganization } from '../lib/organization'
 import { Button, Download, ErrorNote, Field, Loading, LoadError, Notice, Page, TextLink } from '../ui'
 
-/** What has to be done first, and the page of the student where it is done. */
-const blockers: Record<ErasureBlocker, { what: string; page: string; link: string }> = {
+/** What has to be done first, and the page of the student where it is done. Null is the tuition page of the center. */
+const blockers: Record<ErasureBlocker, { what: string; page: string | null; link: string }> = {
   ENROLLED: {
     what: 'Em còn ở trong lớp, hoặc ngày học cuối chưa qua. Hãy cho em nghỉ; nếu nghỉ từ hôm nay thì ngày mai xóa được.',
     page: '',
@@ -37,6 +37,11 @@ const blockers: Record<ErasureBlocker, { what: string; page: string; link: strin
     what: 'Em còn buổi đã đóng tiền mà chưa học. Hãy chọn cách xử lý phần đó.',
     page: '/hoc-phi',
     link: 'Xem buổi chưa học',
+  },
+  TUITION_CHANGED: {
+    what: 'Học phí một tháng của em bị lệch so với số buổi, có thể phải trả lại. Hãy tính lại hoặc giữ nguyên khoản đó ở mục Học phí bị lệch.',
+    page: null,
+    link: 'Xem học phí bị lệch',
   },
 }
 
@@ -89,7 +94,7 @@ function Preview({ studentId, done }: { studentId: string; done: (outcome: Erasu
                 <li key={code} className="rounded-lg bg-amber-50 p-3 text-amber-950">
                   <p>{blockers[code].what}</p>
                   <Link
-                    to={profile + blockers[code].page}
+                    to={blockers[code].page === null ? `/noi-day/${id}/hoc-phi` : profile + blockers[code].page}
                     className="inline-flex min-h-11 items-center font-medium underline"
                   >
                     {blockers[code].link}
@@ -135,9 +140,9 @@ function Consequences({ erasure, student }: { erasure: Erasure; student: Student
             lý do giảm học phí của em ở lớp và lý do sửa điểm danh, cả ở các bạn được sửa cùng lần đó.
           </p>
           <p>
-            <strong>Vẫn giữ:</strong> điểm danh, sổ tiền kèm lý do điều chỉnh, và ngày phụ huynh đã đồng ý, dưới mã{' '}
-            {student.code} và không kèm tên. Nếu mã hoặc lý do điều chỉnh có ghi tên người thì tên đó vẫn còn: mã thì
-            sửa được trong hồ sơ trước khi xóa.
+            <strong>Vẫn giữ:</strong> điểm danh, sổ tiền và ngày phụ huynh đã đồng ý, dưới mã {student.code} và không
+            kèm tên. Lý do điều chỉnh, hoàn tiền, hủy khoản thu và hủy buổi học cũng còn, nên tên người ghi trong đó vẫn
+            còn. Mã có tên thì hãy sửa mã trước khi xóa.
           </p>
         </>
       )}
@@ -151,8 +156,8 @@ function Consequences({ erasure, student }: { erasure: Erasure; student: Student
       )}
       {erasure.uncharged && (
         <p className="rounded-lg bg-amber-50 p-3 text-amber-950">
-          Em còn buổi đã học mà chưa tính tiền. Nếu còn muốn thu thì hãy tính tiền và thu xong trước, vì xóa rồi thì
-          không tính được nữa.
+          Em còn buổi đã học mà chưa điểm danh hoặc chưa tính tiền. Nếu còn muốn thu thì hãy tính tiền và thu xong
+          trước, vì xóa rồi thì không tính được nữa.
         </p>
       )}
       <p>Bản sao lưu của hệ thống còn giữ dữ liệu cũ thêm khoảng 5 đến 10 tuần rồi tự hết.</p>

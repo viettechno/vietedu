@@ -64,6 +64,7 @@ func (s *Service) planErasure(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, f
 		{open.Credit, "CREDIT"},
 		{open.PendingPayment, "PENDING_PAYMENT"},
 		{open.UnusedSessions, "UNUSED_SESSIONS"},
+		{open.Changed, "TUITION_CHANGED"},
 	} {
 		if one.holds {
 			plan.Blockers = append(plan.Blockers, one.code)
