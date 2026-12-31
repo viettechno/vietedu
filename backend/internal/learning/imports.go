@@ -386,7 +386,7 @@ func (s *Service) handleImport(w http.ResponseWriter, r *http.Request) error {
 	var result importResult
 
 	if err := s.inOrg(r, identity.StudentManage, func(tx pgx.Tx, member identity.Member) error {
-		result, err = importStudents(r.Context(), tx, member, file, wanted)
+		result, err = s.importStudents(r.Context(), tx, member, file, wanted)
 
 		return err
 	}); err != nil {
@@ -414,7 +414,7 @@ func choose(all []importRow, wanted map[int]bool) (drafts []studentDraft, rows [
 	return drafts, rows, result
 }
 
-func importStudents(ctx context.Context, tx pgx.Tx, member identity.Member, file upload, wanted map[int]bool) (importResult, error) {
+func (s *Service) importStudents(ctx context.Context, tx pgx.Tx, member identity.Member, file upload, wanted map[int]bool) (importResult, error) {
 	if err := lockStudentList(ctx, tx, member.OrganizationID); err != nil {
 		return importResult{}, err
 	}
@@ -443,7 +443,7 @@ func importStudents(ctx context.Context, tx pgx.Tx, member identity.Member, file
 		reserved = append(reserved, row.draft.Code)
 	}
 
-	ids, err := addStudents(ctx, tx, member, drafts, reserved)
+	ids, err := s.addStudents(ctx, tx, member, drafts, reserved)
 	if err != nil {
 		return importResult{}, err
 	}

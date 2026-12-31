@@ -17,6 +17,7 @@ import (
 	"github.com/viettechno/vietedu/backend/internal/platform/audit"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
 	"github.com/viettechno/vietedu/backend/internal/platform/textinput"
+	"github.com/viettechno/vietedu/backend/internal/subscription"
 )
 
 const (
@@ -489,6 +490,10 @@ func (s *Service) handleCancelSessions(w http.ResponseWriter, r *http.Request) e
 
 	if err := s.inOrg(r, identity.ClassManage, func(tx pgx.Tx, member identity.Member) error {
 		ctx, orgID := r.Context(), member.OrganizationID
+
+		if err := s.Plans.CheckFeature(ctx, tx, orgID, subscription.BulkCancellation); err != nil {
+			return err
+		}
 
 		if err := lockTeaching(ctx, tx, orgID); err != nil {
 			return err

@@ -374,6 +374,10 @@ func (s *Service) handleCreateClass(w http.ResponseWriter, r *http.Request) erro
 	var created class
 
 	if err := s.inOrg(r, identity.ClassManage, func(tx pgx.Tx, member identity.Member) error {
+		if err := s.Plans.CheckGrowth(r.Context(), tx, member.OrganizationID); err != nil {
+			return err
+		}
+
 		if err := lockTeaching(r.Context(), tx, member.OrganizationID); err != nil {
 			return err
 		}

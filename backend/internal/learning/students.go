@@ -376,7 +376,7 @@ func (s *Service) handleCreateStudent(w http.ResponseWriter, r *http.Request) er
 			return errPossibleDuplicate
 		}
 
-		ids, err := addStudents(ctx, tx, member, []studentDraft{draft}, []string{draft.Code})
+		ids, err := s.addStudents(ctx, tx, member, []studentDraft{draft}, []string{draft.Code})
 		if err != nil {
 			return err
 		}
@@ -412,12 +412,42 @@ func lockStudentList(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) error {
 	return nil
 }
 
+// planStudents makes sure that the organization's plan has room for more active
+// students, or tells it about fewer. The caller holds lockStudentList.
+func (s *Service) planStudents(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, more int) error {
+	var active int
+	if err := tx.QueryRow(ctx,
+		`SELECT count(*) FROM learning.students WHERE organization_id = $1 AND archived_at IS NULL`, orgID).Scan(&active); err != nil {
+		return fmt.Errorf("count active students: %w", err)
+	}
+
+	return s.Plans.StudentsChange(ctx, tx, orgID, active, active+more)
+}
+
+// planArchiving is planStudents for a student who leaves or comes back.
+func (s *Service) planArchiving(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, archived bool) error {
+	if err := lockStudentList(ctx, tx, orgID); err != nil {
+		return err
+	}
+
+	if archived {
+		return s.planStudents(ctx, tx, orgID, -1)
+	}
+
+	return s.planStudents(ctx, tx, orgID, 1)
+}
+
 // addStudents stores drafts and returns their IDs in the same order. The caller
 // holds lockStudentList and has checked codes and duplicates.
 //
 // Generated codes avoid reserved ones, which include the codes in drafts.
-func addStudents(ctx context.Context, tx pgx.Tx, member identity.Member, drafts []studentDraft, reserved []string,
+func (s *Service) addStudents(
+	ctx context.Context, tx pgx.Tx, member identity.Member, drafts []studentDraft, reserved []string,
 ) ([]uuid.UUID, error) {
+	if err := s.planStudents(ctx, tx, member.OrganizationID, len(drafts)); err != nil {
+		return nil, err
+	}
+
 	branch, err := identity.DefaultBranch(ctx, tx, member.OrganizationID)
 	if err != nil {
 		return nil, err
@@ -594,6 +624,10 @@ func (s *Service) updateStudent(ctx context.Context, tx pgx.Tx, member identity.
 		archived = *change.Archived
 		if archived && slices.ContainsFunc(current.Enrollments, func(e studentEnrollment) bool { return e.open(today) }) {
 			return errStillEnrolled
+		}
+
+		if err := s.planArchiving(ctx, tx, member.OrganizationID, archived); err != nil {
+			return err
 		}
 
 		changed = append(changed, "archived")

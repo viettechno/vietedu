@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import type { ImportPreview, Student, StudentPage } from './api/client'
+import { ApiError } from './api/client'
+import { errorMessage } from './api/messages'
 import { center, me, open, press, serve, type } from './test/app'
 
 const manager = {
@@ -236,4 +238,12 @@ test('a file without a needed column names it', async () => {
   open('/noi-day/c1/hoc-sinh/nhap-excel')
   fireEvent.change(await screen.findByLabelText('Chọn file Excel'), { target: { files: [new File(['PK'], 'a.xlsx')] } })
   expect(await screen.findByText(/Cột cần sửa: Phụ huynh đã đồng ý/)).toBeInTheDocument()
+})
+
+test('a full plan says how many places are left', () => {
+  const refused = (used: number) => errorMessage(new ApiError(409, { code: 'student_limit_reached', limit: 50, used }))
+  expect(refused(41)).toBe(
+    'Gói dịch vụ cho tối đa 50 học sinh, trung tâm đang có 41, chỉ còn chỗ cho 9 em. Hãy chọn bớt học sinh, hoặc đổi gói lớn hơn.',
+  )
+  expect(refused(50)).toContain('đang có 50, nên không thêm được')
 })

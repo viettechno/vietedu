@@ -149,10 +149,10 @@ Database tự chặn các trường hợp sau, kể cả khi code có lỗi:
 | `StartTrial` | `identity` vừa tạo tổ chức, cùng transaction |
 | `CheckFeature` | Trước khi dùng một tính năng theo gói |
 | `CheckGrowth` | Trước khi mở lớp hoặc ghi danh |
-| `StudentsChanged` | Sau khi số học sinh đang học thay đổi, kèm số trước và số sau |
+| `StudentsChange` | Trước khi số học sinh đang học thay đổi, kèm số hiện tại và số sẽ có |
 
-- `StudentsChanged` từ chối khi `after > before` mà quá giới hạn hoặc đã hết hạn; nếu được thì ghi `usage`. `learning` tự đếm học sinh của mình rồi truyền số vào, nên không module nào đọc bảng của module khác.
-- Thêm em, nhập Excel, ngừng học và quay lại đều giữ `lockStudentList` trước khi đếm. Hai người cùng thêm em cuối cùng thì chỉ một người được. Hiện ngừng học và quay lại chưa giữ khóa này, phải thêm.
+- `StudentsChange` từ chối khi số học sinh tăng mà quá giới hạn hoặc đã hết hạn; nếu được thì ghi `usage`. `learning` tự đếm học sinh của mình rồi truyền số vào, nên không module nào đọc bảng của module khác.
+- Thêm em, nhập Excel, ngừng học và quay lại đều giữ `lockStudentList` trước khi đếm. Hai người cùng thêm em cuối cùng thì chỉ một người được. 
 - Ghi danh gồm cả duyệt em đang chờ và chuyển lớp. Tạm nghỉ, học lại, học bù và kết thúc không bị chặn.
 
 ### API
@@ -188,7 +188,7 @@ Mỗi dòng là một pull request.
 | # | Nội dung | Trạng thái |
 | --- | --- | --- |
 | 1 | Database, 3 tháng miễn phí khi tạo tổ chức, API xem gói | Xong |
-| 2 | Chặn theo số học sinh, hết hạn và tính năng | Chưa |
+| 2 | Chặn theo số học sinh, hết hạn và tính năng | Xong |
 | 3 | Trang quản trị nội bộ: danh sách, bật và dừng gói | Chưa |
 | 4 | Màn hình “Gói dịch vụ” và dải nhắc trong app, kèm trang hướng dẫn | Chưa |
 | 5 | Xuất dữ liệu của trung tâm | Chưa |

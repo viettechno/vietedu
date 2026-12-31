@@ -15,6 +15,7 @@ import (
 	"github.com/viettechno/vietedu/backend/internal/platform/db"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
 	"github.com/viettechno/vietedu/backend/internal/platform/ratelimit"
+	"github.com/viettechno/vietedu/backend/internal/subscription"
 )
 
 // Fields of a request that a refusal can name. They are also the columns of an
@@ -58,7 +59,8 @@ type Options struct {
 	DB       *db.DB
 	Logger   *slog.Logger
 	Accounts Accounts
-	Billing  Billing // nil in tests without tuition
+	Billing  Billing             // nil in tests without tuition
+	Plans    *subscription.Rules // nil in tests without plans
 	// Now is time.Now outside of tests.
 	Now func() time.Time
 }

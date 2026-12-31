@@ -1628,6 +1628,7 @@ paths:
         "401": { $ref: "#/components/responses/E401" }
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
+        "409": { $ref: "#/components/responses/E409" }
   /v1/invitations/lookup:
     post:
       operationId: lookupInvitation
@@ -1806,6 +1807,8 @@ components:
         field:
           type: string
           description: Trường bị lỗi trong yêu cầu, nếu có. Tên của phụ huynh là guardian_name; với file Excel là một ImportColumn
+        limit: { type: integer, description: "Với student_limit_reached: số học sinh đang học tối đa của gói" }
+        used: { type: integer, description: "Với student_limit_reached: số học sinh đang học. Bỏ trống là 0" }
     ErrorCode:
       type: string
       enum:
@@ -1870,6 +1873,9 @@ components:
         - already_in_session
         - contact_mismatch
         - invitation_accepted
+        - student_limit_reached
+        - subscription_expired
+        - feature_not_included
         - internal
     Email: { type: string, maxLength: 254 }
     Password:
@@ -1933,7 +1939,7 @@ components:
         last_day: { type: string, format: date, description: Ngày cuối còn dùng được }
     Subscription:
       type: object
-      required: [status, current, limited_from, next, plans, features]
+      required: [status, current, active_students, limited_from, next, plans, features]
       properties:
         status:
           type: string
@@ -1942,6 +1948,7 @@ components:
         current:
           description: Gói gần nhất, kể cả khi đã hết hạn
           oneOf: [{ $ref: "#/components/schemas/PlanUse" }, { type: "null" }]
+        active_students: { type: integer, description: Số học sinh chưa ngừng học }
         limited_from:
           type: [string, "null"]
           format: date

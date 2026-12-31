@@ -34,9 +34,12 @@ const (
 	sendAttempts = 3
 )
 
-// Plans is told about new organizations, in the same transaction.
+// Plans decides what an organization's plan allows, in the same transaction.
 type Plans interface {
+	// StartTrial follows the creation of an organization.
 	StartTrial(ctx context.Context, tx pgx.Tx, orgID, userID uuid.UUID) error
+	// CheckStaffAccounts refuses if the plan does not let more staff in.
+	CheckStaffAccounts(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) error
 }
 
 // Options is what the service needs from outside.
