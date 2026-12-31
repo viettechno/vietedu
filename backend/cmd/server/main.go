@@ -29,6 +29,7 @@ import (
 	"github.com/viettechno/vietedu/backend/internal/platform/config"
 	"github.com/viettechno/vietedu/backend/internal/platform/db"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+	"github.com/viettechno/vietedu/backend/internal/subscription"
 )
 
 const (
@@ -174,8 +175,10 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	defer database.Close()
 
+	rules := subscription.NewRules(nil)
+
 	accounts, err := identity.New(ctx, identity.Options{
-		DB: database, Logger: logger, Mailer: mailer(ctx, cfg, logger), PublicURL: cfg.PublicURL,
+		DB: database, Logger: logger, Mailer: mailer(ctx, cfg, logger), Plans: rules, PublicURL: cfg.PublicURL,
 	})
 	if err != nil {
 		return err
@@ -192,8 +195,10 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 
 	money := finance.New(finance.Options{DB: database, Logger: logger, Accounts: accounts})
 	classes := learning.New(learning.Options{DB: database, Logger: logger, Accounts: accounts, Billing: money})
+	plans := subscription.New(subscription.Options{DB: database, Logger: logger, Accounts: accounts, Rules: rules})
 
-	return listen(ctx, cfg, logger, httpapi.New(logger, database, accounts.Register, classes.Register, money.Register))
+	return listen(ctx, cfg, logger,
+		httpapi.New(logger, database, accounts.Register, classes.Register, money.Register, plans.Register))
 }
 
 // serveOps runs the internal admin site. It is a process of its own, so that the

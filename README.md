@@ -66,7 +66,7 @@ Cấu hình trong `deploy/` đã gồm trang này; cách đặt tên miền, t�
 api/openapi.yaml          hợp đồng API, viết trước code
 api/ops.yaml              hợp đồng API của trang quản trị nội bộ
 backend/cmd/server        chương trình chạy
-backend/internal/         identity, learning, finance, bankfeed, notify, ops (nghiệp vụ), platform (dùng chung)
+backend/internal/         identity, learning, finance, bankfeed, notify, ops, subscription (nghiệp vụ), platform (dùng chung)
 backend/migrations/       migration SQL, nhúng vào chương trình
 web/                      ứng dụng web: React, Vite, Tailwind; Caddy phục vụ
 web/ops/                  trang quản trị nội bộ, dùng chung giao diện với web/src

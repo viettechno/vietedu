@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/viettechno/vietedu/backend/internal/notify"
@@ -32,6 +34,11 @@ const (
 	sendAttempts = 3
 )
 
+// Plans is told about new organizations, in the same transaction.
+type Plans interface {
+	StartTrial(ctx context.Context, tx pgx.Tx, orgID, userID uuid.UUID) error
+}
+
 // Options is what the service needs from outside.
 type Options struct {
 	DB     *db.DB
@@ -39,6 +46,7 @@ type Options struct {
 	// Mailer is nil while no email provider is configured. Invitations then only
 	// go out as links, and a forgotten password cannot be reset.
 	Mailer notify.Mailer
+	Plans  Plans // nil in tests without plans
 	// PublicURL is the web app's address, without a trailing slash.
 	PublicURL string
 	// Now is time.Now outside of tests.

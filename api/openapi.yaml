@@ -183,6 +183,21 @@ paths:
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
         "409": { $ref: "#/components/responses/E409" }
+  /v1/organizations/{organizationId}/subscription:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getSubscription
+      summary: Gói dịch vụ đang dùng và các gói đang bán
+      responses:
+        "200":
+          description: Gói dịch vụ
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
   /v1/organizations/{organizationId}/staff:
     parameters:
       - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1880,6 +1895,7 @@ components:
       enum:
         - organization.manage
         - staff.manage
+        - subscription.view
         - student.view_own
         - student.view
         - student.manage
@@ -1895,6 +1911,54 @@ components:
         - payment.refund
         - expense.manage
         - finance.report
+    PlanFeature:
+      type: string
+      enum: [staff_accounts, substitute_teachers, parent_accounts, owed_makeups, bulk_cancellation]
+    Plan:
+      type: object
+      required: [code, name, student_limit, monthly_price, features]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        student_limit: { type: [integer, "null"], description: null là không giới hạn }
+        monthly_price: { type: integer, format: int64, description: VND }
+        features: { type: array, items: { $ref: "#/components/schemas/PlanFeature" } }
+    PlanUse:
+      type: object
+      required: [plan, kind, first_day, last_day]
+      properties:
+        plan: { $ref: "#/components/schemas/Plan" }
+        kind: { type: string, enum: [TRIAL, PAID, GRANT], description: GRANT là được tặng hoặc gia hạn }
+        first_day: { type: string, format: date }
+        last_day: { type: string, format: date, description: Ngày cuối còn dùng được }
+    Subscription:
+      type: object
+      required: [status, current, limited_from, next, plans, features]
+      properties:
+        status:
+          type: string
+          enum: [ACTIVE, GRACE, EXPIRED]
+          description: GRACE là đã hết hạn nhưng chưa bị giới hạn. EXPIRED gồm cả tổ chức chưa từng có gói
+        current:
+          description: Gói gần nhất, kể cả khi đã hết hạn
+          oneOf: [{ $ref: "#/components/schemas/PlanUse" }, { type: "null" }]
+        limited_from:
+          type: [string, "null"]
+          format: date
+          description: Ngày bắt đầu bị giới hạn nếu không có gói tiếp theo
+        next:
+          description: Gói đã bật, chưa tới ngày bắt đầu
+          oneOf: [{ $ref: "#/components/schemas/PlanUse" }, { type: "null" }]
+        plans: { type: array, items: { $ref: "#/components/schemas/Plan" }, description: Các gói đang bán }
+        features:
+          type: array
+          description: Tính năng chỉ có ở một số gói
+          items:
+            type: object
+            required: [code, name]
+            properties:
+              code: { $ref: "#/components/schemas/PlanFeature" }
+              name: { type: string }
     RegisterRequest:
       type: object
       required: [email, password, display_name]
