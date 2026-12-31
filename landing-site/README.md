@@ -1,6 +1,6 @@
 # Trang giới thiệu sản phẩm
 
-Một trang cho chủ trung tâm nhỏ và giáo viên tự do (Astro). **Chưa đăng lên mạng**: giá và cách đăng ký dùng thử chưa chốt.
+Một trang cho chủ trung tâm nhỏ và giáo viên tự do (Astro). Trang chỉ được đăng bằng tay, khi chủ sản phẩm đồng ý.
 
 ```sh
 make run-landing                   # xem ở http://localhost:4321
@@ -32,4 +32,4 @@ Biểu tượng `public/icon-192.png` chép từ `web/public`.
 
 ## Đưa lên Cloudflare
 
-Khác với hai trang kia, phát hành release **không** đăng trang này. Muốn đăng: Actions → Deploy landing → Run workflow, điền một tag. Workflow dùng chung hai secret Cloudflare với `docs-site`.
+Khác với hai trang kia, phát hành release **không** đăng trang này. Muốn đăng: Actions → Deploy landing → Run workflow, để nguyên `master` hoặc điền một tag. Địa chỉ của trang nằm trong kết quả bước "Create the Pages project if it is missing". Workflow dùng chung hai secret Cloudflare với `docs-site`.
