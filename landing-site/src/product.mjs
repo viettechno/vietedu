@@ -5,7 +5,8 @@ export const product = {
   site: 'https://edu.viettechno.com',
   guide: 'https://help-edu.viettechno.com',
   /** Where "Đăng ký dùng thử" goes. While null the page shows no sign-up button. */
-  signupUrl: /** @type {string | null} */ (null),
+  signupUrl: /** @type {string | null} */ ('https://zalo.me/0938038621'),
+  contact: { phone: '0938038621', zalo: 'https://zalo.me/0938038621', email: 'support@viettechno.com' },
   /** Whether search engines may list the page. Turn on when the product opens to everyone. */
   indexed: false,
 }

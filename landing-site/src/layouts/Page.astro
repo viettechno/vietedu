@@ -45,6 +45,9 @@ const { title, description } = Astro.props
           <li><a href={guide('/bat-dau/tong-quan/')}>Bắt đầu từ đâu</a></li>
           <li><a href={guide('/phu-huynh/nhan-link/')}>Dành cho phụ huynh</a></li>
           <li><a href={guide('/tro-giup/cau-hoi-thuong-gap/')}>Trợ giúp</a></li>
+          <li><a href={product.contact.zalo}>Nhắn Zalo</a></li>
+          <li><a href={`tel:${product.contact.phone}`}>Gọi {product.contact.phone}</a></li>
+          <li><a href={`mailto:${product.contact.email}`}>{product.contact.email}</a></li>
         </ul>
       </div>
     </footer>
