@@ -450,6 +450,8 @@ for (const lesson of past(luyen)) await markLesson(lesson)
 
   await open(`${home}/hoc-phi/cong-no`)
   await shot(page, 'hoc-phi/cong-no/01-cong-no', { height: 750 })
+  await open(`${home}/goi-dich-vu`)
+  await shot(page, 'bat-dau/goi-dich-vu/01-goi-dich-vu', { height: 1100 })
   await open(`${home}/hoc-sinh/${students['Lê Hoàng Bách']}/hoc-phi`)
   await shot(page, 'hoc-phi/cong-no/02-hoc-phi-cua-em', { height: 970 })
   await button(page, /^Điều chỉnh Học phí tháng/).click()

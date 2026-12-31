@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { Link, type LinkProps } from 'react-router-dom'
-import { ApiError } from '../api/client'
+import { Link, useOutletContext, type LinkProps } from 'react-router-dom'
+import { ApiError, type Membership } from '../api/client'
 import { errorMessage } from '../api/messages'
 
 const buttonBase =
@@ -92,7 +92,26 @@ export function ErrorNote({ error, fields = [] }: { error: Error | null; fields?
   return (
     <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">
       {errorMessage(error)}
+      <PlanLink error={error} />
     </p>
+  )
+}
+
+const planCodes: (string | undefined)[] = ['student_limit_reached', 'subscription_expired', 'feature_not_included']
+
+/** Leads those who may see the plan from what it refused to the plan itself. */
+function PlanLink({ error }: { error: Error }) {
+  // Pages outside of an organization have another context, or none.
+  const place = useOutletContext<Partial<Membership> | null>()
+  if (!(error instanceof ApiError) || !planCodes.includes(error.code)) return null
+  if (!place?.permissions?.includes('subscription.view')) return null
+  return (
+    <Link
+      to={`/noi-day/${place.organization_id}/goi-dich-vu`}
+      className="flex min-h-11 items-center font-medium underline"
+    >
+      Xem gói dịch vụ
+    </Link>
   )
 }
 

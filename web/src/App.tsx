@@ -22,6 +22,7 @@ import { OwedMakeupsPage } from './pages/OwedMakeupsPage'
 import { PaymentAccountPage } from './pages/PaymentAccountPage'
 import { PoliciesPage } from './pages/PoliciesPage'
 import { ReminderPage } from './pages/ReminderPage'
+import { SubscriptionPage } from './pages/SubscriptionPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ImportStudentsPage } from './pages/ImportStudentsPage'
 import { LoginPage, RegisterPage } from './pages/SignInPages'
@@ -81,6 +82,7 @@ export function App() {
               <Route path="hoc-sinh/:studentId/thu-tien" element={<StudentPaymentsPage />} />
               <Route path="thu-tien" element={<CollectPage />} />
               <Route path="thu-tien/:statementId" element={<ReminderPage />} />
+              <Route path="goi-dich-vu" element={<SubscriptionPage />} />
               <Route path="cai-dat" element={<SettingsPage />} />
               <Route path="cai-dat/tai-khoan" element={<PaymentAccountPage />} />
             </Route>

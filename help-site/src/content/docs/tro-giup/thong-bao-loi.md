@@ -15,6 +15,14 @@ Tìm đúng câu trên màn hình bằng ô tìm kiếm ở đầu trang.
 | _"Link này dành cho tài khoản khác. …"_                    | Đăng xuất, rồi mở lại link bằng đúng email được mời                      |
 | _"Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại."_ | Kiểm tra mạng. Đừng đóng trang nếu đang nhập dở                          |
 
+## Gói dịch vụ
+
+| Thông báo                                         | Cách xử lý                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------- |
+| _"Gói dịch vụ cho tối đa …"_                      | Xem [khi đủ số học sinh](/bat-dau/goi-dich-vu/#khi-đủ-số-học-sinh)  |
+| _"Gói dịch vụ đã hết hạn hoặc chưa được bật. …"_  | Xem [khi hết hạn](/bat-dau/goi-dich-vu/#khi-hết-hạn)                |
+| _"Gói dịch vụ đang dùng không có tính năng này."_ | Xem [các gói](/bat-dau/goi-dich-vu/), nhờ chủ hoặc quản trị đổi gói |
+
 ## Học sinh và Excel
 
 | Thông báo                                                                          | Cách xử lý                                          |
