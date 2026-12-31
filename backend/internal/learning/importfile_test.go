@@ -114,10 +114,9 @@ func TestReadSheetKeepsCodesAsShown(t *testing.T) {
 	assert.Equal(t, "202600000012", rows[3]["code"])
 }
 
-// Many wide rows of long text must not keep the server busy.
+// Many wide rows of long text must not keep the server busy. Not parallel: the
+// package's other tests would compete for the CPU and count as reading time.
 func TestReadSheetIsQuickToRefuse(t *testing.T) {
-	t.Parallel()
-
 	wide := make([]any, 16_384)
 	for i := range wide {
 		wide[i] = strings.Repeat("ế", 1000)
