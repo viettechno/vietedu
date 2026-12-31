@@ -58,3 +58,7 @@ Phần mềm chưa nối với ngân hàng nên không tự biết tiền về. 
 ### Tin nhắc phí không có mã QR
 
 Trung tâm chưa có tài khoản nhận tiền. Chủ [thêm tài khoản](/hoc-phi/tai-khoan-nhan-tien/) trong phần **Cài đặt**.
+
+## Vẫn chưa làm được
+
+[Nhắn Zalo](https://zalo.me/0938038621), gọi [0938038621](tel:0938038621) hoặc gửi email tới [support@viettechno.com](mailto:support@viettechno.com). Đừng gửi mật khẩu, và che tên, số điện thoại của học sinh trong ảnh chụp màn hình.

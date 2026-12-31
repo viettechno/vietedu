@@ -13,7 +13,8 @@ Mọi thứ cần đổi nằm ở `src/product.mjs`:
 
 - `name`: tên sản phẩm. Không viết tên này ở chỗ khác trong `src`, `make lint-landing` sẽ báo lỗi. Đổi tên thì đổi cả ở `web/src/product.ts`, `help-site/src/product.mjs` và `backend/internal/identity/emails.go`.
 - `site`: địa chỉ của trang. Tên miền phải được gắn vào project Cloudflare trước khi đăng.
-- `signupUrl`: địa chỉ đăng ký dùng thử. Để `null` thì trang không có nút đăng ký và ghi là chưa mở.
+- `signupUrl`: địa chỉ đăng ký dùng thử. Đang là Zalo của Viettechno, theo liên hệ Akagi đưa ngày 31/12/2026. Để `null` thì trang không có nút đăng ký và ghi là chưa mở.
+- `contact`: Zalo, điện thoại và email ở cuối trang. Đổi thì đổi cả ở `web/src/product.ts` và `help-site/src/content/docs/tro-giup/cau-hoi-thuong-gap.md`.
 - `indexed`: đang là `false` nên Google không liệt kê trang.
 
 Biểu tượng `public/icon-192.png` chép từ `web/public`.
