@@ -115,3 +115,17 @@ test('the owner gets from the refusal to the plan', async () => {
   ;(await screen.findByRole('link', { name: 'Xem gói dịch vụ' })).click()
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Gói dịch vụ' })).toBeInTheDocument())
 })
+
+test('the owner downloads all data from the settings', async () => {
+  serve({ 'GET /v1/me': [[200, me(owner)]] })
+  open('/noi-day/c1/cai-dat')
+
+  expect(await screen.findByRole('link', { name: 'Tải học sinh, lớp và điểm danh' })).toHaveAttribute(
+    'href',
+    '/v1/organizations/c1/exports/learning',
+  )
+  expect(screen.getByRole('link', { name: 'Tải học phí và tiền đã nhận' })).toHaveAttribute(
+    'href',
+    '/v1/organizations/c1/exports/finance',
+  )
+})

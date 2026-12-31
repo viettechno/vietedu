@@ -35,7 +35,7 @@ Trang chính nhắc chủ và quản trị từ 14 ngày trước khi hết hạ
 | Phụ huynh đã có tài khoản xem như cũ | Xếp người dạy thay, cho nghỉ nhiều ngày     |
 |                                      | Xem danh sách học sinh còn nợ buổi bù       |
 
-Có gói mới là mọi việc làm lại được ngay.
+Có gói mới là mọi việc làm lại được ngay. Chủ vẫn [xuất được toàn bộ dữ liệu](/bat-dau/xuat-du-lieu/) ra Excel lúc nào cũng được.
 
 ## Khi gói không có một tính năng
 

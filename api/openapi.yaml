@@ -271,6 +271,38 @@ paths:
         "401": { $ref: "#/components/responses/E401" }
         "403": { $ref: "#/components/responses/E403" }
         "404": { $ref: "#/components/responses/E404" }
+  /v1/organizations/{organizationId}/exports/learning:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: exportLearning
+      summary: Toàn bộ học sinh, phụ huynh, lớp, buổi học và điểm danh. Chỉ chủ tải được, kể cả khi hết gói
+      responses:
+        "200":
+          description: File Excel
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "429": { $ref: "#/components/responses/E429" }
+  /v1/organizations/{organizationId}/exports/finance:
+    parameters:
+      - { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: exportFinance
+      summary: Toàn bộ học phí, tiền đã nhận, hoàn tiền và công nợ. Chỉ chủ tải được, kể cả khi hết gói
+      responses:
+        "200":
+          description: File Excel
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/E401" }
+        "403": { $ref: "#/components/responses/E403" }
+        "404": { $ref: "#/components/responses/E404" }
+        "429": { $ref: "#/components/responses/E429" }
   /v1/student-import-template:
     get:
       operationId: getImportTemplate

@@ -75,7 +75,7 @@ Mặt trái là trung tâm không nhận học sinh mới có thể dùng tiếp
 
 **Không dùng chức năng tạm khóa tổ chức cho việc hết hạn.** Tạm khóa chặn cả nhân viên lẫn phụ huynh, chỉ dành cho vi phạm hoặc sự cố.
 
-Phần mềm chưa có chức năng xuất dữ liệu. Phải làm xong trước khi có trung tâm đầu tiên bị giới hạn vì hết hạn.
+**Xuất dữ liệu** nằm trong phần Cài đặt, chỉ chủ tải được: một file Excel cho học sinh, lớp và điểm danh, một file cho học phí và tiền. Hết gói vẫn tải được. Mỗi lần tải được ghi vào nhật ký của trung tâm.
 
 ### Nhắc trước
 
@@ -194,6 +194,6 @@ Mỗi dòng là một pull request.
 | 2   | Chặn theo số học sinh, hết hạn và tính năng                       | Xong       |
 | 3   | Trang quản trị nội bộ: danh sách, bật và dừng gói                 | Xong       |
 | 4   | Màn hình “Gói dịch vụ” và dải nhắc trong app, kèm trang hướng dẫn | Xong |
-| 5   | Xuất dữ liệu của trung tâm                                        | Chưa       |
+| 5   | Xuất dữ liệu của trung tâm                                        | Xong       |
 
 Pull request 1–3 chạm phân quyền hoặc migration, nên cần Akagi duyệt trước khi gộp.

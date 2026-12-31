@@ -1,0 +1,187 @@
+package finance
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/viettechno/vietedu/backend/internal/identity"
+	"github.com/viettechno/vietedu/backend/internal/learning"
+	"github.com/viettechno/vietedu/backend/internal/platform/audit"
+	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+	"github.com/viettechno/vietedu/backend/internal/platform/spreadsheet"
+)
+
+const exportsPerHour = 10
+
+// handleExport sends everything about tuition and money. Only the owner may
+// take all of it away at once, also after the plan ended.
+func (s *Service) handleExport(w http.ResponseWriter, r *http.Request) error {
+	orgID, err := pathID(r, "organizationId")
+	if err != nil {
+		return err
+	}
+
+	ctx, userID := r.Context(), identity.CurrentUser(r.Context()).ID
+
+	return spreadsheet.Serve(w, "hoc-phi.xlsx", func(book *spreadsheet.Book) error {
+		return s.DB.InOrg(ctx, orgID, userID, func(tx pgx.Tx) error {
+			if _, err := identity.Authorize(ctx, tx, orgID, userID, identity.OrganizationManage); err != nil {
+				return err
+			}
+
+			if !s.exports.Allow(userID.String()) {
+				return httpapi.ErrTooManyAttempts
+			}
+
+			if err := export(ctx, tx, book, orgID); err != nil {
+				return err
+			}
+
+			return audit.Record(ctx, tx, audit.Entry{Action: "finance.export", EntityType: "organization", EntityID: orgID})
+		})
+	})
+}
+
+func export(ctx context.Context, tx pgx.Tx, book *spreadsheet.Book, orgID uuid.UUID) error {
+	codes, names, err := exportedStudents(ctx, tx, orgID)
+	if err != nil {
+		return err
+	}
+
+	enrollments, err := learning.EnrollmentNames(ctx, tx, orgID)
+	if err != nil {
+		return err
+	}
+
+	classes := make(map[string]string, len(enrollments))
+	for id, one := range enrollments {
+		codes[id.String()], names[id.String()], classes[id.String()] = one.StudentCode, one.StudentName, one.ClassName
+	}
+
+	// Names belong to another module, so the queries return the ID of the student
+	// or of the enrollment in place of each.
+	code := spreadsheet.Column{Title: "Mã học sinh", Width: 14, Names: codes}
+	name := spreadsheet.Column{Title: "Học sinh", Width: 28, Names: names}
+	class := spreadsheet.Column{Title: "Lớp", Width: 24, Names: classes}
+	method := spreadsheet.Column{Title: "Hình thức", Width: 14, Names: map[string]string{
+		"BANK_TRANSFER": "Chuyển khoản", "CASH": "Tiền mặt",
+	}}
+
+	for _, one := range []struct {
+		sheet spreadsheet.Sheet
+		sql   string
+	}{
+		{spreadsheet.Sheet{Name: "Công nợ", Columns: []spreadsheet.Column{
+			code, name, {Title: "Còn nợ (đ)", Width: 14}, {Title: "Số dư của em (đ)", Width: 18},
+		}}, `SELECT student_id::text AS code, student_id::text AS name, sum(owed)::bigint, sum(credit)::bigint
+			FROM (
+				SELECT student_id, balance AS owed, 0 AS credit FROM finance.receivables
+				WHERE organization_id = $1 AND status IN ('OPEN', 'PARTIALLY_PAID')
+				UNION ALL
+				SELECT student_id, 0, delta FROM finance.student_credit_entries WHERE organization_id = $1) b
+			GROUP BY student_id HAVING sum(owed) <> 0 OR sum(credit) <> 0 ORDER BY 3 DESC, student_id`},
+		{spreadsheet.Sheet{Name: "Học phí", Columns: []spreadsheet.Column{
+			code, name, class,
+			{Title: "Loại", Width: 20, Names: map[string]string{
+				"MONTHLY": "Theo tháng", "PACKAGE": "Gói buổi trả trước", "COURSE": "Theo khóa", "OPENING": "Nợ cũ", "OTHER": "Khác",
+			}},
+			{Title: "Tháng", Width: 10},
+			{Title: "Ban đầu (đ)", Width: 14},
+			{Title: "Điều chỉnh (đ)", Width: 14},
+			{Title: "Đã đóng (đ)", Width: 14},
+			{Title: "Còn nợ (đ)", Width: 14},
+			{Title: "Hạn đóng", Width: 12},
+			{Title: "Tình trạng", Width: 16, Names: map[string]string{
+				"OPEN": "Chưa đóng", "PARTIALLY_PAID": "Đóng một phần", "PAID": "Đã đóng đủ", "CANCELLED": "Đã hủy",
+			}},
+		}}, `SELECT c.student_id::text AS code, c.student_id::text AS name, c.enrollment_id::text, c.kind, to_char(p.month, 'MM/YYYY'),
+				c.original_amount, c.adjusted_amount, c.paid_amount, CASE c.status WHEN 'CANCELLED' THEN 0 ELSE c.balance END, c.due_on, c.status
+			FROM finance.receivables c
+			LEFT JOIN finance.billing_periods p ON p.organization_id = c.organization_id AND p.id = c.period_id
+			WHERE c.organization_id = $1 AND c.status <> 'DRAFT' ORDER BY c.created_at, c.id`},
+		{spreadsheet.Sheet{Name: "Điều chỉnh", Columns: []spreadsheet.Column{
+			{Title: "Ngày", Width: 12}, code, name, class, {Title: "Tăng hoặc giảm (đ)", Width: 18}, {Title: "Lý do", Width: 40},
+		}}, `SELECT (a.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date, c.student_id::text AS code, c.student_id::text AS name, c.enrollment_id::text,
+				a.amount, a.reason
+			FROM finance.adjustments a
+			JOIN finance.receivables c ON c.organization_id = a.organization_id AND c.id = a.receivable_id
+			WHERE a.organization_id = $1 ORDER BY a.created_at, a.id`},
+		{spreadsheet.Sheet{Name: "Gói buổi", Columns: []spreadsheet.Column{
+			code, name, class,
+			{Title: "Gói thứ", Width: 10},
+			{Title: "Số buổi", Width: 10},
+			{Title: "Đơn giá (đ)", Width: 14},
+			{Title: "Còn lại", Width: 10},
+			{Title: "Hết hạn", Width: 12},
+		}}, `SELECT g.enrollment_id::text AS code, g.enrollment_id::text AS name, g.enrollment_id::text AS class, g.seq, g.sessions, g.unit_price,
+				(SELECT coalesce(sum(l.delta), 0)::bigint FROM finance.session_ledger_entries l
+					WHERE l.organization_id = g.organization_id AND l.package_id = g.id), g.expires_on
+			FROM finance.session_packages g WHERE g.organization_id = $1 ORDER BY g.enrollment_id, g.seq`},
+		{spreadsheet.Sheet{Name: "Tiền đã nhận", Columns: []spreadsheet.Column{
+			{Title: "Ngày nhận", Width: 12},
+			code, name,
+			{Title: "Số tiền (đ)", Width: 14},
+			method,
+			{Title: "Tình trạng", Width: 18, Names: map[string]string{
+				"PENDING": "Chờ xác nhận", "CONFIRMED": "Đã xác nhận", "REJECTED": "Đã bỏ", "REVERSED": "Đã hủy xác nhận",
+			}},
+			{Title: "Mã phiếu", Width: 14},
+			{Title: "Lý do bỏ hoặc hủy", Width: 36},
+		}}, `SELECT m.received_on, m.student_id::text AS code, m.student_id::text AS name, m.amount, m.method, m.status, t.ref_code, m.closed_reason
+			FROM finance.payments m
+			LEFT JOIN finance.tuition_statements t ON t.organization_id = m.organization_id AND t.id = m.statement_id
+			WHERE m.organization_id = $1 ORDER BY m.received_on, m.id`},
+		{spreadsheet.Sheet{Name: "Hoàn tiền", Columns: []spreadsheet.Column{
+			{Title: "Ngày hoàn", Width: 12}, code, name, {Title: "Số tiền (đ), âm là hủy", Width: 22}, method, {Title: "Lý do", Width: 40},
+		}}, `SELECT refunded_on, student_id::text AS code, student_id::text AS name, amount, method, reason
+			FROM finance.refunds WHERE organization_id = $1 ORDER BY created_at, id`},
+	} {
+		if err := book.Add(ctx, tx, one.sheet, one.sql, orgID); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// exportedStudents returns the codes and the names of everyone with any money line, by ID.
+func exportedStudents(ctx context.Context, tx pgx.Tx, orgID uuid.UUID) (codes, names map[string]string, err error) {
+	ids, err := readIDs(ctx, tx, `
+		SELECT student_id FROM finance.receivables WHERE organization_id = $1
+		UNION SELECT student_id FROM finance.payments WHERE organization_id = $1
+		UNION SELECT student_id FROM finance.student_credit_entries WHERE organization_id = $1
+		UNION SELECT student_id FROM finance.refunds WHERE organization_id = $1`, orgID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	students, err := learning.StudentNames(ctx, tx, orgID, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	codes, names = make(map[string]string, len(students)), make(map[string]string, len(students))
+	for _, one := range students {
+		codes[one.ID.String()], names[one.ID.String()] = one.Code, one.FullName
+	}
+
+	return codes, names, nil
+}
+
+func readIDs(ctx context.Context, tx pgx.Tx, sql string, orgID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := tx.Query(ctx, sql, orgID)
+	if err != nil {
+		return nil, fmt.Errorf("list what to export: %w", err)
+	}
+
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("list what to export: %w", err)
+	}
+
+	return ids, nil
+}

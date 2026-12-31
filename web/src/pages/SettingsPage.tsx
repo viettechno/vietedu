@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { updateOrganization } from '../api/client'
+import { exportUrl, updateOrganization } from '../api/client'
 import { useStoreMembership } from '../api/session'
 import { onSubmit } from '../lib/forms'
 import { useOrganization } from '../lib/organization'
@@ -36,6 +36,14 @@ export function SettingsPage() {
           Xem và đổi tài khoản
         </LinkButton>
       </section>
+      <section className="space-y-3 border-t border-slate-200 pt-5">
+        <h2 className="text-lg font-semibold">Xuất dữ liệu</h2>
+        <p>
+          Tải toàn bộ dữ liệu ra Excel, cả khi gói dịch vụ đã hết hạn. File có liên hệ của phụ huynh nên hãy giữ kín.
+        </p>
+        <Download href={exportUrl(id, 'learning')}>Tải học sinh, lớp và điểm danh</Download>
+        <Download href={exportUrl(id, 'finance')}>Tải học phí và tiền đã nhận</Download>
+      </section>
       {organization.organization_kind === 'INDIVIDUAL' && (
         <section className="space-y-3 border-t border-slate-200 pt-5">
           <h2 className="text-lg font-semibold">Chuyển thành trung tâm</h2>
@@ -49,5 +57,17 @@ export function SettingsPage() {
       {convert.isSuccess && <Notice>Đã chuyển thành trung tâm.</Notice>}
       <TextLink to={`/noi-day/${id}`}>Quay lại</TextLink>
     </Page>
+  )
+}
+
+function Download({ href, children }: { href: string; children: string }) {
+  return (
+    <a
+      href={href}
+      download
+      className="flex min-h-11 items-center justify-center rounded-lg border border-slate-300 px-4 font-medium text-slate-800 hover:bg-slate-50"
+    >
+      {children}
+    </a>
   )
 }
