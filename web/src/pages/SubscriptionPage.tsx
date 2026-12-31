@@ -3,7 +3,7 @@ import { useOrganization } from '../lib/organization'
 import { showDate, today } from '../lib/students'
 import { endText, fullText, useSubscription } from '../lib/subscription'
 import { money } from '../lib/tuition'
-import { productName } from '../product'
+import { contact } from '../product'
 import { Card, Loading, LoadError, Page, TextLink } from '../ui'
 
 const studentsText = (limit: number | null) => (limit === null ? 'Không giới hạn học sinh' : `Tối đa ${limit} học sinh`)
@@ -61,10 +61,8 @@ function Plans({ subscription }: { subscription: Subscription }) {
       ))}
 
       <h2 className="text-lg font-semibold">Các gói</h2>
-      <p>
-        Gói nào cũng có hồ sơ học sinh, lớp và lịch học, điểm danh, học bù, học phí, mã QR, nhắc phí và công nợ. Để mua
-        hoặc đổi gói, hãy liên hệ {productName}.
-      </p>
+      <p>Gói nào cũng có hồ sơ học sinh, lớp và lịch học, điểm danh, học bù, học phí, mã QR, nhắc phí và công nợ.</p>
+      <Contact />
       <ul className="space-y-3">
         {plans.map((plan) => (
           <li key={plan.code}>
@@ -97,5 +95,32 @@ function Plans({ subscription }: { subscription: Subscription }) {
         ))}
       </ul>
     </>
+  )
+}
+
+function Contact() {
+  const look = 'inline-flex min-h-11 items-center font-medium text-brand underline'
+  return (
+    <Card>
+      <h3 className="font-semibold">Mua hoặc đổi gói</h3>
+      <p>Nhắn Zalo, gọi điện hoặc gửi email cho chúng tôi, kèm tên trung tâm và gói bạn chọn.</p>
+      <ul className="flex flex-wrap gap-x-6">
+        <li>
+          <a href={contact.zalo} target="_blank" rel="noreferrer" className={look}>
+            Nhắn Zalo
+          </a>
+        </li>
+        <li>
+          <a href={`tel:${contact.phone}`} className={look}>
+            Gọi {contact.phone}
+          </a>
+        </li>
+        <li>
+          <a href={`mailto:${contact.email}`} className={look}>
+            {contact.email}
+          </a>
+        </li>
+      </ul>
+    </Card>
   )
 }

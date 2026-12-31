@@ -41,6 +41,9 @@ test('the end of a plan is announced two weeks ahead, unless another follows', (
   expect(endText(subscription(), '2027-04-11', 14)).toMatch(/đến hết ngày 24\/04\/2027.*từ 09\/05\/2027/)
   expect(endText(subscription({ next }), '2027-04-24', 14)).toBeNull()
   expect(endText(subscription({ next }), '2027-04-24')).toBe('Gói Trung tâm bắt đầu từ 25/04/2027.')
+  // A later start leaves days on which nobody can be added.
+  const late = { ...next, first_day: '2027-05-20' }
+  expect(endText(subscription({ next: late }), '2027-04-24', 14)).toMatch(/bắt đầu từ 20\/05\/2027.*từ 09\/05\/2027/)
   expect(endText(subscription({ status: 'GRACE' }), '2027-04-25', 14)).toMatch(/đã hết hạn ngày 24\/04\/2027/)
   expect(endText(subscription({ status: 'EXPIRED', current: null, limited_from: null }), '2027-04-25', 14)).toMatch(
     /^Nơi này chưa có gói dịch vụ.*Điểm danh và thu học phí vẫn làm được/,
@@ -69,7 +72,8 @@ test('the owner is reminded on the main page and compares the plans', async () =
   screen.getAllByRole('link', { name: /gói dịch vụ/i })[0].click()
 
   expect(await screen.findByText('120 trên 300 học sinh')).toBeInTheDocument()
-  const cards = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.closest('li')!)
+  const cards = screen.getAllByText('mỗi tháng', { exact: false, selector: 'p' }).map((price) => price.closest('li')!)
+  expect(screen.getByRole('link', { name: 'Nhắn Zalo' })).toHaveAttribute('href', 'https://zalo.me/0938038621')
   expect(within(cards[0]).getByText('79.000đ')).toBeInTheDocument()
   expect(within(cards[0]).getByText(/Không có: tài khoản phụ huynh/)).toBeInTheDocument()
   expect(within(cards[1]).getByText(/Tài khoản phụ huynh/)).toBeInTheDocument()

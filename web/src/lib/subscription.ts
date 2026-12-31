@@ -23,16 +23,18 @@ export function endText(
   today: string,
   days = Infinity,
 ): string | null {
+  // A plan that starts by then leaves no day without new students.
+  const covered = next !== null && limited_from !== null && next.first_day <= limited_from
   const follows = next && `Gói ${next.plan.name} bắt đầu từ ${showDate(next.first_day)}.`
   if (status === 'EXPIRED')
     return `${current ? 'Gói dịch vụ đã hết hạn' : 'Nơi này chưa có gói dịch vụ'} nên ${blocked}. ${still}${follows ? ` ${follows}` : ''}`
   if (!current || !limited_from) return null
-  if (next) return days === Infinity ? follows : null
+  if (covered) return days === Infinity ? follows : null
   if (status === 'GRACE')
-    return `Gói ${current.plan.name} đã hết hạn ngày ${showDate(current.last_day)}. Từ ${showDate(limited_from)} sẽ ${blocked}. ${still}`
+    return `Gói ${current.plan.name} đã hết hạn ngày ${showDate(current.last_day)}. Từ ${showDate(limited_from)} sẽ ${blocked}. ${still}${follows ? ` ${follows}` : ''}`
   // The last day itself is one of the days left.
   if (days !== Infinity && current.last_day >= addDays(today, days)) return null
-  return `Gói ${current.plan.name} dùng đến hết ngày ${showDate(current.last_day)}. Nếu chưa có gói mới, từ ${showDate(limited_from)} sẽ ${blocked}. ${still}`
+  return `Gói ${current.plan.name} dùng đến hết ngày ${showDate(current.last_day)}. ${follows ? `${follows} Trong khoảng trống,` : 'Nếu chưa có gói mới,'} từ ${showDate(limited_from)} sẽ ${blocked}. ${still}`
 }
 
 /** What to say once nine tenths of the students that the plan allows are there. */

@@ -12,7 +12,7 @@ Trung tâm mới được dùng miễn phí 3 tháng với mọi tính năng, t�
 
 ![Gói đang dùng với số học sinh và ngày hết hạn, bên dưới là các gói đang bán](../../../assets/bat-dau/goi-dich-vu/01-goi-dich-vu.png)
 
-Chỉ chủ và quản trị thấy mục này. Muốn mua hoặc đổi gói thì liên hệ chúng tôi. Mua sớm không mất ngày: gói mới bắt đầu khi gói đang dùng hết hạn.
+Chỉ chủ và quản trị thấy mục này. Muốn mua hoặc đổi gói thì xem phần **Mua hoặc đổi gói** trên màn hình này để nhắn Zalo, gọi điện hoặc gửi email. Mua sớm không mất ngày: gói mới bắt đầu khi gói đang dùng hết hạn.
 
 ## Khi đủ số học sinh
 
