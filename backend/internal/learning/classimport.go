@@ -201,10 +201,7 @@ func (s *Service) checkRowSchedule(row *classRow) {
 	row.plan = plan
 }
 
-var (
-	nameBreaks = regexp.MustCompile(`[,;/&+\r\n]|\s[vV]à\s`)
-	honorifics = regexp.MustCompile(`^(?i:cô|co|thầy|thay|gv|ms|mrs|mr)\.? +`)
-)
+var nameBreaks = regexp.MustCompile(`[,;/&+\r\n]|\s[vV]à\s`)
 
 func splitNames(cell string) []string {
 	names := []string{}
@@ -218,34 +215,64 @@ func splitNames(cell string) []string {
 	return names
 }
 
-// sameTeacher compares names. Without accents they are the same only if one of
-// them was typed so: Hà is not Hạ.
-func sameTeacher(a, b string) bool {
-	a, b = strings.ToLower(norm.NFC.String(a)), strings.ToLower(norm.NFC.String(b))
+// titles are how people address a teacher. Cô Minh is not thầy Minh.
+var titles = map[string]string{"cô": "f", "co": "f", "ms": "f", "mrs": "f", "thầy": "m", "thay": "m", "mr": "m", "gv": ""}
+
+// splitTitle returns whom a title is for, if name has one, and the rest of name.
+func splitTitle(name string) (title, rest string) {
+	first, rest, found := strings.Cut(name, " ")
+	if title, known := titles[strings.TrimSuffix(first, ".")]; found && known {
+		return title, rest
+	}
+
+	return "", name
+}
+
+// The ways in which two names, in lower case, can be the same person, from the
+// surest on.
+var sameTeacher = []func(a, b string) bool{
+	func(a, b string) bool { return a == b },
+	sameUnaccented,
+	besidesTitle(func(a, b string) bool { return a == b }),
+	besidesTitle(sameUnaccented),
+}
+
+// besidesTitle compares names without their titles, which must not disagree.
+func besidesTitle(same func(a, b string) bool) func(a, b string) bool {
+	return func(a, b string) bool {
+		titleA, restA := splitTitle(a)
+		titleB, restB := splitTitle(b)
+
+		return (titleA == titleB || titleA == "" || titleB == "") && same(restA, restB)
+	}
+}
+
+// sameUnaccented reports whether the names differ only because one of them was
+// typed without accents: Hà is not Hạ.
+func sameUnaccented(a, b string) bool {
 	plainA, plainB := textinput.Key(a), textinput.Key(b)
 
-	return a == b || plainA == plainB && (a == plainA || b == plainB)
+	return plainA == plainB && (a == plainA || b == plainB)
 }
 
 // findColleague returns whom name means, or nil if that is nobody or not clear.
 func findColleague(colleagues []identity.Colleague, name string) *identity.Colleague {
-	for _, short := range []func(string) string{
-		func(text string) string { return text },
-		func(text string) string { return honorifics.ReplaceAllString(text, "") },
-	} {
+	name = strings.ToLower(name)
+
+	for _, same := range sameTeacher {
 		var found []*identity.Colleague
 
 		for i := range colleagues {
-			if colleagues[i].Active && sameTeacher(short(colleagues[i].DisplayName), short(name)) {
+			if colleagues[i].Active && same(strings.ToLower(norm.NFC.String(colleagues[i].DisplayName)), name) {
 				found = append(found, &colleagues[i])
 			}
 		}
 
-		if len(found) > 0 {
-			if len(found) > 1 {
-				return nil
-			}
+		if len(found) > 1 {
+			return nil
+		}
 
+		if len(found) == 1 {
 			return found[0]
 		}
 	}

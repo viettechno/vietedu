@@ -150,7 +150,7 @@ func TestImportClassesFindsTeachers(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	for i, name := range []string{"Nguyễn Hạ", "Trần Hùng", "Lê Minh", "lê minh", "Cô Thu"} {
+	for i, name := range []string{"Nguyễn Hạ", "Trần Hùng", "Lê Minh", "lê minh", "Cô Thu", "Lan", "Lân", "Cô Mai"} {
 		_, membership := p.hire(fmt.Sprintf("gv%d", i), "TEACHER")
 		rename(membership, name)
 	}
@@ -162,6 +162,8 @@ func TestImportClassesFindsTeachers(t *testing.T) {
 		[]any{"3", "Toán", "", "Lê Minh", ""},               // which one?
 		[]any{"4", "Toán", "", "thầy Trần Hùng và Thu", ""}, // with and without a title
 		[]any{"5", "Toán", "", "Trần Hùng", "Trần Hùng"},    // twice
+		[]any{"6", "Toán", "", "Lan, cô Lân", ""},           // each as written
+		[]any{"7", "Toán", "", "thầy Mai", "ms. Mai"},       // only the second one is cô Mai
 	).Bytes())
 
 	found := func(row int) []any {
@@ -178,6 +180,9 @@ func TestImportClassesFindsTeachers(t *testing.T) {
 	assert.Equal(t, list{"Lê Minh"}, rows[2]["unknown_teachers"])
 	assert.Equal(t, []any{"Trần Hùng", "Cô Thu"}, found(3))
 	assert.Equal(t, []any{"Trần Hùng"}, found(4))
+	assert.Equal(t, []any{"Lan", "Lân"}, found(5))
+	assert.Equal(t, []any{"Cô Mai"}, found(6))
+	assert.Equal(t, list{"thầy Mai"}, rows[6]["unknown_teachers"])
 }
 
 func TestImportClassesOfATeacherAlone(t *testing.T) {

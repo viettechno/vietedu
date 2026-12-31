@@ -401,8 +401,9 @@ func (l *importList) missingColumn(columns []*importColumn) error {
 }
 
 var (
-	digits   = regexp.MustCompile(`^[0-9]+$`)
-	lostZero = regexp.MustCompile(`^([1-9][0-9]{8}|2[0-9]{9})$`) // 10 digits for a landline
+	digits      = regexp.MustCompile(`^[0-9]+$`)
+	lostZero    = regexp.MustCompile(`^([1-9][0-9]{8}|2[0-9]{9})$`) // 10 digits for a landline
+	longDecimal = regexp.MustCompile(`^[0-9]{1,4}\.[0-9]{12,20}$`)
 	// How some programs write a number as long as a phone number.
 	exponent = regexp.MustCompile(`^[1-9](\.[0-9]{1,12})?[Ee]\+?(8|9|1[0-2])$`)
 	textDate = regexp.MustCompile(`^([0-9]{1,2})[/.-]([0-9]{1,2})[/.-]([0-9]{4})$`)
@@ -410,6 +411,18 @@ var (
 
 func isDate(field string) bool {
 	return slices.Contains([]string{fieldBirthDate, fieldConsentDate, fieldFrom, fieldTo}, field)
+}
+
+// shownDecimal returns a number as Excel shows it, with 15 digits: the class 8.1
+// can be stored as 8.0999999999999996.
+func shownDecimal(text string) string {
+	if longDecimal.MatchString(text) {
+		if number, err := strconv.ParseFloat(text, 64); err == nil {
+			return strconv.FormatFloat(number, 'g', 15, 64)
+		}
+	}
+
+	return text
 }
 
 // cellText undoes what Excel does to what people type: dates become day
@@ -426,6 +439,8 @@ func cellText(field, text string, dates1904 bool) string {
 		if lostZero.MatchString(text) {
 			text = "0" + text
 		}
+	case field == fieldName || field == fieldCourse:
+		return shownDecimal(text)
 	case isDate(field):
 		if days, err := strconv.ParseFloat(text, 64); err == nil && days >= firstDay {
 			if date, err := excelize.ExcelDateToTime(days, dates1904); err == nil {

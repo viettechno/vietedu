@@ -48,16 +48,28 @@ func TestReadSchedule(t *testing.T) {
 		"T2, T4":                                  nil,
 		"18h-19h30":                               nil,
 		"T2 18h-19h, T4":                          nil,
-		"T8 18h-19h":                              nil,
-		"T2 7h-8h30 tối":                          nil,
-		"T2 5-7h":                                 nil,
-		"T2 19h30-18h":                            nil,
-		"T2 25h-26h":                              nil,
-		"642 18h-19h":                             nil,
-		"2 buổi, T2 18h-19h":                      nil,
-		"18h-19h T2, 19h-20h T3":                  nil,
-		"theo lịch của trường":                    nil,
-		";":                                       nil,
+		"T2,4,6: 10-12h":                          nil,
+		"T2,4,6:10-12h":                           nil,
+		"T3,5,7: 08-10h":                          nil,
+		"T2,4,6: 7:30-9:00":                       week("07:30", 90, 1, 3, 5),
+		"T7 7:30-9:00":                            week("07:30", 90, 6),
+		"246 8h-9h 35 14h-15h": {
+			{Weekday: 1, StartTime: "08:00", DurationMinutes: 60},
+			{Weekday: 2, StartTime: "14:00", DurationMinutes: 60},
+			{Weekday: 3, StartTime: "08:00", DurationMinutes: 60},
+			{Weekday: 4, StartTime: "14:00", DurationMinutes: 60},
+			{Weekday: 5, StartTime: "08:00", DurationMinutes: 60},
+		},
+		"T8 18h-19h":             nil,
+		"T2 7h-8h30 tối":         nil,
+		"T2 5-7h":                nil,
+		"T2 19h30-18h":           nil,
+		"T2 25h-26h":             nil,
+		"642 18h-19h":            nil,
+		"2 buổi, T2 18h-19h":     nil,
+		"18h-19h T2, 19h-20h T3": nil,
+		"theo lịch của trường":   nil,
+		";":                      nil,
 	} {
 		slots, err := learning.ReadSchedule(text)
 
@@ -85,11 +97,15 @@ func TestReadClassSheet(t *testing.T) {
 		[]any{"STT", "Lớp", "Môn học", "GV", "Thời khóa biểu", "Khai giảng"},
 		[]any{1, "Toán 6A", "Toán", "Lan", "T2 18h-19h", time.Date(2027, 1, 5, 0, 0, 0, 0, time.UTC)},
 		[]any{2, 7, "Văn", "", "", "6/1/2027"},
+		[]any{3, 8.0999999999999996, "Văn"},
+		[]any{4, "1.1000000000000001", "Văn"},
 	))
 	require.NoError(t, err)
 	assert.Equal(t, map[int]map[string]string{
 		3: {"name": "Toán 6A", "subject": "Toán", "teachers": "Lan", "schedule": "T2 18h-19h", "from": "2027-01-05"},
 		4: {"name": "7", "subject": "Văn", "from": "2027-01-06"},
+		5: {"name": "8.1", "subject": "Văn"},
+		6: {"name": "1.1", "subject": "Văn"},
 	}, rows)
 
 	_, err = learning.ReadClassCells(workbook(t, []any{"Tên lớp", "Giáo viên"}, []any{"Toán 6A", "Lan"}))

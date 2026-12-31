@@ -12,10 +12,13 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-const clock = `([0-9]{1,2}) *(?:(?:giờ|gio|h|g) *([0-9]{2})?|[:.] *([0-9]{2})) *(?:phút|phut|p|')?`
+// clock is a time of day. Only "18 giờ 30" can have a space before the minutes:
+// in "18h-19h 35 8h-9h", 35 is Tuesday and Thursday.
+const clock = `([0-9]{1,2}) *(?:(?:giờ|gio) *([0-9]{2})?|[hg]([0-9]{2})?|[:.]([0-9]{2})) *(?:phút|phut|p|')?`
 
 var (
 	timeRange    = regexp.MustCompile(`^` + clock + ` *(?:-|–|—|đến|den|tới|toi) *` + clock)
+	isDay        = regexp.MustCompile(`^[2-7]$`)
 	dayNumbers   = regexp.MustCompile(`^(?:(?:thứ|thu|t) *\.? *)?([2-7]+)`)
 	dayName      = regexp.MustCompile(`^(?:chủ nhật|chu nhat|cn|(?:thứ|thu) *(?:hai|ba|tư|tu|năm|nam|sáu|sau|bảy|bẩy|bay)|hai|ba|tư|năm|sáu|bảy|bẩy)`)
 	scheduleFill = regexp.MustCompile(`^(?:[ \t\r\n,;:.&+/|()-]|–|—|và|va|từ|lúc|luc|các|ngày)`)
@@ -146,15 +149,21 @@ func (r *scheduleReading) endRun() bool {
 	return certain
 }
 
-func (r *scheduleReading) addTime(match []string) bool {
-	start, startOK := minuteOfDay(clockText(match[1:4]))
-	end, endOK := minuteOfDay(clockText(match[4:7]))
+// maybeDay reports whether the hour of a time could be one more day, as the 6 in
+// "T2,4,6:10-12h".
+func (r *scheduleReading) maybeDay(match []string) bool {
+	return match[4] != "" && isDay.MatchString(match[1]) && len(r.days) > 0 && !r.timed && strings.ContainsAny(r.gap, ",;/&+.-–—")
+}
 
-	if !startOK || !endOK {
+func (r *scheduleReading) addTime(match []string) bool {
+	start, startOK := minuteOfDay(clockText(match[1:5]))
+	end, endOK := minuteOfDay(clockText(match[5:9]))
+
+	if !startOK || !endOK || r.maybeDay(match) {
 		return false
 	}
 
-	lesson := slot{StartTime: clockText(match[1:4]), DurationMinutes: (end - start + minutesInADay) % minutesInADay}
+	lesson := slot{StartTime: clockText(match[1:5]), DurationMinutes: (end - start + minutesInADay) % minutesInADay}
 
 	switch {
 	case len(r.days) == 0 && r.first == nil:
@@ -203,7 +212,7 @@ func (r *scheduleReading) finish() ([]slot, bool) {
 
 // clockText turns the parts of clock into 18:30.
 func clockText(parts []string) string {
-	minutes := parts[1] + parts[2]
+	minutes := parts[1] + parts[2] + parts[3]
 	if minutes == "" {
 		minutes = "00"
 	}

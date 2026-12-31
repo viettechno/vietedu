@@ -203,7 +203,7 @@ Schema của phần này nằm ở migration 2 và 11.
   - Trùng tên với lớp đang mở thì bỏ qua. Vì vậy không cần nhớ file nào đã nhập: chọn lại đúng file cũ, ví dụ sau khi giáo viên đã nhận lời mời, chỉ tạo thêm lớp chưa có. Hai dòng cùng tên thì dòng sau là lỗi, không tự gộp lịch.
   - Ô **Lịch học** là chữ tự do như `T2, T4 18:00-19:30; T7 8h-9h30` hoặc `2-4-6 18h-19h30` (`readSchedule`). Chỗ nào không hiểu chắc chắn thì báo lỗi thay vì đoán: `T2-T6` có thể là hai buổi hoặc năm buổi nên bị từ chối. Màn hình xem trước hiện lại từng buổi đã đọc được.
   - Có lịch thì phải có ngày bắt đầu, giới hạn như ở form tạo lớp: trong vòng một năm.
-  - Giáo viên tìm theo tên nhân viên đang làm, bỏ qua hoa thường và chữ cô, thầy. Khác dấu chỉ khớp khi một bên gõ không dấu. Không tìm thấy hoặc có nhiều người trùng tên thì lớp vẫn được tạo, để trống người đó và báo ở phần xem trước. Giáo viên tự do thì luôn là chính họ.
+  - Giáo viên tìm theo tên nhân viên đang làm, ưu tiên tên viết giống hẳn, rồi mới bỏ chữ cô, thầy ở đầu; "thầy Minh" không khớp "Cô Minh". Khác dấu chỉ khớp khi một bên gõ không dấu. Không tìm thấy hoặc có nhiều người trùng tên thì lớp vẫn được tạo, để trống người đó và báo ở phần xem trước. Giáo viên tự do thì luôn là chính họ.
 - **Chưa có:** nhập ghi danh và cách tính học phí của lớp từ Excel, màn hình đặt mặc định chờ duyệt cho cả tổ chức.
 
 ### Điểm danh
