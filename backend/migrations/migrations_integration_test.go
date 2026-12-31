@@ -30,6 +30,9 @@ var staffRollbackSeed []byte
 //go:embed testdata/plans_rollback_seed.sql
 var plansRollbackSeed []byte
 
+//go:embed testdata/erase_rollback_seed.sql
+var eraseRollbackSeed []byte
+
 //go:embed testdata/internal_staff_checks.sql
 var internalStaffChecks []byte
 
@@ -135,6 +138,25 @@ func TestPlansForExistingOrganizations(t *testing.T) {
 	periods, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Dau TRIAL true", "Sau GRANT true", "Khong chu GRANT true"}, periods)
+}
+
+// Rolling migration 17 back leaves erased students archived, and drops their
+// consents, which no longer tell who answered.
+func TestErasedStudentsSurviveARollback(t *testing.T) {
+	t.Parallel()
+
+	conn := rollBackAndForth(t, eraseRollbackSeed, "000017_erase_students")
+
+	var (
+		archived int
+		consents string
+	)
+
+	require.NoError(t, conn.QueryRow(t.Context(), `
+		SELECT (SELECT count(*) FROM learning.students WHERE archived_at IS NOT NULL),
+			(SELECT string_agg(guardian_name, ' ') FROM learning.consent_records)`).Scan(&archived, &consents))
+	assert.Equal(t, 1, archived)
+	assert.Equal(t, "Hoa", consents)
 }
 
 // A policy open to every role would also apply to vietedu_ops, which could then

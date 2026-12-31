@@ -33,3 +33,5 @@ Không trả lời không có nghĩa là đồng ý.
 ## Khi phụ huynh rút đồng ý
 
 Mở hồ sơ của em, bấm **Phụ huynh rút đồng ý** và ghi lại như trên. Nếu sau này phụ huynh đồng ý lại, bấm **Ghi câu trả lời của phụ huynh** để ghi câu trả lời mới.
+
+Phụ huynh muốn xóa luôn dữ liệu thì xem [xin xóa dữ liệu](/hoc-sinh/xuat-xoa-ho-so/).

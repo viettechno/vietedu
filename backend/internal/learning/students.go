@@ -2,6 +2,7 @@ package learning
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -36,6 +37,7 @@ type studentSummary struct {
 	FullName  string     `json:"full_name"`
 	BirthDate string     `json:"birth_date"`
 	Archived  bool       `json:"archived"`
+	Erased    bool       `json:"erased"`
 	Consent   string     `json:"consent"`
 	Guardians []guardian `json:"guardians"`
 
@@ -70,7 +72,7 @@ var visibleStudents = `(
 		  AND k.status = 'ACTIVE' AND t.membership_id = $2)))`
 
 const summaryColumns = `id, code, full_name, coalesce(to_char(birth_date, 'YYYY-MM-DD'), ''), archived_at IS NOT NULL,
-	consent, coalesce(address, '')`
+	erased_at IS NOT NULL, consent, coalesce(address, '')`
 
 // ownClasses is $2 of visibleStudents.
 func ownClasses(member identity.Member) *uuid.UUID {
@@ -83,7 +85,8 @@ func ownClasses(member identity.Member) *uuid.UUID {
 
 func scanSummary(row pgx.CollectableRow) (studentSummary, error) {
 	found := studentSummary{Guardians: []guardian{}}
-	err := row.Scan(&found.ID, &found.Code, &found.FullName, &found.BirthDate, &found.Archived, &found.Consent, &found.address)
+	err := row.Scan(&found.ID, &found.Code, &found.FullName, &found.BirthDate, &found.Archived, &found.Erased,
+		&found.Consent, &found.address)
 
 	return found, err
 }
@@ -258,18 +261,8 @@ func (s *Service) changeStudent(w http.ResponseWriter, r *http.Request, status i
 	var changed student
 
 	if err := s.inOrg(r, identity.StudentManage, func(tx pgx.Tx, member identity.Member) error {
-		if err := lockTeaching(r.Context(), tx, member.OrganizationID); err != nil {
+		if err := lockStudent(r.Context(), tx, member.OrganizationID, id); err != nil {
 			return err
-		}
-
-		tag, err := tx.Exec(r.Context(),
-			`SELECT FROM learning.students WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE`, member.OrganizationID, id)
-		if err != nil {
-			return fmt.Errorf("lock student: %w", err)
-		}
-
-		if tag.RowsAffected() == 0 {
-			return httpapi.ErrNotFound
 		}
 
 		if err := change(tx, member, id); err != nil {
@@ -286,6 +279,30 @@ func (s *Service) changeStudent(w http.ResponseWriter, r *http.Request, status i
 	httpapi.WriteJSON(w, status, changed)
 
 	return nil
+}
+
+// lockStudent takes lockTeaching and then locks a student, who has not been erased.
+func lockStudent(ctx context.Context, tx pgx.Tx, orgID, id uuid.UUID) error {
+	if err := lockTeaching(ctx, tx, orgID); err != nil {
+		return err
+	}
+
+	var erased bool
+
+	err := tx.QueryRow(ctx, `
+		SELECT erased_at IS NOT NULL FROM learning.students WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE`,
+		orgID, id).Scan(&erased)
+
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return httpapi.ErrNotFound
+	case err != nil:
+		return fmt.Errorf("lock student: %w", err)
+	case erased:
+		return errErased
+	default:
+		return nil
+	}
 }
 
 // studentInput is what a person enters about a student.
@@ -586,6 +603,13 @@ func (s *Service) handleUpdateStudent(w http.ResponseWriter, r *http.Request) er
 	})
 }
 
+// enrolledAfter reports whether a student still is in a class after a day.
+func (s student) enrolledAfter(date time.Time) bool {
+	day := date.Format(time.DateOnly)
+
+	return slices.ContainsFunc(s.Enrollments, func(e studentEnrollment) bool { return e.open(day) })
+}
+
 func (s *Service) updateStudent(ctx context.Context, tx pgx.Tx, member identity.Member, id uuid.UUID, change studentChange) error {
 	current, err := readStudent(ctx, tx, member, id)
 	if err != nil {
@@ -619,10 +643,8 @@ func (s *Service) updateStudent(ctx context.Context, tx pgx.Tx, member identity.
 
 	archived := current.Archived
 	if change.Archived != nil && *change.Archived != archived {
-		today := s.today().Format(time.DateOnly)
-
 		archived = *change.Archived
-		if archived && slices.ContainsFunc(current.Enrollments, func(e studentEnrollment) bool { return e.open(today) }) {
+		if archived && current.enrolledAfter(s.today()) {
 			return errStillEnrolled
 		}
 

@@ -11,6 +11,7 @@ import (
 
 	"github.com/viettechno/vietedu/backend/internal/identity"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+	"github.com/viettechno/vietedu/backend/internal/platform/spreadsheet"
 )
 
 // This file is what the finance module needs to know about classes: who has
@@ -28,6 +29,21 @@ type Billing interface {
 	// Settled reports for each lesson whether tuition already accounts for it, so
 	// that the center does not owe another one. It changes nothing and needs no lock.
 	Settled(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, lessons []MissedLesson) ([]bool, error)
+	// Unfinished tells what is still open with a student who is to be erased. It
+	// changes nothing and needs no lock.
+	Unfinished(ctx context.Context, tx pgx.Tx, orgID, studentID uuid.UUID) (Unfinished, error)
+	// ExportStudent adds the tuition and the money of a student to book.
+	ExportStudent(ctx context.Context, tx pgx.Tx, book *spreadsheet.Book, orgID, studentID uuid.UUID) error
+}
+
+// Unfinished is what a center and a student still have to settle.
+type Unfinished struct {
+	Ledger         bool // there are lines about money, which have to be kept
+	Owed           bool
+	Credit         bool
+	PendingPayment bool
+	UnusedSessions bool // someone has to decide what happens to them
+	Reserved       int64
 }
 
 func (s *Service) enrolled(ctx context.Context, tx pgx.Tx, member identity.Member, enrollments []uuid.UUID) error {

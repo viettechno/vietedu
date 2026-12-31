@@ -18,6 +18,8 @@ export type StudentPage = Schemas['StudentPage']
 export type StudentSummary = Schemas['StudentSummary']
 export type Student = Schemas['Student']
 export type Guardian = Schemas['Guardian']
+export type Erasure = Schemas['Erasure']
+export type ErasureBlocker = Schemas['ErasureBlocker']
 export type GuardianInput = Schemas['GuardianInput']
 export type Relation = Schemas['Relation']
 export type ConsentStatus = Schemas['ConsentStatus']
@@ -186,6 +188,12 @@ export const getStudent = (id: string, studentId: string, signal?: AbortSignal) 
   send<Student>('GET', student(id, studentId), undefined, signal)
 export const updateStudent = (id: string, studentId: string, body: Body<'updateStudent'>) =>
   send<Student>('PATCH', student(id, studentId), body)
+/** Everything about one student as an Excel file. */
+export const exportStudentUrl = (id: string, studentId: string) => `${student(id, studentId)}/export`
+export const previewErasure = (id: string, studentId: string, signal?: AbortSignal) =>
+  send<Erasure>('GET', `${student(id, studentId)}/erasure`, undefined, signal)
+export const eraseStudent = (id: string, studentId: string, code: string) =>
+  send<Erasure>('POST', `${student(id, studentId)}/erasure`, { code } satisfies Body<'eraseStudent'>)
 export const addGuardian = (id: string, studentId: string, body: GuardianInput) =>
   send<Student>('POST', `${student(id, studentId)}/guardians`, body)
 export const updateGuardian = (id: string, studentId: string, guardianId: string, body: Body<'updateGuardian'>) =>

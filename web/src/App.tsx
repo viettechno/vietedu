@@ -12,6 +12,7 @@ import { CollectPage } from './pages/CollectPage'
 import { DebtsPage } from './pages/DebtsPage'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/EmailLinkPages'
 import { EnrollPage } from './pages/EnrollPage'
+import { EraseStudentPage } from './pages/EraseStudentPage'
 import { HolidayPage } from './pages/HolidayPage'
 import { HomePage } from './pages/HomePage'
 import { NewClassPage } from './pages/NewClassPage'
@@ -78,6 +79,7 @@ export function App() {
               <Route path="hoc-phi/cong-no" element={<DebtsPage />} />
               <Route path="hoc-phi/thang/:month" element={<TuitionMonthPage />} />
               <Route path="lop/:classId/hoc-phi" element={<ClassTuitionPage />} />
+              <Route path="hoc-sinh/:studentId/xoa" element={<EraseStudentPage />} />
               <Route path="hoc-sinh/:studentId/hoc-phi" element={<StudentTuitionPage />} />
               <Route path="hoc-sinh/:studentId/thu-tien" element={<StudentPaymentsPage />} />
               <Route path="thu-tien" element={<CollectPage />} />

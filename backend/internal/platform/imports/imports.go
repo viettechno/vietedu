@@ -50,3 +50,14 @@ func Record(ctx context.Context, tx pgx.Tx, sum []byte, students map[int]uuid.UU
 
 	return id, nil
 }
+
+// Forget leaves out which rows a student came from, before the student is deleted.
+func Forget(ctx context.Context, tx pgx.Tx, student uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `
+		UPDATE platform.import_rows SET student_id = NULL
+		WHERE organization_id = platform.current_org() AND student_id = $1`, student); err != nil {
+		return fmt.Errorf("forget imported student: %w", err)
+	}
+
+	return nil
+}

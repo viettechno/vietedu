@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   addGuardian,
+  exportStudentUrl,
   getConsentForm,
   getStudent,
   recordConsent,
@@ -28,6 +29,7 @@ import {
 } from '../lib/students'
 import {
   Button,
+  Download,
   ErrorNote,
   Field,
   LinkButton,
@@ -76,6 +78,8 @@ export function StudentPage() {
   if (editing === 'consent') return <RecordConsent student={student} close={close} />
   if (editing)
     return <EditGuardian student={student} guardian={editing === 'contact' ? undefined : editing} close={close} />
+
+  if (student.erased) return <Erased student={student}>{back}</Erased>
 
   return (
     <Page title={student.full_name}>
@@ -151,6 +155,29 @@ export function StudentPage() {
           ))}
         </ul>
       </section>
+      <MoneyLinks />
+      {permissions.includes('organization.manage') && (
+        <section className="space-y-3 border-t border-slate-200 pt-5">
+          <h2 className="text-lg font-semibold">Khi phụ huynh yêu cầu</h2>
+          <p>
+            Phụ huynh có quyền xin bản sao hoặc xin xóa dữ liệu của con. File có cả ghi chú nội bộ như lý do giảm học
+            phí, nên hãy xem lại trước khi gửi.
+          </p>
+          <Download href={exportStudentUrl(id, student.id)}>Tải hồ sơ của em</Download>
+          <LinkButton to="xoa" look="danger" className="w-full">
+            Xóa hồ sơ của em
+          </LinkButton>
+        </section>
+      )}
+      {back}
+    </Page>
+  )
+}
+
+function MoneyLinks() {
+  const { permissions } = useOrganization()
+  return (
+    <>
       {permissions.includes('payment.record') && (
         <LinkButton to="thu-tien" look="plain" className="w-full">
           Thu tiền của em
@@ -161,7 +188,20 @@ export function StudentPage() {
           Học phí của em
         </LinkButton>
       )}
-      {back}
+    </>
+  )
+}
+
+/** What is left once a parent had the data of their child erased. */
+function Erased({ student, children }: { student: Student; children: ReactNode }) {
+  return (
+    <Page title={student.full_name}>
+      <p className="rounded-lg bg-slate-100 p-3">
+        Thông tin của em đã được xóa theo yêu cầu và không lấy lại được. Chỉ còn điểm danh và sổ tiền dưới mã{' '}
+        {student.code}.
+      </p>
+      <MoneyLinks />
+      {children}
     </Page>
   )
 }

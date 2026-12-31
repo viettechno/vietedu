@@ -180,7 +180,21 @@ Schema của phần này nằm ở migration 2 và 11.
 - **Từ chối hoặc rút đồng ý** (CON-04, Akagi chốt ngày 24/12/2026): hệ thống ngừng tạo điểm danh và phiếu học phí mới cho em đó. Khoản và phiếu đã phát hành vẫn còn và vẫn điều chỉnh được. Code đọc câu trả lời gần nhất qua `consentOf`; cột `processing_stopped_at` không dùng.
 - **Nhập Excel** gồm hai lần gửi cùng một file: xem trước, rồi nhập. Server không giữ file hay nội dung xem trước, nên không có bản sao dữ liệu cá nhân bị bỏ quên. Lần nhập đọc và kiểm tra lại từ đầu, bỏ qua dòng lỗi và dòng có thể trùng mà người dùng không chọn. Sau khi nhập chỉ lưu dạng băm của file và dòng nào thành học sinh nào.
 - **Giới hạn file:** `.xlsx`, 2 MB, 1000 học sinh, 16 MB sau khi giải nén. Hai file được đọc cùng lúc.
-- **Chưa có:** xuất và xóa hoặc ẩn danh hồ sơ một học sinh (PRD mục 9.2); nhập lớp và số buổi đầu kỳ.
+- **Chưa có:** nhập lớp và số buổi đầu kỳ.
+
+### Xuất và xóa hồ sơ một học sinh
+
+Làm theo yêu cầu của phụ huynh (PRD mục 9.2), migration `000017_erase_students`. Các điểm dưới đây là đề xuất, cần luật sư xem phần được giữ lại.
+
+- **Ai làm:** chỉ chủ (`organization.manage`), kể cả khi gói dịch vụ đã hết hạn. Phụ huynh yêu cầu với trung tâm, chưa tự bấm được.
+- **Xuất** (`GET /students/{id}/export`): một file Excel gồm hồ sơ, liên hệ, đồng ý, ghi danh, điểm danh và mọi sổ tiền của em. Module `learning` gọi `finance` qua `learning.Billing.ExportStudent`. File có cả ghi chú nội bộ, nên chủ xem lại trước khi gửi.
+- **Xóa hẳn** khi em chưa từng ghi danh và chưa có dòng tiền nào. **Ẩn danh** trong mọi trường hợp khác. Server tự chọn, `GET /students/{id}/erasure` cho biết trước.
+- **Ẩn danh bỏ:** tên, ngày sinh, địa chỉ, liên hệ (liên hệ dùng chung với anh chị em thì còn ở các em đó), quyền xem của tài khoản phụ huynh, lý do giảm giá của ghi danh, lý do sửa điểm danh, và tên người trả lời cùng ghi chú bằng chứng trong bản ghi đồng ý.
+- **Ẩn danh giữ:** mã học sinh để đối chiếu sổ, ghi danh, điểm danh, ngày và nội dung câu trả lời đồng ý, và toàn bộ `finance`, kể cả lý do điều chỉnh. Không sửa sổ tiền, nên tên người gõ trong lý do điều chỉnh hoặc trong mã học sinh thì vẫn còn; màn hình có nhắc. Tài khoản đăng nhập là của phụ huynh nên không bị xóa.
+- **Phải xong trước:** em đã nghỉ mọi lớp và ngày học cuối đã qua, không còn nợ, số dư, khoản chờ xác nhận hay buổi chưa học đang chờ quyết định. Sau khi xóa thì không còn biết liên hệ với ai. Buổi bảo lưu thì chỉ cảnh báo là sẽ mất.
+- **Không lấy lại được:** phải gõ lại mã học sinh. Hồ sơ có `students.erased_at` thì không sửa, không cho học lại, và `consentOf` trả về WITHDRAWN nên không có điểm danh hay khoản thu mới (CON-04).
+- **Bảng chỉ thêm dòng** (`consent_records`, `attendance_changes`) vẫn chỉ thêm dòng: policy RESTRICTIVE chỉ mở vài cột cho học sinh đã có `erased_at`.
+- **Nhật ký** ghi ai xuất, ai xóa, lúc nào, và mã học sinh. **Bản sao lưu** còn dữ liệu cũ cho tới khi hết hạn; khôi phục thì phải xóa lại, xem [Vận hành](van-hanh.md#sau-khi-khôi-phục).
 
 ### Lớp, lịch học và ghi danh
 

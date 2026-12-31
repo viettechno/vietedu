@@ -180,6 +180,7 @@ const student = (guardian: Partial<Guardian>): Student => ({
   birth_date: '',
   address: '',
   archived: false,
+  erased: false,
   consent: 'GRANTED',
   guardians: [{ ...mother, ...guardian }],
   consents: [],

@@ -121,6 +121,20 @@ SELECT t.must_fail('DELETE FROM learning.class_sessions WHERE id=''aaaaaaaa-0000
 SELECT t.must_fail('UPDATE finance.session_ledger_entries SET delta=5','42501');
 SELECT t.must_fail('DELETE FROM platform.audit_logs','42501');
 SELECT t.must_fail('DELETE FROM finance.payments','42501');
+-- xoa ho so: chi mo voi hoc sinh da danh dau erased_at, con lai van chi them dong
+INSERT INTO learning.consent_forms(organization_id,id,version,purpose,body) VALUES (:A,:A,1,'X','X');
+INSERT INTO learning.consent_records(organization_id,student_id,guardian_id,form_id,decision,method,evidence_note,decided_at,guardian_name,relation) VALUES (:A,:A,:A,:A,'GRANTED','PAPER','X',now(),'PH','MOTHER');
+INSERT INTO learning.attendance_changes(organization_id,attendance_id,version,new_status,reason) SELECT organization_id,id,99,'PRESENT','ly do' FROM learning.attendance_records WHERE student_id=:A LIMIT 1;
+UPDATE learning.consent_records SET guardian_name='sua'; DELETE FROM learning.consent_records; UPDATE learning.attendance_changes SET reason=NULL;
+DELETE FROM learning.students WHERE id='aaaaaaaa-0000-0000-0000-000000000004';
+SELECT t.eq('dong y va ly do khong bi sua', (SELECT c.guardian_name||' '||h.reason FROM learning.consent_records c, learning.attendance_changes h), 'PH ly do');
+SELECT t.eq('hoc sinh chua danh dau thi khong xoa duoc', (SELECT count(*) FROM learning.students), 2::bigint);
+SELECT t.must_fail('UPDATE learning.consent_records SET decision=''DECLINED''','42501');
+SELECT t.must_fail('UPDATE learning.students SET erased_at=now()','23514');
+UPDATE learning.students SET erased_at=now(), archived_at=now();
+SELECT t.must_fail('DELETE FROM learning.students WHERE id='||quote_literal(:A),'23503');
+UPDATE learning.consent_records SET guardian_id=NULL, guardian_name='x'; UPDATE learning.attendance_changes SET reason=NULL;
+SELECT t.eq('da danh dau thi bo duoc ten', (SELECT c.guardian_name||coalesce(h.reason,'') FROM learning.consent_records c, learning.attendance_changes h), 'x');
 SELECT count(*) AS so_bang FROM information_schema.tables WHERE table_type='BASE TABLE' AND table_schema IN ('identity','learning','finance','bankfeed','platform');
 RESET ROLE;
 SELECT 'thieu RLS: '||string_agg(relnamespace::regnamespace||'.'||relname,', ') FROM pg_class WHERE relkind='r' AND NOT relrowsecurity AND relnamespace::regnamespace::text IN ('identity','learning','finance','bankfeed','platform');

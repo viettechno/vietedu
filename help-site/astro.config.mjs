@@ -44,6 +44,7 @@ export default defineConfig({
             'hoc-sinh/dong-y-phu-huynh',
             'hoc-sinh/ho-so',
             'hoc-sinh/moi-phu-huynh',
+            'hoc-sinh/xuat-xoa-ho-so',
           ],
         },
         {
