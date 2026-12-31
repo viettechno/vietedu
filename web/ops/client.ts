@@ -15,6 +15,9 @@ export type StaffRole = Schemas['Role']
 export type GroupList = Schemas['GroupList']
 export type OrganizationSummary = Schemas['OrganizationSummary']
 export type Organization = Schemas['Organization']
+export type PlanPeriod = Schemas['PlanPeriod']
+export type PlanHistory = Schemas['PlanHistory']
+export type SubscriptionState = Schemas['SubscriptionState']
 export type SupportAccess = Schemas['SupportAccess']
 export type SupportClass = Schemas['SupportClass']
 export type SupportClassDetail = Schemas['SupportClassDetail']
@@ -62,6 +65,14 @@ export const listOrganizations = (q: string, signal?: AbortSignal) =>
 export const getOrganization = (id: string, signal?: AbortSignal) => get<Organization>(organization(id), signal)
 export const setSuspension = (id: string, body: Schemas['SuspensionRequest']) =>
   send<Organization>('PUT', `${organization(id)}/suspension`, body)
+export const listPlans = (signal?: AbortSignal) => get<Schemas['PlanList']>('/v1/plans', signal)
+export const listSubscriptions = (state: SubscriptionState, signal?: AbortSignal) =>
+  get<Schemas['SubscriptionList']>(`/v1/subscriptions?state=${state}`, signal)
+export const listPeriods = (id: string, signal?: AbortSignal) => get<PlanHistory>(`${organization(id)}/periods`, signal)
+export const addPeriod = (id: string, body: Schemas['AddPeriodRequest']) =>
+  send<PlanHistory>('POST', `${organization(id)}/periods`, body)
+export const stopPeriod = (id: string, periodId: string, body: Schemas['StopPeriodRequest']) =>
+  send<PlanHistory>('POST', `${organization(id)}/periods/${periodId}/stop`, body)
 export const openAccess = (id: string, body: Schemas['OpenAccessRequest']) =>
   send<SupportAccess>('POST', `${organization(id)}/support-accesses`, body)
 

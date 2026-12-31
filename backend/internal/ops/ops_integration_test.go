@@ -31,6 +31,7 @@ import (
 	"github.com/viettechno/vietedu/backend/internal/ops"
 	"github.com/viettechno/vietedu/backend/internal/platform/db/pgtest"
 	"github.com/viettechno/vietedu/backend/internal/platform/httpapi"
+	"github.com/viettechno/vietedu/backend/internal/subscription"
 )
 
 const (
@@ -85,7 +86,9 @@ func start(t *testing.T) *app {
 	logger := slog.New(slog.NewJSONHandler(a.log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 
 	database := pg.App(t)
-	accounts, err := identity.New(t.Context(), identity.Options{DB: database, Logger: logger, PublicURL: "http://app.test"})
+	accounts, err := identity.New(t.Context(), identity.Options{
+		DB: database, Logger: logger, PublicURL: "http://app.test", Plans: subscription.NewRules(nil),
+	})
 	require.NoError(t, err)
 
 	money := finance.New(finance.Options{DB: database, Logger: logger, Accounts: accounts})

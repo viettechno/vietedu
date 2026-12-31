@@ -260,6 +260,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Các gói bật được, rẻ trước. Cần quyền subscription.manage, cũng như các API gói bên dưới */
+        get: operations["listPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Các nơi sắp hết hạn hoặc đã hết hạn mà chưa có gói kế tiếp */
+        get: operations["listSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        /** Các gói của một nơi từ trước tới nay */
+        get: operations["listPeriods"];
+        put?: never;
+        /** Bật một gói. Bắt đầu hôm nay thì dùng được ngay */
+        post: operations["addPeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/periods/{periodId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                periodId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dừng gói ngay, hoặc hủy gói chưa bắt đầu. Không mở lại được, chỉ bật gói mới */
+        post: operations["stopPeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/support-accesses": {
         parameters: {
             query?: never;
@@ -441,7 +515,7 @@ export interface components {
             field?: string;
         };
         /** @enum {string} */
-        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "wrong_code" | "forbidden" | "not_found" | "link_invalid" | "email_taken" | "group_name_taken" | "conflict" | "last_admin" | "access_closed" | "reason_too_short" | "invalid_choice" | "too_many_attempts" | "internal";
+        ErrorCode: "invalid_request" | "invalid_email" | "weak_password" | "required" | "too_long" | "unauthenticated" | "wrong_credentials" | "wrong_code" | "forbidden" | "not_found" | "link_invalid" | "email_taken" | "group_name_taken" | "conflict" | "last_admin" | "access_closed" | "reason_too_short" | "invalid_choice" | "invalid_date" | "plan_overlaps" | "too_many_attempts" | "internal";
         /** @enum {string} */
         Permission: "staff.manage" | "role.manage" | "group.manage" | "organization.view" | "organization.suspend" | "support.view_learning" | "support.view_finance" | "subscription.manage" | "lead.manage" | "system.monitor" | "audit.view";
         /**
@@ -571,6 +645,114 @@ export interface components {
         };
         Organization: components["schemas"]["OrganizationSummary"] & {
             accesses: components["schemas"]["SupportAccess"][];
+        };
+        PlanFeature: {
+            code: string;
+            name: string;
+        };
+        Plan: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            /** @description null là không giới hạn */
+            student_limit: number | null;
+            /**
+             * Format: int64
+             * @description VND
+             */
+            monthly_price: number;
+            /** @description false là gói dùng thử hoặc gói làm riêng */
+            on_sale: boolean;
+            features: string[];
+        };
+        PlanList: {
+            plans: components["schemas"]["Plan"][];
+            features: components["schemas"]["PlanFeature"][];
+        };
+        /**
+         * @description GRACE là 14 ngày sau khi hết hạn, chưa bị giới hạn. EXPIRED gồm cả nơi chưa từng có gói hoặc gói đã bị dừng
+         * @enum {string}
+         */
+        PlanStatus: "ACTIVE" | "GRACE" | "EXPIRED";
+        /**
+         * @description GRANT là được tặng hoặc gia hạn miễn phí
+         * @enum {string}
+         */
+        PeriodKind: "TRIAL" | "PAID" | "GRANT";
+        PlanPeriod: {
+            /** Format: uuid */
+            id: string;
+            plan_name: string;
+            kind: components["schemas"]["PeriodKind"];
+            /**
+             * @description CANCELED là bị dừng trước khi bắt đầu
+             * @enum {string}
+             */
+            state: "PLANNED" | "CURRENT" | "ENDED" | "STOPPED" | "CANCELED";
+            /** Format: date */
+            first_day: string;
+            /**
+             * Format: date
+             * @description Theo dự tính, kể cả khi đã dừng sớm
+             */
+            last_day: string;
+            /** Format: date-time */
+            stopped_at: string | null;
+        };
+        PlanHistory: {
+            status: components["schemas"]["PlanStatus"];
+            active_students: number;
+            /** @description null là không giới hạn hoặc không có gói */
+            student_limit: number | null;
+            /**
+             * Format: date
+             * @description Ngày đầu không thêm được học sinh, nếu không có gói kế tiếp
+             */
+            limited_from: string | null;
+            /**
+             * Format: date
+             * @description Ngày đầu chưa có gói nào, sớm nhất là hôm nay
+             */
+            free_from: string;
+            /** @description Mới nhất trước */
+            periods: components["schemas"]["PlanPeriod"][];
+        };
+        AddPeriodRequest: {
+            /** Format: uuid */
+            plan_id: string;
+            /** @enum {string} */
+            kind: "PAID" | "GRANT";
+            /**
+             * Format: date
+             * @description Từ hôm nay tới một năm sau
+             */
+            first_day: string;
+            months: number;
+            reason: string;
+        };
+        StopPeriodRequest: {
+            reason: string;
+        };
+        /**
+         * @description ENDING là còn hạn nhưng hết trong 14 ngày tới
+         * @enum {string}
+         */
+        SubscriptionState: "ENDING" | "GRACE" | "EXPIRED";
+        SubscriptionSummary: {
+            organization: components["schemas"]["OrganizationSummary"];
+            status: components["schemas"]["PlanStatus"];
+            /** @description Rỗng khi chưa từng có gói */
+            plan_name: string;
+            /** Format: date */
+            last_day: string | null;
+            student_limit: number | null;
+            active_students: number;
+        };
+        SubscriptionList: {
+            subscriptions: components["schemas"]["SubscriptionSummary"][];
+            /** @description Tổng số nơi. Chỉ trả 50 dòng đầu */
+            total: number;
         };
         SuspensionRequest: {
             suspended: boolean;
@@ -1323,6 +1505,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Organization"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    listPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanList"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+        };
+    };
+    listSubscriptions: {
+        parameters: {
+            query: {
+                state: components["schemas"]["SubscriptionState"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionList"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+        };
+    };
+    listPeriods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanHistory"];
+                };
+            };
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+        };
+    };
+    addPeriod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPeriodRequest"];
+            };
+        };
+        responses: {
+            /** @description Kết quả */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanHistory"];
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+        };
+    };
+    stopPeriod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                periodId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopPeriodRequest"];
+            };
+        };
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanHistory"];
                 };
             };
             400: components["responses"]["E400"];

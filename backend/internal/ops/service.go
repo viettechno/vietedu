@@ -34,6 +34,7 @@ const (
 	OrganizationSuspend Permission = "organization.suspend"
 	SupportLearning     Permission = "support.view_learning"
 	SupportFinance      Permission = "support.view_finance"
+	SubscriptionManage  Permission = "subscription.manage"
 	AuditView           Permission = "audit.view"
 )
 
@@ -144,6 +145,11 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /v1/organizations", s.signedIn(s.handleListOrganizations))
 	handle("GET /v1/organizations/{organizationId}", s.signedIn(s.handleGetOrganization))
 	handle("PUT /v1/organizations/{organizationId}/suspension", s.signedIn(s.handleSuspend))
+	handle("GET /v1/plans", s.signedIn(s.handleListPlans))
+	handle("GET /v1/subscriptions", s.signedIn(s.handleListSubscriptions))
+	handle("GET /v1/organizations/{organizationId}/periods", s.signedIn(s.handleListPeriods))
+	handle("POST /v1/organizations/{organizationId}/periods", s.signedIn(s.handleAddPeriod))
+	handle("POST /v1/organizations/{organizationId}/periods/{periodId}/stop", s.signedIn(s.handleStopPeriod))
 	handle("POST /v1/organizations/{organizationId}/support-accesses", s.signedIn(s.handleOpenAccess))
 	handle("GET /v1/support-accesses/{accessId}", s.signedIn(s.handleGetAccess))
 	handle("POST /v1/support-accesses/{accessId}/close", s.signedIn(s.handleCloseAccess))

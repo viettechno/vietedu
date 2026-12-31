@@ -50,8 +50,9 @@ type feature struct {
 }
 
 type plan struct {
-	id     uuid.UUID
-	onSale bool
+	id      uuid.UUID
+	onSale  bool
+	retired bool
 
 	Code         string   `json:"code"`
 	Name         string   `json:"name"`
@@ -136,7 +137,7 @@ func read(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, at time.Time) (view, 
 	found := view{
 		ActiveStudents: students,
 		Status:         current.status(at), Current: current.show(all), Next: following.show(all), Features: features,
-		Plans: slices.DeleteFunc(slices.Clone(all), func(p plan) bool { return !p.onSale }),
+		Plans: slices.DeleteFunc(slices.Clone(all), func(p plan) bool { return !p.onSale || p.retired }),
 	}
 
 	if current != nil && !current.stopped {
@@ -162,7 +163,7 @@ func day(at time.Time) string { return at.In(vietnam).Format(time.DateOnly) }
 // readPlans returns every plan there was, cheapest first.
 func readPlans(ctx context.Context, tx pgx.Tx) ([]plan, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT p.id, p.on_sale AND p.retired_at IS NULL, p.code, p.name, p.student_limit, p.monthly_price,
+		SELECT p.id, p.on_sale, p.retired_at IS NOT NULL, p.code, p.name, p.student_limit, p.monthly_price,
 			ARRAY(SELECT f.code FROM subscription.plan_features i JOIN subscription.features f ON f.code = i.feature
 				WHERE i.plan_id = p.id ORDER BY f.position)
 		FROM subscription.plans p ORDER BY p.monthly_price, p.id`)
@@ -173,7 +174,7 @@ func readPlans(ctx context.Context, tx pgx.Tx) ([]plan, error) {
 	plans, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (plan, error) {
 		var p plan
 
-		err := row.Scan(&p.id, &p.onSale, &p.Code, &p.Name, &p.StudentLimit, &p.MonthlyPrice, &p.Features)
+		err := row.Scan(&p.id, &p.onSale, &p.retired, &p.Code, &p.Name, &p.StudentLimit, &p.MonthlyPrice, &p.Features)
 
 		return p, err
 	})

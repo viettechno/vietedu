@@ -8,12 +8,13 @@ import { kindNames, scopeNames } from '../messages'
 import { useCan } from '../session'
 import { AccessCards, ReasonField, Section } from '../ui'
 import { showMoment } from '../time'
+import { PlanSection } from './PlanSection'
 
 export function OrganizationPage() {
   const { organizationId: id = '' } = useParams()
   const can = useCan()
-  // What the open form is for. Someone else may do the same meanwhile, and then the form must close, not turn around.
-  const [wanted, setWanted] = useState<'suspend' | 'reopen' | null>(null)
+  // What the open form is for: 'suspend', 'reopen', or something of PlanSection. Someone else may do the same meanwhile, and then the form must close, not turn around.
+  const [wanted, setWanted] = useState<string | null>(null)
   const organization = useQuery({
     queryKey: ['organization', id],
     queryFn: ({ signal }) => getOrganization(id, signal),
@@ -23,6 +24,7 @@ export function OrganizationPage() {
   if (!organization.data) return <LoadError error={organization.error} retry={() => void organization.refetch()} />
 
   const suspending = wanted === (organization.data.suspended_at ? 'reopen' : 'suspend')
+  const planning = wanted !== null && wanted !== 'suspend' && wanted !== 'reopen' ? wanted : null
   const { name, kind, created_at, suspended_at, accesses } = organization.data
 
   return (
@@ -36,8 +38,9 @@ export function OrganizationPage() {
         </p>
       )}
       <AccessCards accesses={accesses} />
-      {/* One form at a time: both ask for a reason. */}
-      {can('support.view_learning', 'support.view_finance') && !suspending && <OpenAccess id={id} />}
+      {can('subscription.manage') && <PlanSection id={id} open={planning} setOpen={setWanted} />}
+      {/* One form at a time: all of them ask for a reason. */}
+      {can('support.view_learning', 'support.view_finance') && !suspending && !planning && <OpenAccess id={id} />}
       {can('organization.suspend') && (
         <Suspension organization={organization.data} open={suspending} setWanted={setWanted} />
       )}
