@@ -91,7 +91,7 @@ func (s *Service) supportDebts(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, 
 		return nil, err
 	}
 
-	debts, err := s.readDebts(ctx, tx, orgID, id)
+	debts, err := s.readDebts(ctx, tx, orgID, only(id))
 	if err != nil {
 		return nil, err
 	}

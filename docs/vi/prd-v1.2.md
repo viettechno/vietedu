@@ -228,7 +228,7 @@ Akagi đã chốt cách thu theo gói buổi, mặc định không giảm học 
 **Gói buổi trả trước**
 
 - Khi học sinh đăng ký, hệ thống tạo gói và một khoản phải thu, hạn đóng trước buổi đầu tiên. Số buổi mỗi gói do trung tâm đặt.
-- Số buổi còn lại và số tiền còn nợ là hai con số riêng. Học sinh chưa đóng tiền vẫn điểm danh được, nhưng hiện cảnh báo (đề xuất).
+- Số buổi còn lại và số tiền còn nợ là hai con số riêng. Học sinh chưa đóng tiền vẫn điểm danh được, nhưng hiện cảnh báo khi quá hạn đóng (đề xuất).
 - Mỗi lần cộng hoặc trừ buổi là một dòng trong sổ buổi. Sửa điểm danh tạo dòng đảo lại, không sửa dòng cũ.
 - Gói giữ đơn giá lúc đóng. Đổi giá chỉ áp dụng cho gói sau. Buổi của gói cũ dùng trước (đề xuất).
 - Gói mặc định không hết hạn, trung tâm có thể tự đặt hạn. Khi gói quá hạn mà còn buổi, trung tâm chọn gia hạn hoặc đóng gói (đề xuất).

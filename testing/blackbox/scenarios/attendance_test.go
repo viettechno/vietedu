@@ -210,3 +210,50 @@ func TestCanceledMakeup(t *testing.T) {
 	assert.Zero(t, a.get("/owed-makeups").number("dropped"))
 	assert.Equal(t, []string{"An: EXCUSED"}, a.owed(), "still owed")
 }
+
+// Scenario: E2E-ATT-009.
+func TestOverdueTuitionAtAttendance(t *testing.T) {
+	t.Parallel()
+
+	a := center(t)
+	teacher, receptionist := a.hire("Cô Hoa", "TEACHER"), a.hire("Lễ tân", "RECEPTIONIST")
+	class := a.pastClass("6A", 1, nil, a.teaches(teacher, "MAIN"))
+	an, binh := a.student("An"), a.student("Bình")
+	a.enroll(class, an, day(lastMonth(1)))
+	a.enroll(class, binh, day(lastMonth(1)))
+
+	for due, student := range map[string]object{days(-1): an, days(0): binh} {
+		a.create("/opening-debts", object{"due_on": due, "debts": list{object{"student_id": student["id"], "amount": 500_000, "note": ""}}})
+	}
+
+	lesson := a.pastLessons(class)[0]
+	label := func(by *actor, student object) []any {
+		seen := by.attendance(lesson, student)
+
+		return []any{seen["overdue"], seen["overdue_amount"]}
+	}
+	// Read from JSON, so numbers are floats.
+	none, unpriced := []any{false, nil}, []any{true, nil}
+
+	assert.Equal(t, []any{true, 500_000.0}, label(receptionist, an))
+	assert.Equal(t, unpriced, label(teacher, an), "a teacher does not learn how much")
+	assert.Equal(t, none, label(receptionist, binh), "today is the last day to pay")
+	assert.Equal(t, none, label(teacher, binh))
+
+	teacher.mark(lesson, an, "PRESENT")
+	assert.Equal(t, "PRESENT", a.attendance(lesson, an).text("status"))
+
+	part := receptionist.receive(false, an, 200_000)
+	assert.Equal(t, []any{true, 500_000.0}, label(receptionist, an), "part of it is not enough")
+
+	rest := receptionist.receive(false, an, 300_000)
+	assert.Equal(t, none, label(receptionist, an), "the center has to confirm it, not the parent")
+	assert.Equal(t, none, label(teacher, an))
+
+	a.decide(rest, "REJECT")
+	a.decide(part, "CONFIRM")
+	assert.Equal(t, []any{true, 300_000.0}, label(receptionist, an))
+
+	a.receive(true, an, 300_000)
+	assert.Equal(t, none, label(receptionist, an))
+}

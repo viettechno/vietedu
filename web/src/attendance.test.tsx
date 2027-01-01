@@ -37,6 +37,8 @@ const student = (id: string, name: string, extra: Partial<Attendance> = {}): Att
   missed: false,
   makeup: null,
   makeup_for: null,
+  overdue: false,
+  overdue_amount: null,
   ...extra,
 })
 const an = student('s1', 'Nguyễn An', { consent: 'PENDING' })
@@ -102,6 +104,35 @@ test('marks everyone present but one, from the calendar', async () => {
       reason: '',
     },
   ])
+})
+
+test('says who is overdue, and marks them all the same', async () => {
+  const late = { ...binh, overdue: true }
+  const calls = serve({
+    ...signedIn,
+    [`GET ${url}`]: [[200, sheet([an, late])]],
+    [`POST ${url}`]: [[200, sheet([an, { ...late, status: 'PRESENT', version: 1 }])]],
+  })
+  open('/noi-day/c1/lich/b1/diem-danh')
+  // Once: only for the one who is overdue. A teacher gets neither the amount nor the way to it.
+  expect(await screen.findByText('Quá hạn học phí')).toBeInTheDocument()
+  expect(screen.getByText(/^1 em có học phí quá hạn/)).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Xem khoản cần thu/ })).not.toBeInTheDocument()
+
+  choose('Trần Bình', 'Có mặt')
+  fireEvent.click(await screen.findByRole('button', { name: 'Lưu điểm danh 1 em' }))
+  expect(await screen.findByText('Đã lưu điểm danh.')).toBeInTheDocument()
+  expect(posts(calls)).toHaveLength(1)
+})
+
+test('leads those who take payments to what is overdue', async () => {
+  serve({ ...signedIn, [`GET ${url}`]: [[200, sheet([an, { ...binh, overdue: true, overdue_amount: 500_000 }])]] })
+  open('/noi-day/c1/lich/b1/diem-danh')
+  expect(await screen.findByText('Quá hạn học phí 500.000đ')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Xem khoản cần thu: Trần Bình' })).toHaveAttribute(
+    'href',
+    '/noi-day/c1/hoc-sinh/s2/thu-tien',
+  )
 })
 
 test('a second tap takes a mark back', async () => {

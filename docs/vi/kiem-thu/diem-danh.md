@@ -142,3 +142,25 @@ Trạng thái gồm có mặt, đi muộn, vắng, có phép. Chưa điểm danh
 
 - Trung tâm được nhắc báo cho phụ huynh, có tên lớp 6B.
 - Sau bước 2 hết nhắc, nhưng An vẫn còn nợ một buổi bù.
+
+### E2E-ATT-009 · Nhắc học phí quá hạn khi điểm danh
+
+**Ưu tiên:** P1 · **Kiểm tra:** PRD mục 4 và 6.4 · **Chạy bằng:** API + Web
+
+**Chuẩn bị:** lớp 6A của cô Hoa có một buổi đã qua, An và Bình. Chủ nhập nợ cũ 500.000đ cho An, hạn đóng hôm qua, và cho Bình, hạn đóng hôm nay. Có một lễ tân. Bản web để hạn của Bình ở tuần sau.
+
+**Các bước**
+
+1. Lễ tân, rồi cô Hoa, mở điểm danh buổi đó.
+2. Cô Hoa điểm danh An có mặt.
+3. Lễ tân bấm **Xem khoản cần thu** của An.
+4. Lễ tân ghi 200.000đ của An, chờ xác nhận, rồi ghi thêm 300.000đ.
+5. Chủ bỏ khoản 300.000đ và xác nhận khoản 200.000đ, rồi nhận đủ phần còn lại.
+
+**Kết quả mong đợi**
+
+- Chỉ An có nhãn **Quá hạn học phí**. Bình chưa qua hạn nên không có.
+- Lễ tân thấy số tiền 500.000đ và mở được trang thu tiền của An. Cô Hoa chỉ thấy nhãn.
+- Điểm danh An vẫn lưu được.
+- Ghi 200.000đ thì vẫn nhắc. Tiền chờ xác nhận đủ 500.000đ thì hết nhắc.
+- Sau khi bỏ khoản 300.000đ thì nhắc lại, còn 300.000đ. Đóng đủ thì hết nhắc.

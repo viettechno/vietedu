@@ -78,8 +78,7 @@ func allocate(
 }
 
 // payCharges puts amount towards what a student owes and returns what is left of
-// it. The charges that the statement asks for come first, then others on it, and
-// then the rest; among those, the earliest due.
+// it.
 func payCharges(
 	ctx context.Context, tx pgx.Tx, member identity.Member, student uuid.UUID, statement *uuid.UUID, amount int64,
 	take func(part int64) (moneyFrom, error),
@@ -89,14 +88,9 @@ func payCharges(
 		return amount, err
 	}
 
-	rank, err := rankCharges(ctx, tx, member.OrganizationID, charges, statement)
-	if err != nil {
+	if err := orderCharges(ctx, tx, member.OrganizationID, charges, statement); err != nil {
 		return amount, err
 	}
-
-	slices.SortStableFunc(charges, func(a, b charge) int {
-		return cmp.Or(cmp.Compare(rank[a.ID], rank[b.ID]), cmp.Compare(a.dueOn, b.dueOn))
-	})
 
 	for _, c := range charges {
 		part := min(amount, c.owed())
@@ -117,6 +111,22 @@ func payCharges(
 	}
 
 	return amount, nil
+}
+
+// orderCharges sorts charges in the order in which money for statement pays them.
+// Those that it asks for come first, then others on it, and then the rest; among
+// those, the earliest due.
+func orderCharges(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, charges []charge, statement *uuid.UUID) error {
+	rank, err := rankCharges(ctx, tx, orgID, charges, statement)
+	if err != nil {
+		return err
+	}
+
+	slices.SortStableFunc(charges, func(a, b charge) int {
+		return cmp.Or(cmp.Compare(rank[a.ID], rank[b.ID]), cmp.Compare(a.dueOn, b.dueOn))
+	})
+
+	return nil
 }
 
 // rankCharges tells which charges the money of a statement goes to first.

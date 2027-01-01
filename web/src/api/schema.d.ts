@@ -2390,6 +2390,13 @@ export interface components {
             makeup: components["schemas"]["Makeup"] | null;
             /** @description Em không thuộc lớp này mà đến học bù cho buổi nêu ở đây */
             makeup_for: components["schemas"]["MissedLesson"] | null;
+            /**
+             * @description Em có học phí quá hạn, tính cả lớp khác. Chỉ để nhắc, không chặn điểm danh. false khi số dư và tiền chờ xác nhận
+             *     đủ trả phần quá hạn, hoặc khi buổi đã hủy
+             */
+            overdue: boolean;
+            /** @description Số tiền quá hạn. null khi không quá hạn, hoặc người xem không có quyền payment.record */
+            overdue_amount: number | null;
         };
         MissedLesson: {
             /** Format: uuid */

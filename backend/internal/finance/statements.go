@@ -34,7 +34,7 @@ func (s standing) revision() string { return fmt.Sprintf("%d-%d-%d", s.payments,
 
 // readStandings returns where one student is at, or everyone.
 func (s *Service) readStandings(ctx context.Context, tx pgx.Tx, orgID uuid.UUID, student *uuid.UUID) (map[uuid.UUID]standing, error) {
-	debts, err := s.readDebts(ctx, tx, orgID, student)
+	debts, err := s.readDebts(ctx, tx, orgID, only(student))
 	if err != nil {
 		return nil, err
 	}
