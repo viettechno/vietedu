@@ -26,6 +26,7 @@ Lấy theo `vietgara-backend` và `vietgara-infra`, xem ngày 24/12/2026.
 | rsc.io/qr (tạo ảnh mã QR) | 0.2.0 | `backend/go.mod` |
 | Mailpit (hộp thư giả ở máy dev) | 1.35.1 | `docker-compose.yml` |
 | pgBackRest (sao lưu) | từ 2.60.2 | `deploy/pgsql/Dockerfile` |
+| Playwright (kiểm thử trên trình duyệt) | 1.63.0 | `testing/e2e/package.json` |
 | golangci-lint | 2.15.0 | `make/install.mk` |
 
 ## Chưa dùng

@@ -41,6 +41,7 @@ Backend cần `PUBLIC_URL` để tạo link. Khi `MAIL_PROVIDER` để trống, 
 | `make run-landing` | Xem trang giới thiệu ở http://localhost:4321 |
 | `make lint` | golangci-lint đúng phiên bản của CI, tự cài vào `./bin` ở lần đầu |
 | `make smoke` | Build image và chạy thử cả hệ thống trên database trống, không đụng dữ liệu dev |
+| `make test-e2e` | Chạy mọi kịch bản blackbox và e2e trên hệ thống riêng, xem [cách làm](docs/vi/kiem-thu/index.md). Lần đầu cần `make e2e-install` |
 | `make test-deploy` | Chạy thử cài máy chủ, cập nhật, sao lưu và khôi phục với kho S3 giả, khoảng 3 phút |
 | `make docker-clean` | Xóa database ở máy dev |
 
@@ -70,6 +71,8 @@ backend/internal/         identity, learning, finance, bankfeed, notify, ops, su
 backend/migrations/       migration SQL, nhúng vào chương trình
 web/                      ứng dụng web: React, Vite, Tailwind; Caddy phục vụ
 web/ops/                  trang quản trị nội bộ, dùng chung giao diện với web/src
+testing/blackbox/         kịch bản kiểm thử qua API, xem docs/vi/kiem-thu
+testing/e2e/              kịch bản kiểm thử trên trình duyệt (Playwright)
 deploy/                   chạy trên máy chủ thật, sao lưu và khôi phục
 docs/vi/                  tài liệu thiết kế
 docs-site/                trang web nội bộ hiển thị docs/vi, xem docs-site/README.md
