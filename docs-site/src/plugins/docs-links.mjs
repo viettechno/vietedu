@@ -18,9 +18,10 @@ export function siteLink(href, fromFile) {
   const abs = path.resolve(path.dirname(fromFile), decodeURI(target))
   if (!existsSync(abs)) throw new Error(`${path.relative(repoRoot, fromFile)}: broken link ${href}`)
   const suffix = hash ? `#${hash}` : ''
-  if (path.dirname(abs) === docsRoot && abs.endsWith('.md')) {
-    const page = path.basename(abs, '.md')
-    return page === 'index' ? `/${suffix}` : `/${slug(page)}/${suffix}`
+  if (abs.startsWith(docsRoot + path.sep) && abs.endsWith('.md')) {
+    const steps = path.relative(docsRoot, abs).slice(0, -'.md'.length).split(path.sep)
+    if (steps.at(-1) === 'index') steps.pop()
+    return `/${steps.map((step) => `${slug(step)}/`).join('')}${suffix}`
   }
   return `${github}/${path.relative(repoRoot, abs)}${suffix}`
 }
