@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { Person, phone } from '../src/api'
-import { firstOfLastMonth, shown } from '../src/dates'
+import { addDays, firstOfLastMonth, shown, today } from '../src/dates'
 
 test('E2E-STU-001 · Thêm học sinh với ít thông tin nhất', async ({ page }) => {
   const owner = await Person.owner()
@@ -108,4 +108,39 @@ test('E2E-ATT-001 · Điểm danh một buổi', async ({ page }) => {
   const an = page.getByRole('group', { name: 'Nguyễn An' })
   await expect(an.getByRole('button', { name: 'Có mặt' })).toHaveAttribute('aria-pressed', 'true')
   await expect(binh.getByRole('button', { name: 'Vắng' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('E2E-ATT-009 · Nhắc học phí quá hạn khi điểm danh', async ({ page, browser }) => {
+  const owner = await Person.owner()
+  const [an, binh] = [await owner.student('Nguyễn An'), await owner.student('Trần Bình')]
+  const opened = await owner.pastClass('Toán 6A', 1)
+  await owner.enroll(opened, [an, binh])
+  await owner.owingFromBefore(an, 500_000, addDays(today(), -1))
+  await owner.owingFromBefore(binh, 500_000, addDays(today(), 7))
+  const [lesson] = await owner.lessons(opened)
+  const sheet = `${owner.home}/lich/${lesson.id}/diem-danh`
+
+  const teacher = await owner.hire('TEACHER', 'Cô Hoa')
+  await owner.assign(lesson, teacher)
+  const phoneOfTeacher = await browser.newContext()
+  const theirs = await phoneOfTeacher.newPage()
+  await teacher.signIn(theirs)
+  await theirs.goto(sheet)
+  // Exactly once and without an amount: only An is overdue.
+  await expect(theirs.getByText('Quá hạn học phí', { exact: true })).toBeVisible()
+  await expect(theirs.getByText('500.000đ')).toHaveCount(0)
+  await expect(theirs.getByRole('link', { name: /Xem khoản cần thu/ })).toHaveCount(0)
+  await theirs.getByRole('group', { name: 'Nguyễn An' }).getByRole('button', { name: 'Có mặt' }).click()
+  await theirs.getByRole('button', { name: 'Lưu điểm danh 1 em' }).click()
+  await expect(theirs.getByText('Đã lưu điểm danh.')).toBeVisible()
+  await phoneOfTeacher.close()
+
+  const receptionist = await owner.hire('RECEPTIONIST', 'Lễ tân')
+  await receptionist.signIn(page)
+  await page.goto(sheet)
+  await expect(page.getByText('1 em có học phí quá hạn.')).toBeVisible()
+  await expect(page.getByText('Quá hạn học phí 500.000đ')).toBeVisible()
+  await page.getByRole('link', { name: 'Xem khoản cần thu: Nguyễn An' }).click()
+  await expect(page.getByRole('heading', { name: 'Thu tiền của Nguyễn An' })).toBeVisible()
+  await expect(page.getByText('Còn nợ 500.000đ')).toBeVisible()
 })

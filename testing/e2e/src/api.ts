@@ -133,6 +133,18 @@ export class Person {
     return student
   }
 
+  /** What a student owes from before the center used the app. Unlike other debts it may be overdue at once. */
+  owingFromBefore(student: Student, amount: number, due: string) {
+    return this.post('/opening-debts', { due_on: due, debts: [{ student_id: student.id, amount, note: '' }] })
+  }
+
+  /** Makes someone teach one lesson. */
+  async assign(lesson: Session, teacher: Person) {
+    const { members } = await this.get<Schemas['StaffList']>('/staff')
+    const found = members.find((member) => member.email === teacher.email)!
+    await this.put(`/sessions/${lesson.id}/teachers`, { teachers: [{ membership_id: found.id, role: 'MAIN' }] })
+  }
+
   useAccount() {
     const account = { bank_bin: '970436', account_number: '0011002233', account_holder: 'Nguyen Thi Dao' }
     return this.put('/payment-account', account)
