@@ -41,6 +41,8 @@ test('E2E-IAM-004 · Quên mật khẩu', async ({ page }) => {
   const person = await Person.register('Cô Lan')
   await page.goto('/dang-nhap')
   await page.getByRole('link', { name: 'Quên mật khẩu?' }).click()
+  // Until the next page is there, the field with the same label is the one of this page.
+  await expect(page.getByRole('heading', { name: 'Quên mật khẩu' })).toBeVisible()
   await page.getByLabel('Email').fill(person.email)
   await page.getByRole('button', { name: 'Gửi link đặt lại' }).click()
   await expect(page.getByRole('status')).toContainText('bạn sẽ nhận được link đặt lại mật khẩu')
